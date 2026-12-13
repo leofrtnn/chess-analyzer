@@ -141,11 +141,12 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
     </div>
     {annotate && (
       <div className="mt-1 flex flex-wrap items-center gap-1" role="toolbar" aria-label="Annotations">
-        <button className={`btn !px-2.5 !py-1 !text-xs ${drawing ? 'btn-primary' : ''}`} aria-pressed={drawing} onClick={() => setDrawing(!drawing)}>✎ Dessiner</button>
+        <button title="Clic droit glissé : flèche ; clic droit : case. Tes flèches sont pleines, celles de Neuille en pointillés." className={`btn !px-2.5 !py-1 !text-xs ${drawing ? 'btn-primary' : ''}`} aria-pressed={drawing} onClick={() => setDrawing(!drawing)}>✎ Dessiner</button>
         {NOTE_COLORS.map(([c, name]) => <button key={c} aria-label={`Couleur ${name}`} aria-pressed={ink === c} onClick={() => setInk(c)} className={`size-6 cursor-pointer rounded-full border-2 ${ink === c ? 'border-white' : 'border-transparent'}`} style={{ background: c }} />)}
-        <button className="btn !px-2.5 !py-1 !text-xs" disabled={!notes.length} onClick={() => keep(notes.slice(0, -1))}>Retirer la dernière</button>
-        <button className="btn !px-2.5 !py-1 !text-xs" disabled={!notes.length} onClick={() => keep([])}>Tout effacer</button>
-        <span className="w-full text-[11px] text-zinc-500">Clic droit glissé : flèche ; clic droit : case. Tes flèches sont pleines, celles de Neuille en pointillés.</span>
+        {notes.length > 0 && <>
+          <button className="btn !px-2.5 !py-1 !text-xs" onClick={() => keep(notes.slice(0, -1))}>Retirer la dernière</button>
+          <button className="btn !px-2.5 !py-1 !text-xs" onClick={() => keep([])}>Tout effacer</button>
+        </>}
       </div>
     )}
     </div>

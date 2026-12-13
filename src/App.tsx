@@ -32,6 +32,7 @@ const Compare = lazy(() => import('./pages/Compare'));
 const Training = lazy(() => import('./pages/Training').then((m) => ({ default: m.Training })));
 const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })));
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
+const Play = lazy(() => import('./pages/Play').then((m) => ({ default: m.Play })));
 const Global = lazy(() => import('./pages/Global').then((m) => ({ default: m.Global })));
 
 /** A function whose identity never changes but which always runs the latest code, so memoized pages do not redraw. */
@@ -280,7 +281,7 @@ export function App() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const active = current.current;
-    const stop = !!job || !visible || background === 'off';
+    const stop = !!job || !visible || background === 'off' || route === '@play';
     for (const [id, abort] of active) if (stop || !rows.some((r) => r.id === id)) { abort.abort(); active.delete(id); }
     if (stop || loading || active.size >= parallel) return;
     const eventful = (r: Row) => results.get(r.fp)?.moves.filter((m) => m.category === 'blunder' || m.category === 'mistake').length ?? 0;
@@ -294,7 +295,7 @@ export function App() {
         .catch(() => undefined)
         .finally(() => { if (active.get(row.id) === abort) { active.delete(row.id); setTick((t) => t + 1); } });
     }
-  }, [rows, !!job, visible, background, loading, tick]);
+  }, [rows, !!job, visible, background, loading, tick, route]);
 
   const changeBackground = (v: Background) => { setBackground(v); try { localStorage.setItem('background', v); } catch { /* ignore */ } };
   const fromImport = async (owner: string, list: Game[], depth?: DepthKey) => {
@@ -356,6 +357,7 @@ export function App() {
   const gamesUser = username || lastUser || LOCAL_OWNER;
   const menu: NavItem[] = [
     { key: 'home', label: 'Accueil', href: '#/' },
+    { key: 'play', label: 'Jouer', href: '#/@play' },
     { key: 'games', label: 'Mes parties', short: 'Parties', href: `#/${encodeURIComponent(gamesUser)}/games` },
     { key: 'analyze', label: 'Analyser une partie', short: 'Analyser', href: '#/@analyze' },
     { key: 'progress', label: 'Progression', short: 'Progrès', href: to('progress') },
@@ -377,8 +379,8 @@ export function App() {
   return (
     <div className="shell">
     <Nav items={menu} current={where} />
-    <div className="mx-auto max-w-7xl px-3 pb-36 sm:px-6 lg:pb-24">
-      <header className="flex flex-wrap items-center justify-between gap-2 py-3">
+    <div className={`mx-auto px-2 pb-36 sm:px-6 lg:pb-24 ${review || route === '@play' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
+      <header className={`${review ? 'lg:hidden' : ''} flex flex-wrap items-center justify-between gap-2 py-3`}>
         <a href="#/" className="brand mobile-head"><Mascot mood="logo" size={40} /><span>Neuille<span className="text-violet">Chess</span></span></a>
         {username && !local && (
           <div className="ml-auto flex items-center gap-2 text-sm">
@@ -390,7 +392,8 @@ export function App() {
       </header>
       {error && <div className="mb-3"><ErrorBox>{error} {username && !ready && !loading && <button className="btn ml-2" onClick={() => setRetry(retry + 1)}>Réessayer</button>}</ErrorBox></div>}
       <Suspense fallback={<Loading label="Un instant…" />}>
-        {route === '@settings' ? <Settings />
+        {route === '@play' ? <Play me={lastUser} scheduler={scheduler} />
+          : route === '@settings' ? <Settings />
           : route === '@analyze' ? <div className="mx-auto max-w-2xl"><LinkImport me={lastUser} busy={!!job} onImport={fromLinks} onOpen={(o, g) => nav(o, 'review', g.id)} /></div>
           : route === '@import' ? <Import defaultName={lastUser} busy={!!job} onAdd={fromImport} />
           : route === '@global' ? <Global username={lastUser} games={games} analyzed={analyzed} />

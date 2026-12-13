@@ -103,6 +103,9 @@ export function Neuille() {
   if (!open) return <button className="neuille-fab" aria-label="Parler à Neuille" onClick={() => setOpen(true)}><Mascot mood="logo" size={44} /></button>;
   return (
     <aside className="neuille-panel" role="dialog" aria-label="Discussion avec Neuille">
+      <div className="neuille-grip" role="separator" aria-label="Redimensionner le panneau"
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) document.documentElement.style.setProperty('--neuille-w', `${Math.min(640, Math.max(280, innerWidth - e.clientX))}px`); }} />
       <header className="flex items-center gap-2 border-b border-edge p-2">
         <Mascot mood={busy ? 'analysis' : 'teacher'} size={36} />
         <b className="mr-auto">Neuille</b>

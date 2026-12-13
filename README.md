@@ -10,6 +10,10 @@ A game can also be brought in by its link. Lichess exports it directly. Chess.co
 link, so the game is searched in the monthly archives of one of its players (`src/library/link.ts`). The history
 stays on the device.
 
+The *Jouer* page plays against Stockfish (`src/play/`): weak levels pick among shallow candidate moves within a
+margin, middle levels use `UCI_Elo`, the top one is unlimited. The *Bot levels* workflow plays them against each other.
+Bot games are kept apart from real games.
+
 ## Run it
 Needs Node 22.13+.
 

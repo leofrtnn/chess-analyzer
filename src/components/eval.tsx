@@ -16,7 +16,7 @@ export function EvalBar({ score, flipped }: { score: Score | undefined; flipped:
   const text = score ? (score.mate !== undefined || score.winner ? formatScore(score) : Math.abs((score.cp ?? 0) / 100).toFixed(1)) : '…';
   const whiteLeads = height >= 50;
   return (
-    <div className="relative w-7 shrink-0 overflow-hidden rounded-md bg-[#35304f]" role="img" aria-label={score ? `Évaluation ${formatScore(score)}, ${leader(score)}` : 'Évaluation en cours'} title={score ? leader(score) : undefined}>
+    <div className="eval-bar relative w-7 shrink-0 overflow-hidden rounded-md bg-[#35304f]" role="img" aria-label={score ? `Évaluation ${formatScore(score)}, ${leader(score)}` : 'Évaluation en cours'} title={score ? leader(score) : undefined}>
       <div className={`absolute inset-x-0 bg-zinc-100 transition-[height] duration-300 ${flipped ? 'top-0' : 'bottom-0'}`} style={{ height: `${height}%` }} />
       {[5, 3, 1, 0, -1, -3, -5].map((p) => {
         const at = winChance({ cp: p * 100 });

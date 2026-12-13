@@ -41,7 +41,7 @@ function boot(worker: Worker, timeout: number): Promise<{ worker: Worker; name: 
   });
 }
 
-async function startWorker() {
+export async function startWorker() {
   try {
     const head = await fetch(LOCAL, { method: 'HEAD' });
     if (!head.ok || !/javascript/.test(head.headers.get('content-type') ?? '')) throw new Error('no local engine');

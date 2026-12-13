@@ -14,6 +14,7 @@ import { GameSummary } from '../components/GameSummary';
 import { notesFor } from '../components/annotations';
 import { fromSan, fromUci, lineToSan, makeMove, parseFen, toFen, toSan, toUci, type Move } from '../chess/chess';
 import { Board, type Arrow } from '../components/Board';
+import { useFullscreen } from '../components/useFullscreen';
 import { setPrefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { ChessCoach } from '../components/ChessCoach';
@@ -66,6 +67,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
   const [review, setReview] = useState(!!errorsOnly);
   const [settings, setSettings] = useState(false);
   const [live, setLive] = useState<Live | null>(null);
+  const [full, toggleFull] = useFullscreen();
   const go = (n: number) => { setLine(null); setPly(Math.max(0, Math.min(moves.length, n))); };
   const latestGo = useRef(go);
   latestGo.current = go;
@@ -191,9 +193,11 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
 
   return (
     <div className="space-y-4">
+      <div className="board-grid three">
+        <div className="g-top min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn" onClick={onBack}>← Parties</button>
-        <div className="mr-auto min-w-0 text-sm">♔ <b>{names.w}</b> (Blancs) contre ♚ <b>{names.b}</b> (Noirs) <span className="text-zinc-500">· {date(game.endTime)} · {game.opening}</span></div>
+        <div className="mr-auto min-w-0 text-sm max-sm:hidden">♔ <b>{names.w}</b> (Blancs) contre ♚ <b>{names.b}</b> (Noirs) <span className="text-zinc-500">· {date(game.endTime)} · {game.opening}</span></div>
         <Select label="Profondeur" value={depth} onChange={setDepth} options={Object.keys(DEPTHS).map((k): [DepthKey, string] => [k as DepthKey, DEPTH_FR[k as DepthKey]])} />
         <button className="btn" disabled={busy} onClick={() => onReanalyze(depth)}>Ré-analyser</button>
         <button className="btn" onClick={() => ask()}>Demander à Neuille</button>
@@ -209,24 +213,25 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
       ) : (
         <p className="text-xs text-zinc-500">{analysis.stage === 'quick' || analysis.stage === 'partial' ? 'Analyse provisoire (première passe). Relance l’analyse pour la terminer.' : `Analyse complète · ${moves.length} coups · profondeur ${DEPTHS[analysis.depth].depth}.`}</p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,560px)_230px_minmax(0,1fr)]">
-        <div id="board" className="min-w-0 lg:sticky lg:top-2 lg:row-span-2 lg:self-start 2xl:row-span-1">
+        </div>
+        <div id="board" className={`g-board min-w-0 ${full ? 'full' : ''}`}>
           <div className="mb-1">{bar(flipped ? 'w' : 'b')}</div>
           <div className="flex gap-1.5">
             <EvalBar score={score} flipped={flipped} />
             <div className="min-w-0 flex-1"><Board fen={fen} flipped={flipped} arrows={drawn ? [...arrows, ...drawn.arrows.map((uci) => ({ uci, color: '#22d3ee' }))] : arrows} last={line ? step : move} badge={!line && move ? CAT[move.category] : undefined} marks={[...(!line && info && why ? info.marks : []), ...toSquares(drawn?.squares ?? []).map((square) => ({ square, color: '#22d3ee' }))]} onMove={explore} annotate /></div>
           </div>
                     <div className="mt-1">{bar(flipped ? 'b' : 'w')}</div>
-          <p className="mt-1 text-center text-xs text-zinc-400">{score ? `${formatScore(score)} · ${leader(score)}` : 'Stockfish réfléchit…'}</p>
-          <div className="mt-1 pl-8"><TimeChart compact height={70} name={`Évolution de l’avantage, ${game.id}`} points={curve} min={-limit} max={limit} baseline={0} split cursor={ply} onSelect={(i) => { setPlaying(false); go(i); }} /></div>
-          <div className="mt-2 grid grid-cols-6 gap-1">
+          <div className="mt-2 grid grid-cols-7 gap-1">
             <button className="btn !px-0" aria-label="Début" onClick={() => go(0)}>⏮</button>
             <button className="btn !px-0" aria-label="Coup précédent" onClick={() => (line ? stepLine(-1) : go(ply - 1))}>◀</button>
             <button className="btn !px-0" onClick={() => { if (!playing && ply >= moves.length) go(0); else setLine(null); setPlaying(!playing); }}>{playing ? 'Pause' : 'Lire'}</button>
             <button className="btn !px-0" aria-label="Coup suivant" onClick={() => (line ? stepLine(1) : go(ply + 1))}>▶</button>
             <button className="btn !px-0" aria-label="Fin" onClick={() => go(moves.length)}>⏭</button>
             <button className="btn !px-0" aria-label="Retourner l’échiquier" onClick={() => setFlipped(!flipped)}>⇅</button>
+            <button className="btn !px-0" aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} aria-pressed={full} onClick={toggleFull}>{full ? '✕' : '⛶'}</button>
           </div>
+          <p className="mt-1 text-center text-xs text-zinc-400">{score ? `${formatScore(score)} · ${leader(score)}` : 'Stockfish réfléchit…'}</p>
+          <div className="mt-1 pl-8"><TimeChart compact height={70} name={`Évolution de l’avantage, ${game.id}`} points={curve} min={-limit} max={limit} baseline={0} split cursor={ply} onSelect={(i) => { setPlaying(false); go(i); }} /></div>
           <div className="mt-1 grid grid-cols-3 gap-1">
             {([['Erreur', errors, '#f9703e'], ['Meilleur', bests, '#22c55e'], ['Moment', moments, '#a78bfa']] as const).map(([label, list, color]) => (
               <div key={label} className="flex items-center justify-between rounded-xl border border-edge">
@@ -269,11 +274,11 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
           <div className="mt-3 lg:hidden"><Tabs label="Sections de la revue" value={tab} onChange={setTab} options={[['analysis', 'Analyse'], ['moves', 'Coups'], ['summary', 'Résumé']]} /></div>
         </div>
 
-        <div className={`min-w-0 2xl:order-none lg:order-last ${only('moves')}`}>
+        <div className={`g-moves min-w-0 ${only('moves')}`}>
           <div className="card !p-3">
             <h2 className="mb-2 font-semibold">Coups {moves.length < total && <span className="text-xs font-normal text-zinc-500">({moves.length}/{total})</span>}</h2>
             <button className="btn btn-primary mb-2 w-full" disabled={!errors.length} onClick={() => { const t = following(errors); if (t) goReview(t.ply); }}>{errors.length ? `Revoir mes erreurs (${errors.length})` : 'Aucune erreur à revoir'}</button>
-            <ol className="grid max-h-[26rem] grid-cols-[2rem_1fr_1fr] gap-x-1 overflow-y-auto text-sm">
+            <ol className="grid max-h-[26rem] lg:max-h-48 min-[1680px]:max-h-[calc(100dvh-14rem)] grid-cols-[2rem_1fr_1fr] gap-x-1 overflow-y-auto text-sm">
               {moves.map((m, i) => [
                 (m.color === 'w' || i === 0) && <li key={`n${i}`} className="py-1 text-zinc-500">{Math.ceil(m.ply / 2)}.</li>,
                 i === 0 && m.color === 'b' && <li key="gap" />,
@@ -283,7 +288,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
           </div>
         </div>
 
-        <div className={`min-w-0 space-y-3 ${only('analysis')}`}>
+        <div className={`g-main min-w-0 space-y-3 ${only('analysis')}`}>
           {review && <ErrorReview moves={moves} me={game.color} ply={ply} onGo={(n) => { setPlaying(false); go(n); }} onClose={() => setReview(false)} />}
           {!review && <button className="btn w-full" onClick={() => { setReview(true); const first = toReview(moves, game.color)[0]; if (first) go(first.ply); }}>Revoir uniquement mes erreurs</button>}
           {!move || !info ? (

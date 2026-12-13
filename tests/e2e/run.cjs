@@ -145,7 +145,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.locator('#board [data-square="a8"] rect').first().click();
     await page.click('button[aria-label="Cavalier"]');
     await page.waitForSelector('button:has-text("a8=C")');
-    await page.goto('http://localhost:5173/#/@global'); await page.waitForSelector('text=pas encore en ligne'); await shot('global');
+    await page.goto('http://localhost:5173/#/@global'); await page.waitForSelector('text=Pas encore disponible'); await shot('global');
     console.log(name, errors.length ? errors : 'OK');
     await page.close();
   }
