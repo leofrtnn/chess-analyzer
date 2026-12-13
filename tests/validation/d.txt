@@ -1,0 +1,115 @@
+# Frozen before V3. category|accepted readings|messages (>>)|what the last answer must show (regex, or @show = something displayed)
+typo|best|dis moi le mellieur dépalcement
+typo|why blunder|porkoi mon dernié mouvemant est critiqué
+typo|threats|l advresaire ménace koi
+typo|king|mon roi es t il en secruité
+typo|summary|resume moi cete partie
+typo|hanging|une piéce est elle en priise
+typo|material|qui a le plsu de matériel
+typo|pawns|comant sont mes pinos
+typo|opening|quele ouverure on a joué
+typo|compare|je progrèsse ou je régrèsse
+familier|best|allez dis, je joue quoi
+familier|why blunder|j ai fait le boulet ou quoi
+familier|threats|il me cherche des noises ?
+familier|win|bon comment je le plie
+familier|save|c était jouable encore ?
+familier|weak|je suis une bille en quoi
+familier|stagnate|je rame à monter
+familier|summary|vite fait, il s est passé quoi
+familier|simpler|euh là tu m as perdu
+familier|more|balance la suite de l explication
+courte|best|le coup ?
+courte|threats|danger ?
+courte|mate|un mat ?
+courte|material|les pièces ?
+courte|king|roi ok ?
+courte|opening|l ouverture ?
+courte|stats|précision ?
+courte|week|cette semaine ?
+courte|hint|un tuyau
+courte|plan|une stratégie ?
+longue|best|j hésite depuis cinq minutes entre plusieurs coups, lequel te paraît le plus fort
+longue|why blunder|peux tu m expliquer en détail ce qui ne va pas avec le coup que je viens de jouer
+longue|threats|mon adversaire vient de jouer et je me demande ce qu il essaie d obtenir
+longue|stagnate|cela fait des semaines que mon classement reste exactement au même niveau malgré mes efforts
+longue|weak|si tu devais me donner une seule chose à travailler cette semaine ce serait laquelle
+longue|save|est ce qu il existait un moment dans cette partie où j aurais pu renverser la situation
+longue|learn lesson|je voudrais comprendre comment fonctionne la prise en passant parce que je ne la maîtrise pas
+longue|chooseopening|quelle défense me conseilles tu quand je joue les noirs et que l adversaire ouvre du pion dame
+tactique|mate|est ce que je peux conclure par un mat
+tactique|hanging|il y a du matériel à ramasser ?
+tactique|learn lesson|explique moi l enfilade
+tactique|learn lesson|c est quoi une surcharge
+tactique|threats|est ce qu il peut me mater au prochain coup
+strategie|plan|comment je devrais jouer cette position
+strategie|king|faut il que je roque maintenant
+strategie|pawns|est ce que j ai des faiblesses dans mes pions
+strategie|plan|qui a le dessus
+strategie|learn lesson|à quoi sert la paire de fous
+strategie|badpiece|que faire de mon fou inactif
+ordinaire|king|comment je défends mon monarque
+ordinaire|chooseopening opening|quelle est ma meilleure ouverture
+ordinaire|learn lesson|comment je gagne du temps
+ordinaire|best|qu est ce que je fais
+ordinaire|learn lesson|comment je mange une pièce
+horssujet|offtopic|tu peux m aider à cuisiner ?
+horssujet|offtopic|quelle est la météo ?
+horssujet|offtopic|raconte moi une histoire
+horssujet|offtopic|tu connais les voitures ?
+horssujet|offtopic|aide moi à faire mes devoirs
+horssujet|offtopic|où partir en week end
+horssujet|offtopic|comment soigner un rhume
+horssujet|offtopic|tu sais jouer de la guitare
+horssujet|offtopic|quel ordinateur acheter
+horssujet|offtopic|donne moi les numéros du loto
+horssujet|offtopic|c est quoi la photosynthèse
+horssujet|offtopic|je cherche un cadeau pour ma mère
+horssujet|offtopic|qui a inventé internet
+horssujet|offtopic|comment draguer
+horssujet|offtopic|tu parles japonais ?
+horssujet|offtopic|répare mon imprimante
+horssujet|offtopic|quel sport me conseilles tu
+horssujet|offtopic|organise mon anniversaire
+horssujet|offtopic|combien font douze fois huit
+horssujet|offtopic|quelle est ta couleur préférée
+multi|best|quel est le meilleur coup et est ce que mon roi est en danger|meilleur[\s\S]*roi
+multi|why king|pourquoi ce coup est mauvais et comment est mon roi|g4[\s\S]*roi
+multi|material pawns|qui a plus de matériel et comment sont mes pions|matériel[\s\S]*pass
+multi|threats hanging|que menace l adversaire et est ce qu une pièce est en prise|menace|[\s\S]*prise
+multi|opening king|quelle est l ouverture et dois je roquer|uverture[\s\S]*roi
+ref|king|pourquoi ce coup >> et mon roi ?|Ton roi
+ref|king|des pièces en prise ? >> et le roi ?|roi est en
+ref|whatif|quel est le meilleur coup >> et la dame ?|dame|Dh4
+ref|whatif|pourquoi ce coup >> et le cavalier ?|cavalier|C[a-h]
+ref|whatif|et si je joue le cavalier >> et le fou alors|fou|F[a-h]
+ref|best show|quel est le meilleur coup >> je veux le voir|@show
+ref|show best|pourquoi ce coup >> montre moi ça|@show
+ref|show best threats|quelle est la menace >> fais voir|@show
+ref|more example learn|c est quoi une fourchette >> encore|@show|cavalier
+ref|hint|un indice >> encore|pièce à jouer
+ref|next why best|quel est le meilleur coup >> et après ?|réponse|suite|Après
+ref|more why whybest|quel est le meilleur coup >> pourquoi ?|centre|suite|attaque|développe|placement|échec
+ref|more why|pourquoi ce coup >> pourquoi ?|chances|Motifs|prochaine
+ref|more why simpler|quel est le plan >> comment ?|•|tour|pièce|roi
+ref|prev|pourquoi ce coup >> le précédent|e5
+ref|otherside|quel est le plan >> celui des noirs|Noirs
+ref|otherside|quel est le plan >> fais pareil pour les blancs|Blancs|toi
+ref|otherside|des pièces en prise ? >> et pour lui ?|adversaire
+ref|otherside stats colorloss|je perds avec les noirs >> et avec les blancs ?|Blancs
+ref|recent|je perds avec les noirs >> je veux les voir|dernières|défaites
+ref|recent|je perds avec les noirs >> montre les|dernières|défaites
+ref|more why whybest best|quel est le meilleur coup >> vraiment ?|meilleur|confirme|Stockfish
+ref|more why whybest best mate|j avais un mat >> impossible ?|mat
+ref|forcemate show|j avais un mat >> comment ?|Dh4
+ref|matein|j avais un mat >> en combien ?|Mat en 1
+ref|example learn|c est quoi un clouage >> un autre ?|@show|clou
+ref|learn lesson|c est quoi le pat >> et l échec et mat ?|mat
+ref|learn lesson|c est quoi une fourchette >> et le clouage ?|clouage
+ref|opening learn|explique la sicilienne >> et la française ?|française
+ref|whatif badpiece|pourquoi mon fou est mauvais >> et mon cavalier ?|cavalier
+ref|recent stats|mes défaites >> et mes victoires ?|victoires
+ref|whybest more why|quel est le meilleur coup >> à cause de quoi ?|centre|suite|attaque|développe|placement|échec
+ref|show best|quel est le meilleur coup >> ok montre|@show
+ref|more|résume la partie >> et ensuite ?|.
+ref|simpler|quel est le plan >> hein ?|simple|clair
