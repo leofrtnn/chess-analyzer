@@ -1,26 +1,38 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0e0f17;
-  --color-panel: #171924;
-  --color-raised: #1f2231;
-  --color-edge: #2c3044;
-  --color-violet: #8b5cf6;
-  --color-electric: #3b82f6;
-  --color-mint: #34d399;
+  --color-ink: #100e17;
+  --color-panel: #1a1724;
+  --color-raised: #252132;
+  --color-edge: #342e47;
+  --color-violet: #8f66f5;
+  --color-electric: #5ab0ff;
+  --color-mint: #3ddc97;
+  --color-gold: #f2c14e;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
 }
 
-body { background: radial-gradient(900px 420px at 50% -180px, #2b2360 0%, transparent 70%), var(--color-ink); color: #e8e9f2; min-height: 100vh; }
+/* identity: a chess notebook. Serif titles, checkered rules, buttons that press like a clock */
+body { background: var(--color-ink); color: #ece9f5; min-height: 100vh; }
+body::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 20rem; z-index: -1; pointer-events: none; opacity: .09;
+  background: repeating-conic-gradient(#b9a5ff 0 25%, transparent 0 50%) 0 0 / 4rem 4rem; mask-image: linear-gradient(#000, transparent); }
+h1, h2 { font-family: var(--font-display); letter-spacing: -.01em; text-wrap: balance; }
 @layer components {
-  .card { background: var(--color-panel); border: 1px solid var(--color-edge); border-radius: 1rem; padding: 1.1rem; min-width: 0; }
-  .btn { display: inline-block; border: 1px solid var(--color-edge); background: var(--color-raised); border-radius: .7rem; padding: .5rem .9rem; font-size: .875rem; font-weight: 600; transition: border-color .15s, background .15s; cursor: pointer; }
-  .btn:hover:not(:disabled) { border-color: var(--color-violet); }
+  .card { background: var(--color-panel); border: 1px solid var(--color-edge); border-radius: .9rem; padding: 1.15rem; min-width: 0; box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 10px 28px -18px rgb(0 0 0 / .8); }
+  .card > h2 { display: flex; align-items: center; gap: .5rem; font-size: 1.1rem; }
+  .card > h2::before { content: ""; flex: none; width: .7rem; height: .7rem; border-radius: 2px; background: repeating-conic-gradient(var(--color-violet) 0 25%, #d9ceff 0 50%) 0 0 / 100% 100%; }
+  .btn { display: inline-block; border: 1px solid var(--color-edge); border-bottom-width: 3px; background: var(--color-raised); border-radius: .6rem; padding: .48rem .9rem; font-size: .875rem; font-weight: 600; transition: border-color .15s, background .15s, transform .08s; cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--color-violet); background: #2d2840; }
+  .btn:active:not(:disabled) { transform: translateY(2px); border-bottom-width: 1px; }
+  .btn:focus-visible, .tab:focus-visible { outline: 2px solid var(--color-gold); outline-offset: 2px; }
   .btn:disabled { opacity: .4; cursor: default; }
-  .btn-primary { background: linear-gradient(100deg, var(--color-violet), var(--color-electric)); border-color: transparent; color: white; }
-  .tab { padding: .55rem .8rem; font-size: .875rem; font-weight: 600; color: #9ca0b8; border-bottom: 2px solid transparent; white-space: nowrap; cursor: pointer; }
-  .tab[aria-selected="true"] { color: #fff; border-color: var(--color-violet); }
-  .field { background: #11121b; border: 1px solid var(--color-edge); border-radius: .7rem; padding: .5rem .75rem; font-size: 1rem; min-width: 0; max-width: 100%; }
+  .btn-primary { background: var(--color-violet); border-color: #5d3bb8; color: white; }
+  .btn-primary:hover:not(:disabled) { background: #9d78fa; border-color: #5d3bb8; }
+  .tab { position: relative; padding: .6rem .85rem; font-size: .875rem; font-weight: 600; color: #a49fba; border-bottom: 3px solid transparent; white-space: nowrap; cursor: pointer; transition: color .15s, border-color .15s; }
+  .tab:hover { color: #fff; }
+  .tab[aria-selected="true"] { color: #fff; border-color: var(--color-gold); }
+  .field { background: #13111b; border: 1px solid var(--color-edge); border-radius: .6rem; padding: .5rem .75rem; font-size: 1rem; min-width: 0; max-width: 100%; }
   .field:focus { outline: 2px solid var(--color-violet); outline-offset: 1px; }
 }
 .rise { animation: rise .3s ease both; }
@@ -36,5 +48,13 @@ body { background: radial-gradient(900px 420px at 50% -180px, #2b2360 0%, transp
 .chart-caret { visibility: hidden; will-change: transform; }
 /* without hardware acceleration every effect is painted by the processor */
 html.lite *, html.lite *::before, html.lite *::after { animation: none !important; transition: none !important; box-shadow: none !important; backdrop-filter: none !important; }
-html.lite body { background: var(--color-ink); }
-html.lite .btn-primary { background: var(--color-violet); }
+html.lite body::before { display: none; }
+
+/* Neuille chat: floating button, side panel on wide screens, bottom sheet on phones */
+.neuille-fab { position: fixed; right: 0.75rem; bottom: 0.75rem; z-index: 25; display: grid; place-items: center; width: 3.6rem; height: 3.6rem; border-radius: 999px; background: var(--color-raised); border: 2px solid var(--color-violet); box-shadow: 0 8px 24px rgb(0 0 0 / 0.45); cursor: pointer; }
+.neuille-panel { position: fixed; z-index: 30; display: flex; flex-direction: column; inset: auto 0 0 0; height: 52dvh; background: var(--color-panel); border-top: 2px solid var(--color-violet); border-radius: 1.25rem 1.25rem 0 0; box-shadow: 0 -10px 40px rgb(0 0 0 / 0.5); }
+html.neuille-open body { padding-bottom: 52dvh; }
+@media (min-width: 1024px) {
+  .neuille-panel { inset: 0 0 0 auto; height: auto; width: 23rem; border-top: 0; border-left: 2px solid var(--color-violet); border-radius: 0; }
+  html.neuille-open body { padding-bottom: 0; padding-right: 23rem; }
+}

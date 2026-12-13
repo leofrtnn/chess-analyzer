@@ -1,28 +1,20 @@
 import { useRef, useState } from 'react';
-import { colorOf, legalMoves, parseFen, squareIndex, squareName, typeOf, type Move, type PieceType } from '../chess/chess';
+import { colorOf, inCheck, legalMoves, parseFen, squareIndex, squareName, typeOf, type Move, type PieceType } from '../chess/chess';
 import { NOTE_COLORS, notesFor, saveNotes, toggle, type Note } from './annotations';
-import { PieceShape, PIECE_SETS, type PieceSet } from './pieces';
+import { PieceShape } from './pieces';
+import { BOARD_THEMES, type Prefs } from '../prefs';
+import { usePrefs } from '../usePrefs';
 
 /** Arrows drawn by Neuille and the engine are dashed; the player's own are solid. */
 export interface Arrow { uci: string; color: string; faint?: boolean; }
-export const BOARD_THEMES = { violet: ['#dcdcf0', '#7b74ab', 'Violet'], blue: ['#dbe7f3', '#5d84ab', 'Bleu'], green: ['#ecebd3', '#739552', 'Vert'], wood: ['#ecd8b6', '#a9774f', 'Bois'] } as const;
-export type BoardTheme = keyof typeof BOARD_THEMES;
-export interface Look { theme: BoardTheme; pieces: PieceSet; }
-
-export function loadLook(): Look {
-  try {
-    const v = JSON.parse(localStorage.getItem('look') ?? '') as Look;
-    if (v.theme in BOARD_THEMES && v.pieces in PIECE_SETS) return v;
-  } catch { /* first visit */ }
-  return { theme: 'violet', pieces: 'classic' };
-}
-
-export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look = { theme: 'violet', pieces: 'classic' }, onMove, annotate }: {
+export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look: preview, onMove, annotate }: {
   annotate?: boolean;
   fen: string; flipped: boolean; arrows?: Arrow[]; last?: { from: number; to: number }; badge?: { color: string; icon: string };
-  marks?: { square: number; color: string }[]; look?: Look; onMove?: (m: Move) => void;
+  marks?: { square: number; color: string }[]; look?: Prefs; onMove?: (m: Move) => void;
 }) {
+  const stored = usePrefs(), look = preview ?? stored;
   const pos = parseFen(fen);
+  const checked = inCheck(pos) ? pos.board.indexOf(pos.turn === 'w' ? 'K' : 'k') : -1;
   const [picked, setPicked] = useState<{ fen: string; from: number } | null>(null);
   const selected = picked?.fen === fen ? picked.from : -1;
   const [promoting, setPromoting] = useState<{ fen: string; moves: Move[] } | null>(null);
@@ -94,21 +86,23 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
     else if (p.wasSelected && square === p.from) setPicked(null);
   };
   return (
-    <div>
+    <div className="mx-auto w-full" style={{ maxWidth: `${look.size}%` }}>
     <div className="relative">
     <svg ref={svg} viewBox="0 0 800 800" className={`block w-full select-none overflow-hidden rounded-lg shadow-xl shadow-black/40 ${onMove || drawing ? 'touch-none' : ''}`} role="img" aria-label={`Échiquier, position ${fen}`}
       onPointerDown={down} onPointerMove={move} onPointerUp={up} onContextMenu={annotate ? (e) => e.preventDefault() : undefined}
       onPointerCancel={() => { press.current = null; stroke.current = null; setDrag(null); }}>
+      <defs><radialGradient id="in-check"><stop offset="0" stopColor="#ff1f3d" /><stop offset="0.55" stopColor="#ff1f3d" stopOpacity=".75" /><stop offset="1" stopColor="#ff1f3d" stopOpacity="0" /></radialGradient></defs>
       {pos.board.map((_, i) => {
         const [x, y] = xy(i), isLight = (i % 8 + (i >> 3)) % 2 === 0;
         return (
           <g key={i} data-square={squareName(i)} style={{ cursor: onMove ? 'pointer' : undefined }}>
             <rect x={x * 100} y={y * 100} width="100" height="100" fill={isLight ? light : dark} />
-            {last && (i === last.from || i === last.to) && <rect x={x * 100} y={y * 100} width="100" height="100" fill="#f5d94e" opacity=".45" />}
-            {i === selected && <rect x={x * 100 + 4} y={y * 100 + 4} width="92" height="92" fill="#3b82f6" fillOpacity=".4" stroke="#1d4ed8" strokeWidth="8" />}
+            {last && (i === last.from || i === last.to) && <rect x={x * 100} y={y * 100} width="100" height="100" fill={look.lastMove} opacity=".48" />}
+            {i === selected && <rect x={x * 100 + 4} y={y * 100 + 4} width="92" height="92" fill={look.selection} fillOpacity=".4" stroke={look.selection} strokeWidth="8" />}
+            {i === checked && <rect data-check x={x * 100} y={y * 100} width="100" height="100" fill="url(#in-check)" />}
             {marks.filter((m) => m.square === i).map((m, k) => <circle key={k} cx={x * 100 + 50} cy={y * 100 + 50} r="46" fill={m.color} fillOpacity=".3" stroke={m.color} strokeWidth="6" />)}
-            {x === 0 && <text x="5" y={y * 100 + 21} fontSize="18" fontWeight="700" fill={isLight ? dark : light}>{8 - (i >> 3)}</text>}
-            {y === 7 && <text x={x * 100 + 85} y="793" fontSize="18" fontWeight="700" fill={isLight ? dark : light}>{'abcdefgh'[i % 8]}</text>}
+            {look.coords && x === 0 && <text x="5" y={y * 100 + 21} fontSize="18" fontWeight="700" fill={isLight ? dark : light}>{8 - (i >> 3)}</text>}
+            {look.coords && y === 7 && <text x={x * 100 + 85} y="793" fontSize="18" fontWeight="700" fill={isLight ? dark : light}>{'abcdefgh'[i % 8]}</text>}
           </g>
         );
       })}
@@ -116,9 +110,9 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
         if (!p) return null;
         const [x, y] = xy(i);
         let style: React.CSSProperties | undefined;
-        if (last && i === last.to) {
+        if (look.animations && last && i === last.to) {
           const [fx, fy] = xy(last.from);
-          style = { '--dx': `${(fx - x) * 100}px`, '--dy': `${(fy - y) * 100}px` } as React.CSSProperties;
+          style = { '--dx': `${(fx - x) * 100}px`, '--dy': `${(fy - y) * 100}px`, animationDuration: `${look.speed}ms` } as React.CSSProperties;
         }
         return (
           <g key={style ? `${fen}${i}` : i} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none" opacity={drag?.from === i ? 0.3 : 1}>
@@ -126,7 +120,7 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
           </g>
         );
       })}
-      {targets.map((m) => { const [x, y] = xy(m.to); return <circle key={m.to} pointerEvents="none" cx={x * 100 + 50} cy={y * 100 + 50} r={m.captured ? 45 : 15} fill={m.captured ? 'none' : '#111827'} stroke={m.captured ? '#111827' : 'none'} strokeWidth="8" opacity=".35" />; })}
+      {look.legal && targets.map((m) => { const [x, y] = xy(m.to); return <circle key={m.to} pointerEvents="none" cx={x * 100 + 50} cy={y * 100 + 50} r={m.captured ? 45 : 15} fill={m.captured ? 'none' : '#111827'} stroke={m.captured ? '#111827' : 'none'} strokeWidth="8" opacity=".35" />; })}
       {notes.filter((n) => n.from === n.to).map((n) => { const [x, y] = xy(n.from); return <rect key={`s${n.from}`} data-note="square" x={x * 100 + 5} y={y * 100 + 5} width="90" height="90" rx="14" fill={n.color} fillOpacity=".35" stroke={n.color} strokeWidth="7" pointerEvents="none" />; })}
       {arrows.map(({ uci, color, faint }, k) => <ArrowShape key={k} from={xy(squareIndex(uci.slice(0, 2)))} to={xy(squareIndex(uci.slice(2, 4)))} color={color} faint={faint} dashed />)}
       {notes.filter((n) => n.from !== n.to).map((n) => <ArrowShape key={`a${n.from}-${n.to}`} from={xy(n.from)} to={xy(n.to)} color={n.color} />)}

@@ -5,7 +5,7 @@ import { startOf } from '../stats/series';
 import { openings, playerMoves, mean, type Analyzed } from '../stats/stats';
 import { exercises, readHistory } from '../stats/training';
 import { weaknesses } from '../stats/weaknesses';
-import { Board, loadLook } from './Board';
+import { Board } from './Board';
 import { ChessCoach } from './ChessCoach';
 import { Card, Empty, Progress } from './ui';
 
@@ -49,7 +49,7 @@ export function Coach({ username, games, analyzed, onOpen }: { username: string;
                   <p className="text-xs text-zinc-500">{w.hits} fois sur {w.chances} coups concernés ({w.rate.toFixed(1)} %){w.trend.older !== null && w.trend.recent !== null ? ` · ${w.trend.older.toFixed(1)} % → ${w.trend.recent.toFixed(1)} %` : ''}</p>
                   <p className="mt-1 text-electric">{w.exercise}</p>
                 </div>
-                <button className="cursor-pointer text-left text-xs text-zinc-400" onClick={() => onOpen(e.gameId, e.ply)}><Board fen={e.fen} flipped={e.flipped} look={loadLook()} />Exemple : {e.label}</button>
+                <button className="cursor-pointer text-left text-xs text-zinc-400" onClick={() => onOpen(e.gameId, e.ply)}><Board fen={e.fen} flipped={e.flipped} />Exemple : {e.label}</button>
               </div>
             );
           })}

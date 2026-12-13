@@ -5,9 +5,11 @@
  */
 import { fingerprint, headersOf, sanTokens } from '../src/library/pgnfile';
 import { rank, wellFormed } from '../src/library/shared';
+import { coach, sync, type CoachEnv } from './coach';
 
-interface Statement { bind(...v: unknown[]): Statement; first<T>(): Promise<T | null>; run(): Promise<unknown>; all<T>(): Promise<{ results: T[] }>; }
-export interface Env { DB: { prepare(sql: string): Statement }; }
+export type Env = CoachEnv;
+/** Only the site itself (and a local development copy) may spend the AI quota. */
+const SITES = /^(https:\/\/(www\.)?neuillechess\.com|https:\/\/leofrtnn\.github\.io|http:\/\/(localhost|127\.0\.0\.1)(:\d+)?)$/;
 
 const MAX_BODY = 600_000;
 const SCHEMA = `CREATE TABLE IF NOT EXISTS shared (fp TEXT PRIMARY KEY, pgn TEXT NOT NULL, white TEXT, black TEXT, white_elo INTEGER,
@@ -23,11 +25,17 @@ export default {
     if (request.method === 'OPTIONS') return reply(204);
     // no live notifications here: 204 tells EventSource to stop asking
     if (path === '/api/events') return reply(204);
-    if (request.method !== 'POST') return path === '/api/health' ? reply(200, { ok: true }) : reply(404, { error: 'not found' });
+    if (request.method !== 'POST') return path === '/api/health' ? reply(200, { ok: true, ai: !!env.AI }) : reply(404, { error: 'not found' });
     try {
       const text = await request.text();
       if (text.length > MAX_BODY) return reply(413, { error: 'too large' });
-      const body = JSON.parse(text) as { games?: unknown; pgn?: unknown; analysis?: unknown };
+      const body = JSON.parse(text) as { games?: unknown; pgn?: unknown; analysis?: unknown; turns?: unknown; context?: unknown; level?: unknown; code?: unknown; data?: unknown };
+      if (path === '/api/coach') {
+        const origin = request.headers.get('origin');
+        if (!origin || !SITES.test(origin)) return reply(403, { error: 'origine non autorisée' });
+        return reply(...(await coach(body, request.headers.get('cf-connecting-ip') ?? '?', env)));
+      }
+      if (path === '/api/sync') return reply(...(await sync(body, env)));
       if (!ready.has(env.DB)) { await env.DB.prepare(SCHEMA).run(); ready.add(env.DB); }
 
       if (path === '/api/games') {

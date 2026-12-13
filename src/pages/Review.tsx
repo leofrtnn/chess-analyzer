@@ -7,13 +7,17 @@ import { KIND_FR, difficulty, kinds, why as whyText } from '../analysis/diagnose
 import { describeMove, mateNote } from '../analysis/mate';
 import { keyMoments, type Moment } from '../analysis/moments';
 import { PlayerBar } from '../components/Players';
+import { ask, onCommand, publish } from '../neuille/bus';
+import { toSquares } from '../neuille/tools';
+import { notesFor } from '../components/annotations';
 import { fromSan, fromUci, lineToSan, makeMove, parseFen, toFen, toSan, toUci, type Move } from '../chess/chess';
-import { BOARD_THEMES, Board, loadLook, type Arrow, type BoardTheme, type Look } from '../components/Board';
+import { Board, type Arrow } from '../components/Board';
+import { setPrefs } from '../prefs';
+import { usePrefs } from '../usePrefs';
 import { ChessCoach } from '../components/ChessCoach';
 import { LazyMount } from '../components/LazyMount';
 import { TimeChart, type Marker } from '../components/TimeChart';
 import { EvalBar, leader, pawns, signed } from '../components/eval';
-import { PIECE_SETS, type PieceSet } from '../components/pieces';
 import { CAT, Card, CopyButton, Info, PHASE_FR, Progress, Select, Tabs } from '../components/ui';
 import { PHASES, accuracy, fmt, isError, isOptimal, summarize, type Analyzed } from '../stats/stats';
 import { date } from './Games';
@@ -31,7 +35,6 @@ const numbered = (fen: string, sans: string[]) => {
   const p = parseFen(fen);
   return sans.map((s, i) => { const k = i + (p.turn === 'b' ? 1 : 0), n = p.full + Math.floor(k / 2); return k % 2 === 0 ? `${n}. ${s}` : i === 0 ? `${n}... ${s}` : s; }).join(' ');
 };
-const storedLevel = (): Level => { try { const v = localStorage.getItem('level'); return v === 'strategic' || v === 'expert' ? v : 'simple'; } catch { return 'simple'; } };
 
 type Live = { fen: string; result?: CachedSearch; score?: Score; thinking: boolean; error?: string };
 
@@ -55,13 +58,11 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
   const [line, setLine] = useState<{ base: string; sans: string[]; step: number; free?: boolean } | null>(null);
   const [showBest, setShowBest] = useState(true);
   const [depth, setDepth] = useState<DepthKey>(analysis.depth === 'fast' ? 'standard' : analysis.depth);
-  const [level, setLevel] = useState<Level>(storedLevel);
+  const prefs = usePrefs(), level = prefs.level, setLevel = (v: Level) => setPrefs({ level: v });
   const [why, setWhy] = useState(false);
   const [tab, setTab] = useState<'analysis' | 'moves' | 'summary'>('analysis');
-  const [look, setLook] = useState<Look>(loadLook);
   const [settings, setSettings] = useState(false);
   const [live, setLive] = useState<Live | null>(null);
-  const changeLook = (v: Look) => { setLook(v); try { localStorage.setItem('look', JSON.stringify(v)); } catch { /* ignore */ } };
   const go = (n: number) => { setLine(null); setPly(Math.max(0, Math.min(moves.length, n))); };
   const latestGo = useRef(go);
   latestGo.current = go;
@@ -74,6 +75,20 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
   const variation = useMemo(() => (line ? walk(line.base, line.sans) : []), [line?.base, line?.sans]);
   const step = line && line.step >= 0 ? variation[line.step] : undefined;
   const fen = line ? step?.fen ?? line.base : move?.fenAfter ?? moves[0].fenBefore;
+
+  // Neuille sees this position, and can ask the board to show things
+  const [coachDraw, setCoachDraw] = useState<{ fen: string; arrows: string[]; squares: string[] }>({ fen: '', arrows: [], squares: [] });
+  useEffect(() => {
+    publish('review', { game, moves, ply, fen, variation: line ? line.sans.slice(0, line.step + 1) : undefined, drawings: notesFor(fen).map((n) => (n.from === n.to ? 'case ' : 'flèche ') + [n.from, n.to].join('-')) });
+  }, [game, moves, ply, fen]);
+  useEffect(() => () => publish('review', undefined), []);
+  useEffect(() => onCommand((c) => {
+    setPlaying(false); setTab('analysis');
+    if (c.kind === 'goto') go(c.ply);
+    else if (c.kind === 'variation') { setPly(c.ply); setLine({ base: moves[c.ply - 1].fenBefore, sans: c.sans, step: 0 }); }
+    else setCoachDraw((d) => ({ ...(d.fen === fen ? d : { arrows: [], squares: [] }), fen, ...(c.kind === 'arrows' ? { arrows: c.moves } : { squares: c.squares }) }));
+  }), [fen, moves]);
+  const drawn = coachDraw.fen === fen ? coachDraw : null;
 
   // away from the game's moves, evaluate the position: cache first, then a quick search, then a deeper one
   useEffect(() => {
@@ -106,7 +121,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
   const liveArrows: Arrow[] = line && showBest && here?.result
     ? here.result.lines.filter(Boolean).slice(0, 3).map((l, i) => ({ uci: l.pv[0], color: i ? '#60a5fa' : '#22c55e', faint: i > 0 })).reverse() : [];
   const reply = move && why && move.replyPv?.[0] ? fromSan(parseFen(move.fenAfter), move.replyPv[0]) : null;
-  const arrows: Arrow[] = line ? liveArrows : move && showBest ? [...(move.bestUci !== move.uci ? [{ uci: move.bestUci, color: '#22c55e' }] : []), ...(reply ? [{ uci: toUci(reply), color: '#ef4444' }] : [])] : [];
+  const arrows: Arrow[] = line ? liveArrows : move && showBest ? [...(move.bestUci !== move.uci ? [{ uci: move.bestUci, color: prefs.arrow }] : []), ...(reply ? [{ uci: toUci(reply), color: '#ef4444' }] : [])] : [];
   const names = { w: game.color === 'w' ? username : game.opponent, b: game.color === 'b' ? username : game.opponent };
   const mate = useMemo(() => (move ? mateNote(move) : null), [move]);
   const points = (c: 'w' | 'b') => (game.unfinished ? '*' : game.result === 'draw' ? '½' : (game.result === 'win') === (c === game.color) ? '1' : '0');
@@ -178,6 +193,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
         <div className="mr-auto min-w-0 text-sm">♔ <b>{names.w}</b> (Blancs) contre ♚ <b>{names.b}</b> (Noirs) <span className="text-zinc-500">· {date(game.endTime)} · {game.opening}</span></div>
         <Select label="Profondeur" value={depth} onChange={setDepth} options={Object.keys(DEPTHS).map((k): [DepthKey, string] => [k as DepthKey, DEPTH_FR[k as DepthKey]])} />
         <button className="btn" disabled={busy} onClick={() => onReanalyze(depth)}>Ré-analyser</button>
+        <button className="btn" onClick={() => ask()}>Demander à Neuille</button>
       </div>
       {running ? (
         <div className="card !p-3 text-sm" role="status">
@@ -195,7 +211,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
           <div className="mb-1">{bar(flipped ? 'w' : 'b')}</div>
           <div className="flex gap-1.5">
             <EvalBar score={score} flipped={flipped} />
-            <div className="min-w-0 flex-1"><Board fen={fen} flipped={flipped} arrows={arrows} last={line ? step : move} badge={!line && move ? CAT[move.category] : undefined} marks={!line && info && why ? info.marks : []} look={look} onMove={explore} annotate /></div>
+            <div className="min-w-0 flex-1"><Board fen={fen} flipped={flipped} arrows={drawn ? [...arrows, ...drawn.arrows.map((uci) => ({ uci, color: '#22d3ee' }))] : arrows} last={line ? step : move} badge={!line && move ? CAT[move.category] : undefined} marks={[...(!line && info && why ? info.marks : []), ...toSquares(drawn?.squares ?? []).map((square) => ({ square, color: '#22d3ee' }))]} onMove={explore} annotate /></div>
           </div>
                     <div className="mt-1">{bar(flipped ? 'b' : 'w')}</div>
           <p className="mt-1 text-center text-xs text-zinc-400">{score ? `${formatScore(score)} · ${leader(score)}` : 'Stockfish réfléchit…'}</p>
@@ -242,8 +258,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
           </div>
           {settings && (
             <div className="mt-2 flex flex-wrap gap-2">
-              <Select label="Thème de l’échiquier" value={look.theme} onChange={(theme: BoardTheme) => changeLook({ ...look, theme })} options={Object.entries(BOARD_THEMES).map(([k, v]): [BoardTheme, string] => [k as BoardTheme, v[2]])} />
-              <Select label="Style des pièces" value={look.pieces} onChange={(pieces: PieceSet) => changeLook({ ...look, pieces })} options={Object.entries(PIECE_SETS).map(([k, v]): [PieceSet, string] => [k as PieceSet, v.label])} />
+              <a className="btn !py-1 !text-xs" href="#/@settings">Thèmes, pièces et couleurs ›</a>
               <code className="w-full break-all text-xs text-zinc-500">{fen}</code>
               <p className="w-full text-xs text-zinc-500 max-sm:hidden">Clavier : ← → coups · E erreur · B meilleur coup · M moment (avec Maj : précédent) · F retourner · Échap revenir à la partie · Ctrl+Z annuler.</p>
             </div>
@@ -273,7 +288,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
               <ChessCoach mood={info.mood} title={`${CAT[move.category].icon} ${frSan(move.san)} · ${CAT[move.category].label}`} color={CAT[move.category].color}
                 text={`${info.headline} ${info.simple}`} open={why} onWhy={() => setWhy(!why)} onShow={move.pv.length ? () => { show(move.pv); document.getElementById('board')?.scrollIntoView({ block: 'nearest' }); } : undefined}>
                 <div className="mt-3 space-y-2 border-t border-edge pt-2 text-sm">
-                  <Select label="Niveau d’explication" value={level} onChange={(v: Level) => { setLevel(v); try { localStorage.setItem('level', v); } catch { /* ignore */ } }} options={[['simple', 'Niveau 1 · Simple'], ['strategic', 'Niveau 2 · Stratégique'], ['expert', 'Niveau 3 · Expert']]} />
+                  <Select label="Niveau d’explication" value={level} onChange={setLevel} options={[['simple', 'Niveau 1 · Simple'], ['strategic', 'Niveau 2 · Stratégique'], ['expert', 'Niveau 3 · Expert']]} />
                   {level !== 'simple' && info.strategic.map((t) => <p key={t} className="text-zinc-300">{t}</p>)}
                   {level === 'expert' && info.expert.map((t) => <p key={t} className="text-zinc-400">{t}</p>)}
                   {level === 'expert' && <p className="text-xs text-zinc-500">{analysis.engine}, profondeur {DEPTHS[analysis.depth].depth}.</p>}

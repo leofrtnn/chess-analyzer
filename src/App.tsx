@@ -4,6 +4,8 @@ import { analyzeProgressive, precompute, type Progress as JobProgress } from './
 import { ApiError, fetchArchives, fetchMonth, fetchProfile, fetchStats, type Game, type Profile as ChessProfile, type Stats } from './api/chesscom';
 import { parsePgn } from './chess/pgn';
 import { Mascot } from './components/Mascot';
+import { Neuille } from './components/Neuille';
+import { publish } from './neuille/bus';
 import { ErrorBox, Loading, Progress } from './components/ui';
 import { PRIORITY, createScheduler, type Scheduler } from './engine/scheduler';
 import { createEngine } from './engine/stockfish';
@@ -28,6 +30,7 @@ const TABS = [['dashboard', 'Tableau de bord'], ['games', 'Parties'], ['review',
 const Compare = lazy(() => import('./pages/Compare'));
 const Training = lazy(() => import('./pages/Training').then((m) => ({ default: m.Training })));
 const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })));
+const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const Global = lazy(() => import('./pages/Global').then((m) => ({ default: m.Global })));
 
 /** A function whose identity never changes but which always runs the latest code, so memoized pages do not redraw. */
@@ -54,7 +57,7 @@ const nav = (...p: string[]) => { location.hash = '/' + p.map(encodeURIComponent
 
 export function App() {
   const [route = '', tab = 'dashboard', gameId = '', startPly = '0'] = useHash();
-  const username = route === '@import' || route === '@global' ? '' : route;
+  const username = route.startsWith('@') && route !== LOCAL_OWNER ? '' : route;
   const local = username === LOCAL_OWNER;
   const [lastUser, setLastUser] = useState(() => readList('recent')[0] ?? '');
   const [player, setPlayer] = useState<Player | null>(null);
@@ -314,6 +317,14 @@ export function App() {
   const sync = loading ? 'Synchronisation avec Chess.com…' : `Synchronisé avec Chess.com · ${months.length}/${archives?.length ?? 0} mois chargés`;
   const none = useMemo((): string[] => [], []);
 
+  // what Neuille can see of the current screen
+  useEffect(() => {
+    publish('app', {
+      page: route.startsWith('@') && !local ? route.slice(1) : username ? tab : 'accueil', username, games, analyzed,
+      search: (fen, signal) => scheduler().search(fen, 'fast', PRIORITY.interactive, signal),
+    });
+  }, [route, tab, username, games, analyzed]);
+
   return (
     <div className="mx-auto max-w-7xl px-3 pb-28 sm:px-6">
       <header className="flex flex-wrap items-center justify-between gap-2 py-3">
@@ -322,13 +333,15 @@ export function App() {
           {username && !local && <button className="btn !px-2.5 text-amber-300" aria-label={fav ? 'Retirer des favoris' : 'Ajouter aux favoris'} onClick={toggleFav}>{fav ? '★' : '☆'}</button>}
           <a href="#/@import" className="btn !px-2.5">Importer</a>
           <a href="#/@global" className="btn !px-2.5">Global</a>
+          <a href="#/@settings" className="btn !px-2.5" aria-label="Réglages">⚙</a>
           {username && <a href="#/" className="btn !px-2.5" aria-label="Changer de joueur">Changer</a>}
         </div>
       </header>
-      {username && ready && <nav className="mb-4 flex overflow-x-auto border-b border-edge">{TABS.filter(([t]) => !local || t === 'games' || t === 'review' || t === 'training').map(([t, l]) => <button key={t} className="tab" aria-selected={tab === t} onClick={() => { setFocus(null); nav(username, t); }}>{l}</button>)}</nav>}
+      {username && ready && <nav className="sticky top-0 z-10 mb-4 flex overflow-x-auto border-b border-edge bg-ink">{TABS.filter(([t]) => !local || t === 'games' || t === 'review' || t === 'training').map(([t, l]) => <button key={t} className="tab" aria-selected={tab === t} onClick={() => { setFocus(null); nav(username, t); }}>{l}</button>)}</nav>}
       {error && <div className="mb-3"><ErrorBox>{error} {username && !ready && !loading && <button className="btn ml-2" onClick={() => setRetry(retry + 1)}>Réessayer</button>}</ErrorBox></div>}
       <Suspense fallback={<Loading label="Un instant…" />}>
-        {route === '@import' ? <Import defaultName={lastUser} busy={!!job} onAdd={fromImport} />
+        {route === '@settings' ? <Settings />
+          : route === '@import' ? <Import defaultName={lastUser} busy={!!job} onAdd={fromImport} />
           : route === '@global' ? <Global username={lastUser} games={games} analyzed={analyzed} />
             : !username ? <Home onSearch={(u) => nav(u)} />
               : !ready ? (loading && <Loading label={`Je cherche ${username} sur Chess.com…`} />)
@@ -343,8 +356,9 @@ export function App() {
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />
                         : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={months} loading={loading} busy={!!job} statuses={statuses} background={background} onBackground={onBackground} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} />}
       </Suspense>
+      <Neuille />
       {job && !live && (
-        <div className="card fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-xl items-center gap-3 !p-3 shadow-2xl" role="status">
+        <div className="card fixed bottom-3 left-3 right-[4.8rem] z-20 mx-auto flex max-w-xl items-center gap-3 !p-3 shadow-2xl" role="status">
           <Mascot mood="analysis" size={52} />
           <div className="min-w-0 flex-1">
             <button className="mb-2 block w-full cursor-pointer truncate text-left text-sm" onClick={() => job.analysis?.moves.length && nav(username, 'review', job.game.id)}>Partie {job.index + 1}/{job.count} · vs {job.game.opponent} · {job.progress.phase === 'quick' ? 'rapide' : `approfondie (prof. ${job.progress.depth})`} {job.progress.done}/{job.progress.total}</button>
@@ -354,7 +368,7 @@ export function App() {
         </div>
       )}
       {toast && !job && (
-        <button className="card pop fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-md cursor-pointer items-center gap-3 !p-3 text-left shadow-2xl" role="status" onClick={() => setToast('')}><Mascot mood="celebrate" size={52} />{toast}</button>
+        <button className="card pop fixed bottom-3 left-3 right-[4.8rem] z-20 mx-auto flex max-w-md cursor-pointer items-center gap-3 !p-3 text-left shadow-2xl" role="status" onClick={() => setToast('')}><Mascot mood="celebrate" size={52} />{toast}</button>
       )}
       <footer className="pt-10 text-center text-xs text-zinc-600">Non affilié à Chess.com. Parties issues de son API publique. Analyse par Stockfish (GPL-3.0).
         <label className="mt-2 block">Affichage allégé <select className="field !py-0.5 !text-xs" defaultValue={liteChoice()} onChange={(e) => applyLite(e.target.value as LiteChoice)}><option value="auto">Automatique</option><option value="on">Activé</option><option value="off">Désactivé</option></select></label></footer>

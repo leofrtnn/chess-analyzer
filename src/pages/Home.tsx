@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Board, loadLook } from '../components/Board';
+import { Board } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
 import { Mascot, type Mood } from '../components/Mascot';
 import { readList, recentRows, type Row } from '../storage/db';
@@ -56,7 +56,7 @@ export function Home({ onSearch }: { onSearch: (u: string) => void }) {
           ))}
         </div>
         <div className="mx-auto w-full max-w-sm space-y-3">
-          <Board fen="r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" flipped={false} arrows={[{ uci: 'h5f7', color: '#22c55e' }]} look={loadLook()} />
+          <Board fen="r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" flipped={false} arrows={[{ uci: 'h5f7', color: '#22c55e' }]} />
           <ChessCoach mood="teacher" text="Exemple : ici, Dxf7 est mat. La dame est protégée par le fou en c4." />
         </div>
       </div>

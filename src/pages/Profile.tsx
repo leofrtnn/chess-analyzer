@@ -6,7 +6,7 @@ import { openingFamily, type Game, type Profile as ChessProfile, type Stats } fr
 import { explore } from '../explore';
 import { Avatar, Country } from '../components/Players';
 import { spots } from '../stats/spots';
-import { Board, loadLook } from '../components/Board';
+import { Board } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
 import { Bars, Donut, Heatmap, Radar } from '../components/charts';
 import { TimeChart } from '../components/TimeChart';
@@ -279,7 +279,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
             <ChessCoach mood="teacher" text={`${w.problem} Mesuré : ${w.hits} fois sur ${w.chances} coups concernés (${w.rate.toFixed(1)} %).`} />
             <p className="mt-2 text-sm text-electric">Exercice : {w.exercise}</p>
             <p className="mt-1 text-xs text-zinc-400">Évolution : {w.trend.older === null || w.trend.recent === null ? 'pas encore mesurable' : `${w.trend.older.toFixed(1)} % → ${w.trend.recent.toFixed(1)} % ${w.trend.recent < w.trend.older ? '(en progrès)' : '(à surveiller)'}`}</p>
-            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{w.examples.map((e) => <button key={e.gameId + e.ply} className="cursor-pointer text-left text-xs text-zinc-400" onClick={() => onOpen(e.gameId, e.ply)}><Board fen={e.fen} flipped={e.flipped} look={loadLook()} />{e.label}</button>)}</div>
+            <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">{w.examples.map((e) => <button key={e.gameId + e.ply} className="cursor-pointer text-left text-xs text-zinc-400" onClick={() => onOpen(e.gameId, e.ply)}><Board fen={e.fen} flipped={e.flipped} />{e.label}</button>)}</div>
           </Card>
         ))}
         <div className="grid gap-4 md:grid-cols-2">

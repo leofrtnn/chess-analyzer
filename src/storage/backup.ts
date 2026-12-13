@@ -5,7 +5,7 @@ import { matchesGame } from '../library/shared';
 import { addGames, allData, saveResult } from './db';
 import type { Game } from '../api/chesscom';
 
-const LOCAL = /^(training|goals)\||^(favorites|recent|look|level|annotations)$/;
+const LOCAL = /^(training|goals)\||^(favorites|recent|prefs|annotations|neuille\.chats)$/;
 
 export async function createBackup(): Promise<string> {
   const { rows, results } = await allData();

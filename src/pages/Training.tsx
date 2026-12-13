@@ -1,7 +1,8 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { ask, publish } from '../neuille/bus';
 import { explain, frSan } from '../analysis/explain';
 import { fromUci, lineToSan, makeMove, parseFen, toFen, toUci, type Move } from '../chess/chess';
-import { Board, loadLook } from '../components/Board';
+import { Board } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
 import { TimeChart } from '../components/TimeChart';
 import { Card, Empty, Progress, Select, Stat } from '../components/ui';
@@ -76,10 +77,17 @@ function Puzzle({ exercise, onStart, onAttempt, onNext, onOpen }: { exercise: Ex
   const done = state === 'solved' || state === 'shown';
   const info = useMemo(() => explain({ ...move }, true), [move]);
   const mineInGame = exercise.source === 'mistake';
+  const [wrong, setWrong] = useState(0);
+  useEffect(() => { if (state === 'wrong') setWrong((n) => n + 1); }, [state]);
+  useEffect(() => {
+    const PIECES = { p: 'pion', n: 'cavalier', b: 'fou', r: 'tour', q: 'dame', k: 'roi' } as const;
+    publish('exercise', { id: exercise.id, theme: THEME_FR[exercise.kind], fen: move.fenBefore, solved: done, wrong, hints: hint, piece: PIECES[best.piece.toLowerCase() as keyof typeof PIECES], solution: done ? { best: move.bestSan, line: move.pv } : undefined });
+    return () => publish('exercise', undefined);
+  }, [exercise.id, done, wrong, hint]);
   return (
     <div className="grid gap-4 lg:grid-cols-[minmax(0,26rem)_1fr]">
       <div className="mx-auto w-full max-w-md">
-        <Board annotate fen={fen} flipped={exercise.flipped} look={loadLook()} last={last} onMove={done ? undefined : play}
+        <Board annotate fen={fen} flipped={exercise.flipped} last={last} onMove={done ? undefined : play}
           marks={hint > 0 && !done ? [{ square: best.from, color: '#fbbf24' }] : []} arrows={state === 'shown' || hint > 1 && !done ? [{ uci: move.bestUci, color: '#22c55e' }] : []} />
       </div>
       <div className="space-y-3">
@@ -92,6 +100,7 @@ function Puzzle({ exercise, onStart, onAttempt, onNext, onOpen }: { exercise: Ex
           {!done && <button className="btn" disabled={hint >= 2} onClick={() => { onStart(); setHint(hint + 1); }}>{hint ? 'Autre indice' : 'Indice'}</button>}
           {!done && <button className="btn" onClick={() => { record(false); reveal(best); setState('shown'); }}>Voir la solution</button>}
           <button className="btn" onClick={() => onOpen(exercise.gameId, move.ply - 1)}>Revoir la partie</button>
+          <button className="btn" onClick={() => ask()}>Demander à Neuille</button>
           <button className="btn btn-primary" onClick={onNext}>Exercice suivant</button>
         </div>
       </div>
