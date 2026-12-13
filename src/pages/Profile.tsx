@@ -3,7 +3,9 @@ import { CATEGORIES } from '../analysis/analyze';
 import { type Game, type Profile as ChessProfile, type Stats } from '../api/chesscom';
 import { Board, loadLook } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
-import { Bars, Donut, Heatmap, LineChart, Radar } from '../components/charts';
+import { Bars, Donut, Heatmap, Radar } from '../components/charts';
+import { TimeChart } from '../components/TimeChart';
+import { isProvisional, DEPTHS } from '../analysis/analyze';
 import { Mascot } from '../components/Mascot';
 import { CADENCE_FR, CAT, Card, Empty, Info, PHASE_FR, Progress, Select, Stat, Tabs } from '../components/ui';
 import { coach, type Insight } from '../stats/coach';
@@ -13,17 +15,84 @@ import { stdev, style } from '../stats/style';
 import { weaknesses } from '../stats/weaknesses';
 import { date } from './Games';
 
-export type Period = 'all' | '7' | '30' | '90' | '365';
+export type Period = 'all' | '7' | '30' | '90' | '180' | '365';
 type Tab = 'overview' | 'progress' | 'style' | 'openings' | 'errors' | 'performance';
-const COLORS = ['#8b5cf6', '#3b82f6', '#34d399', '#f59e0b'];
 const CLASSES = ['chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_daily'] as const;
 const accOf = (a: Analyzed) => accuracy(playerMoves(a));
 const accMean = (l: Analyzed[]) => mean(l.map(accOf).filter((x): x is number => x !== null));
 const blunders = (a: Analyzed) => playerMoves(a).filter((m) => m.category === 'blunder').length;
 const rolling = (v: (number | null)[], n = 5) => v.map((_, i) => mean(v.slice(Math.max(0, i - n + 1), i + 1).filter((x): x is number => x !== null)));
+const METRICS = {
+  rating: { label: 'Rating', unit: '', engine: false, method: 'Classement Chess.com après chaque partie classée.' },
+  accuracy: { label: 'Précision', unit: ' %', engine: true, method: 'Précision NeuilleChess par partie (pas celle de Chess.com), moyenne mobile sur 10 parties.' },
+  blunders: { label: 'Gaffes', unit: '', engine: true, method: 'Gaffes par partie, moyenne mobile sur 10 parties.' },
+  mistakes: { label: 'Erreurs', unit: '', engine: true, method: 'Erreurs par partie, moyenne mobile sur 10 parties.' },
+  winRate: { label: 'Victoires', unit: ' %', engine: false, method: 'Part de victoires sur les 20 dernières parties à chaque point.' },
+} as const;
+type Metric = keyof typeof METRICS;
+
+/** The player's progress over every game available for the metric, not only those opened in a review. */
+function Performance({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }) {
+  const [metric, setMetric] = useState<Metric>(analyzed.length >= 2 ? 'accuracy' : 'rating');
+  const m = METRICS[metric];
+  const cadences = groupBy(games.filter((g) => g.rated), (g) => g.timeClass);
+  const [cadence, setCadence] = useState('');
+  // ratings of different time controls cannot share one curve
+  const rated = (cadences.find(([k]) => k === cadence) ?? cadences[0])?.[1] ?? [];
+  let source: Game[], values: (number | null)[];
+  if (m.engine) {
+    const raw = analyzed.map((x) => (metric === 'accuracy' ? accOf(x) : summarize(playerMoves(x)).counts[metric === 'blunders' ? 'blunder' : 'mistake']));
+    source = analyzed.map((x) => x.game);
+    values = rolling(raw, 10);
+  } else if (metric === 'rating') {
+    source = rated; values = rated.map((g) => g.rating);
+  } else {
+    source = games.filter((g) => !g.unfinished);
+    values = source.map((_, i) => record(source.slice(Math.max(0, i - 19), i + 1)).winRate);
+  }
+  const third = Math.max(1, Math.floor(values.length / 3));
+  const start = mean(values.slice(0, third).filter((x): x is number => x !== null)), end = mean(values.slice(-third).filter((x): x is number => x !== null));
+  const change = start !== null && end !== null && values.length >= 9 ? end - start : null;
+  const better = change === null ? null : metric === 'blunders' || metric === 'mistakes' ? -change : change;
+  const provisional = analyzed.filter((x) => isProvisional(x.analysis)).length;
+  const span = source.length ? `${date(source[0].endTime)} → ${date(source[source.length - 1].endTime)}` : 'aucune';
+  return (
+    <Card title="Courbe de performance" note={`${m.method} ${source.length} parties${m.engine ? ` analysées${provisional ? ` dont ${provisional} provisoires` : ''}` : ''} · période ${span} · dernière mise à jour ${new Date(Math.max(0, ...(m.engine ? analyzed.map((x) => x.analysis.date) : [Date.now()]))).toLocaleDateString('fr-FR')}. Vert : en hausse, rouge : en baisse.`}>
+      <div className="mb-2 flex flex-wrap gap-2">
+        <Select label="Indicateur" value={metric} onChange={setMetric} options={Object.entries(METRICS).map(([k, v]): [Metric, string] => [k as Metric, v.label])} />
+        {metric === 'rating' && cadences.length > 1 && <Select label="Cadence du rating" value={cadence || cadences[0][0]} onChange={setCadence} options={cadences.map(([k, l]): [string, string] => [k, `${CADENCE_FR[k] ?? k} (${l.length})`])} />}
+      </div>
+      {better !== null && <p className="mb-2 text-sm" style={{ color: better > 0.2 ? '#34d399' : better < -0.2 ? '#fb7185' : '#a1a1aa' }}>{better > 0.2 ? 'En progression' : better < -0.2 ? 'En recul' : 'Stable'} : {change! > 0 ? '+' : ''}{change!.toFixed(1)}{m.unit} entre le premier et le dernier tiers.</p>}
+      <TimeChart name={`Courbe de performance ${m.label}`} trend height={270} points={source.map((g, i) => ({ label: `${date(g.endTime)} · vs ${g.opponent}`, value: values[i] }))}
+        min={metric === 'accuracy' || metric === 'winRate' ? 0 : undefined} max={metric === 'accuracy' || metric === 'winRate' ? 100 : undefined} format={(v) => `${+v.toFixed(1)}${m.unit}`} />
+    </Card>
+  );
+}
 const delta = (a: number | null, b: number | null, unit: string) => (a === null || b === null ? 'pas de période précédente à comparer' : `${a - b >= 0 ? '+' : ''}${(a - b).toFixed(1)}${unit} vs période précédente`);
 
 const readGoals = (u: string): Goal[] => { try { return JSON.parse(localStorage.getItem(`goals|${u.toLowerCase()}`) ?? '[]'); } catch { return []; } };
+
+/** Keeps imported, analyzed and waiting games visibly apart, with the totals behind the statistics. */
+function DataStatus({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }) {
+  const all = summarize(analyzed.flatMap(playerMoves));
+  const provisional = analyzed.filter((a) => isProvisional(a.analysis)).length;
+  const cadences = groupBy(games, (g) => g.timeClass);
+  const latest = Math.max(0, ...analyzed.map((a) => a.analysis.date));
+  return (
+    <Card title="Toutes mes parties" note={`${latest ? `Dernière analyse le ${new Date(latest).toLocaleString('fr-FR')}. ` : ''}Seules les parties analysées comptent pour la précision et les erreurs. Profondeurs : ${[...new Set(analyzed.map((a) => DEPTHS[a.analysis.depth].depth))].join(', ') || '—'}.`}>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <Stat label="Importées" value={games.length} hint={cadences.map(([k, l]) => `${CADENCE_FR[k] ?? k} ${l.length}`).join(' · ')} />
+        <Stat label="Analysées" value={analyzed.length} hint={provisional ? `dont ${provisional} provisoires` : 'toutes complètes'} color="#34d399" />
+        <Stat label="Restant à analyser" value={games.length - analyzed.length} />
+        <Stat label="Précision moyenne" value={fmt(accMean(analyzed), ' %')} hint={`sur ${analyzed.length} parties`} color="#a78bfa" />
+        <Stat label="Gaffes" value={all.counts.blunder} color="#f43f5e" hint={`sur ${analyzed.length} parties`} />
+        <Stat label="Erreurs" value={all.counts.mistake} color="#f9703e" hint={`sur ${analyzed.length} parties`} />
+        <Stat label="Imprécisions" value={all.counts.inaccuracy} color="#fbab3c" hint={`sur ${analyzed.length} parties`} />
+        <Stat label="Victoires" value={fmt(record(games).winRate, ' %')} hint={`sur ${record(games).total} parties`} />
+      </div>
+    </Card>
+  );
+}
 
 function Goals({ username, games, analyzed }: { username: string; games: Game[]; analyzed: Analyzed[] }) {
   const [goals, setGoals] = useState(() => readGoals(username));
@@ -131,7 +200,7 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
 
       <Tabs label="Sections du profil" value={tab} onChange={setTab} options={[['overview', 'Vue d’ensemble'], ['progress', 'Progression'], ['style', 'Style de jeu'], ['openings', 'Ouvertures'], ['errors', 'Erreurs'], ['performance', 'Performances']]} />
       <div className="flex flex-wrap items-center gap-2">
-        <Select label="Période" value={period} onChange={setPeriod} options={[['all', 'Tout le chargé'], ['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['365', '1 an']]} />
+        <Select label="Période" value={period} onChange={setPeriod} options={[['all', 'Tout le chargé'], ['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['180', '6 mois'], ['365', '1 an']]} />
         <Select label="Cadence" value={cadence} onChange={setCadence} options={[['all', 'Toutes cadences'], ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['daily', 'Différé']]} />
         {period === 'all' && <button className="btn !py-1 !text-xs" disabled={loading} onClick={() => onNeed(null)}>Charger 6 mois de plus</button>}
         <span className="text-xs text-zinc-500">{loading ? 'Chargement…' : `${games.length} parties, ${analyzed.length} analysées`}</span>
@@ -139,6 +208,8 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
       {analyzed.length > 0 && analyzed.length < 5 && <p className="text-sm text-amber-300">Petit échantillon ({analyzed.length}) : ces chiffres sont indicatifs.</p>}
 
       {tab === 'overview' && <>
+        <DataStatus games={games} analyzed={analyzed} />
+        <Performance games={games} analyzed={analyzed} />
         {improved && improved.gain >= 2 && <ChessCoach mood="proud" title="Tu progresses !" text={`En ${PHASE_FR[improved.p].toLowerCase()}, ton taux d’erreur a baissé de ${improved.gain.toFixed(1)} points sur tes parties les plus récentes.`} />}
         {!(improved && improved.gain >= 2) && <ChessCoach mood={tips.weaknesses.length ? 'teacher' : 'neutral'} title="Le conseil de Pio" text={tips.weaknesses[0] ? `${tips.weaknesses[0].title}. ${tips.weaknesses[0].detail}` : 'Analyse quelques parties de plus et je pourrai te dire quoi travailler.'} />}
         <div className="grid gap-4 md:grid-cols-2">
@@ -152,17 +223,12 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
 
       {tab === 'progress' && <>
         <Goals username={username} games={allGames} analyzed={allAnalyzed} />
-        <Card title="Évolution du rating" note="Classement après chaque partie classée chargée.">
-          <div className="grid gap-4 md:grid-cols-2">{groupBy(games.filter((g) => g.rated), (g) => g.timeClass).filter(([, g]) => g.length > 1).map(([k, g], i) => <LineChart key={k} series={[{ name: CADENCE_FR[k] ?? k, color: COLORS[i % 4], values: g.map((x) => x.rating) }]} labels={g.map((x) => date(x.endTime))} />)}</div>
-          {!games.filter((g) => g.rated).length && <Empty>Aucune partie classée dans cette sélection.</Empty>}
-        </Card>
-        <Card title="Évolution de la précision" note={period === 'all' ? 'Choisis une période pour la comparer à la précédente.' : `${fmt(accMean(analyzed), ' %')} · ${delta(accMean(analyzed), accMean(previous), ' pt')}`}>
-          {noData || <LineChart series={[{ name: 'Partie', color: '#4c4f6b', values: acc }, { name: 'Tendance (5 parties)', color: '#a78bfa', values: rolling(acc) }]} labels={labels} min={0} max={100} unit=" %" />}
-        </Card>
+        <Performance games={games} analyzed={analyzed} />
+        {period !== 'all' && <p className="text-sm text-zinc-400">Précision sur la période : {fmt(accMean(analyzed), ' %')} · {delta(accMean(analyzed), accMean(previous), ' pt')}</p>}
         <div className="grid gap-4 md:grid-cols-2">
-          <Card title="Gaffes et erreurs par partie">{noData || <LineChart series={[{ name: 'Gaffes', color: '#f43f5e', values: rolling(analyzed.map(blunders)) }, { name: 'Erreurs', color: '#f9703e', values: rolling(analyzed.map((x) => summarize(playerMoves(x)).counts.mistake)) }]} labels={labels} min={0} />}</Card>
-          <Card title="Occasions tactiques manquées">{noData || <LineChart series={[{ name: 'Manquées', color: '#fbab3c', values: rolling(analyzed.map((x) => playerMoves(x).filter((m) => m.missedTactic).length)) }]} labels={labels} min={0} />}</Card>
-          <Card title="Précision en finale">{noData || <LineChart series={[{ name: 'Finale', color: '#34d399', values: rolling(analyzed.map((x) => accuracy(playerMoves(x).filter((m) => m.phase === 'endgame')))) }]} labels={labels} min={0} max={100} unit=" %" />}</Card>
+          {([['Occasions tactiques manquées', '#fbab3c', (x: Analyzed) => playerMoves(x).filter((m) => m.missedTactic).length, ''], ['Précision en finale', '#34d399', (x: Analyzed) => accuracy(playerMoves(x).filter((m) => m.phase === 'endgame')), ' %']] as const).map(([title, color, value, unit]) => (
+            <Card key={title} title={title} note={`Moyenne mobile sur 5 parties · ${analyzed.length} analysées.`}>{noData || <TimeChart name={title} color={color} min={0} max={unit ? 100 : undefined} points={rolling(analyzed.map(value)).map((v, i) => ({ label: labels[i], value: v }))} format={(v) => `${+v.toFixed(1)}${unit}`} height={220} />}</Card>
+          ))}
           <Card title="Par ouverture" info="Score des 10 dernières parties comparé aux précédentes (victoire = 1, nulle = ½).">
             {ops.some((o) => o.total >= 6) ? <Bars max={100} unit=" %" rows={ops.filter((o) => o.total >= 6).slice(0, 4).map((o) => {
               const s = (h: typeof o.history) => rate(h.reduce((t, g) => t + (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0), 0), h.length);
@@ -180,7 +246,7 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
             {v.style.profiles.length ? v.style.profiles.map((p) => <ChessCoach key={p.name} mood="proud" title={p.name} text={p.why} />)
               : <Empty>{v.style.known < 3 ? 'Pas assez de données pour définir ton style. Analyse au moins 10 parties.' : 'Ton profil est équilibré : aucun trait ne ressort nettement.'}</Empty>}
           </Card>
-          <Card title="Les six traits" note="Ce sont des indicateurs calculés par ChessScope, pas une mesure officielle ni une analyse psychologique.">
+          <Card title="Les six traits" note="Ce sont des indicateurs calculés par NeuilleChess, pas une mesure officielle ni une analyse psychologique.">
             <ul className="space-y-4">{v.style.dims.map((d) => (
               <li key={d.key}><div className="flex justify-between text-sm"><b>{d.label}</b><span>{d.score === null ? 'indéterminé' : `${d.score}/100`}</span></div>
                 <Progress value={(d.score ?? 0) / 100} /><p className="mt-1 text-xs text-zinc-500">{d.how} Base : {d.sample}{d.score === null ? ' (insuffisant)' : ''}.</p></li>
@@ -211,7 +277,7 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
               <Stat label="Erreurs / partie" value={fmt(openingDetail.errorsPerGame)} hint={openingDetail.errorPhase ? `surtout : ${PHASE_FR[openingDetail.errorPhase as 'opening'].toLowerCase()}` : undefined} />
               <Stat label="Avantage perdu" value={openingDetail.lostAdvantage} hint="parties non gagnées" info="Parties analysées où tu as atteint 70 % de chances de gain sans gagner." />
             </div>
-            <LineChart series={[{ name: 'Score cumulé', color: '#a78bfa', values: openingDetail.history.map((_, i, h) => (100 * h.slice(0, i + 1).reduce((t, g) => t + (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0), 0)) / (i + 1)) }]} labels={openingDetail.history.map((g) => date(g.time))} min={0} max={100} unit=" %" />
+            <TimeChart name={`Score cumulé ${openingDetail.name}`} height={200} min={0} max={100} format={(v) => `${Math.round(v)} %`} points={openingDetail.history.map((g, i, h) => ({ label: date(g.time), value: (100 * h.slice(0, i + 1).reduce((t, x) => t + (x.result === 'win' ? 1 : x.result === 'draw' ? 0.5 : 0), 0)) / (i + 1) }))} />
           </div>}
         </Card>
       </>)}

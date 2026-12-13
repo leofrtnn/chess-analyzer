@@ -13,9 +13,10 @@ jobs:
       - run: npm install --no-save playwright@1
       - run: npx playwright install --with-deps chromium
       - run: npm run engine
+      - run: npx tsx tests/e2e/server-smoke.ts
       - run: |
           node scripts/build.mjs --serve &
           sleep 5
           node tests/e2e/smoke.cjs
       - name: Chess.com public API reachability (informative)
-        run: curl -sS -o /dev/null -w "Chess.com API HTTP %{http_code}\n" -A "ChessScope CI" https://api.chess.com/pub/player/hikaru || true
+        run: curl -sS -o /dev/null -w "Chess.com API HTTP %{http_code}\n" -A "NeuilleChess CI" https://api.chess.com/pub/player/hikaru || true

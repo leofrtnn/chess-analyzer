@@ -1,4 +1,4 @@
-/** Original vector piece set drawn for ChessScope (100 x 100 units). */
+/** Original vector piece set drawn for NeuilleChess (100 x 100 units). */
 import type { PieceType } from '../chess/chess';
 
 const BASE = 'M24 90q-2 -9 8 -11h36q10 2 8 11q-26 4 -52 0z';

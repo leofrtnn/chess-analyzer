@@ -8,7 +8,7 @@ const seconds = (t: string) => t.split(':').reduce((a, x) => a * 60 + Number(x),
 export function parsePgn(pgn: string, timeControl = ''): ParsedGame {
   const headers: Record<string, string> = {};
   for (const [, k, v] of pgn.matchAll(/\[(\w+)\s+"([^"]*)"\]/g)) headers[k] = v;
-  let text = pgn.replace(/^\s*\[\w+\s+"[^"]*"\]\s*$/gm, '');
+  let text = pgn.replace(/^\s*\[\w+\s+"[^\n]*\]\s*$/gm, '');
   while (/\([^()]*\)/.test(text.replace(/\{[^}]*\}/g, ''))) {
     const next = text.replace(/\([^(){}]*(\{[^}]*\}[^(){}]*)*\)/g, ' ');
     if (next === text) break;

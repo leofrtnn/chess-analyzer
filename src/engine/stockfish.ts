@@ -1,7 +1,13 @@
 /** UCI client. Stockfish itself runs in a Web Worker, so the UI thread never blocks. */
 export interface Line { cp?: number; mate?: number; depth: number; pv: string[]; }
 export interface SearchResult { lines: Line[]; best: string; }
-export interface Engine { name: string; search(fen: string, depth: number, maxMs: number, signal?: AbortSignal): Promise<SearchResult>; quit(): void; }
+export interface Engine {
+  name: string;
+  search(fen: string, depth: number, maxMs: number, signal?: AbortSignal, multipv?: number): Promise<SearchResult>;
+  /** Ends the current search early; its promise resolves with what was found so far. */
+  stop(): void;
+  quit(): void;
+}
 
 const LOCAL = 'engine/stockfish-19-lite-single.js';
 const FALLBACK = 'https://cdnjs.cloudflare.com/ajax/libs/stockfish.js/10.0.2/stockfish.js';
@@ -27,7 +33,7 @@ function boot(worker: Worker, timeout: number): Promise<{ worker: Worker; name: 
     worker.onmessage = (e) => {
       for (const line of String(e.data).split('\n')) {
         if (line.startsWith('id name ')) name = line.slice(8);
-        if (line === 'uciok') { worker.postMessage('setoption name MultiPV value 2'); worker.postMessage('isready'); }
+        if (line === 'uciok') { worker.postMessage('isready'); }
         if (line === 'readyok') { clearTimeout(timer); resolve({ worker, name }); }
       }
     };
@@ -55,7 +61,8 @@ export async function createEngine(): Promise<Engine> {
   return {
     name,
     quit: () => worker.terminate(),
-    search(fen, depth, maxMs, signal) {
+    stop: () => worker.postMessage('stop'),
+    search(fen, depth, maxMs, signal, multipv = 2) {
       return new Promise((resolve, reject) => {
         if (signal?.aborted) return reject(new DOMException('Aborted', 'AbortError'));
         const lines: Line[] = [];
@@ -73,6 +80,7 @@ export async function createEngine(): Promise<Engine> {
             }
           }
         };
+        worker.postMessage(`setoption name MultiPV value ${multipv}`);
         worker.postMessage(`position fen ${fen}`);
         worker.postMessage(`go depth ${depth} movetime ${maxMs}`);
       });

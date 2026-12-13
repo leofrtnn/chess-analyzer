@@ -4,6 +4,8 @@ import { mkdir, stat, writeFile } from 'node:fs/promises';
 
 const base = 'https://github.com/nmrugg/stockfish.js/releases/download/v19.0.1/';
 await mkdir('public/engine', { recursive: true });
+// the engine script is CommonJS; this lets the server run it with Node although the project uses ES modules
+await writeFile('public/engine/package.json', '{ "type": "commonjs" }\n');
 for (const name of ['stockfish-19-lite-single.js', 'stockfish-19-lite-single.wasm']) {
   const target = `public/engine/${name}`;
   if (await stat(target).catch(() => null)) continue;

@@ -1,48 +1,6 @@
 import { useState } from 'react';
 import { Empty } from './ui';
 
-export interface Series { name: string; color: string; values: (number | null)[]; }
-const W = 600, H = 220, L = 38, B = 20, T = 8;
-
-export function LineChart({ series, labels, min, max, onSelect, marker, unit = '' }: {
-  series: Series[]; labels: string[]; min?: number; max?: number; onSelect?: (i: number) => void; marker?: number; unit?: string;
-}) {
-  const [hover, setHover] = useState<number | null>(null);
-  const all = series.flatMap((s) => s.values).filter((v): v is number => v !== null);
-  if (all.length < 2 || labels.length < 2) return <Empty>Pas encore assez de données pour ce graphique.</Empty>;
-  const lo = min ?? Math.floor(Math.min(...all) - 1), hi = max ?? Math.ceil(Math.max(...all) + 1);
-  const x = (i: number) => L + (i * (W - L - 6)) / (labels.length - 1);
-  const y = (v: number) => T + (1 - (v - lo) / (hi - lo || 1)) * (H - T - B);
-  const index = (e: React.PointerEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    return Math.max(0, Math.min(labels.length - 1, Math.round(((((e.clientX - box.left) / box.width) * W - L) / (W - L - 6)) * (labels.length - 1))));
-  };
-  const at = hover ?? marker;
-  return (
-    <div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-pan-y select-none" role="img" aria-label={series.map((s) => s.name).join(', ')}
-        onPointerMove={(e) => setHover(index(e))} onPointerLeave={() => setHover(null)} onClick={(e) => onSelect?.(index(e as never))}>
-        {[0, 0.25, 0.5, 0.75, 1].map((f) => {
-          const v = lo + f * (hi - lo);
-          return <g key={f}><line x1={L} x2={W} y1={y(v)} y2={y(v)} stroke="#252936" /><text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#71717a">{Math.round(v)}</text></g>;
-        })}
-        <text x={L} y={H - 4} fontSize="11" fill="#71717a">{labels[0]}</text>
-        <text x={W} y={H - 4} fontSize="11" fill="#71717a" textAnchor="end">{labels[labels.length - 1]}</text>
-        {series.map((s) => {
-          const pts = s.values.map((v, i) => (v === null ? null : `${x(i)},${y(v)}`)).filter(Boolean);
-          return <g key={s.name}><polyline points={pts.join(' ')} fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" />
-            {pts.length < 40 && s.values.map((v, i) => v !== null && <circle key={i} cx={x(i)} cy={y(v)} r="3" fill={s.color} />)}</g>;
-        })}
-        {at !== undefined && at !== null && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} stroke="#a78bfa" strokeDasharray="3 3" />}
-      </svg>
-      <div className="flex flex-wrap gap-3 text-xs text-zinc-400">
-        {series.map((s) => <span key={s.name}><i className="mr-1 inline-block size-2 rounded-full" style={{ background: s.color }} />{s.name}{at != null && s.values[at] != null ? `: ${+s.values[at]!.toFixed(1)}${unit}` : ''}</span>)}
-        {at != null && <span className="ml-auto">{labels[at]}</span>}
-      </div>
-    </div>
-  );
-}
-
 export function Bars({ rows, max, unit = '' }: { rows: { label: string; values: { value: number | null; color: string; name?: string }[] }[]; max?: number; unit?: string }) {
   const top = max ?? Math.max(1, ...rows.flatMap((r) => r.values.map((v) => v.value ?? 0)));
   return (

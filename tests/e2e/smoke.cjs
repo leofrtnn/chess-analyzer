@@ -14,9 +14,10 @@ const game = { url: 'https://www.chess.com/game/live/1', pgn: '1. f3 e5 2. g4 Qh
   });
   await page.goto('http://localhost:5173/#/tester');
   await page.click('li button:has-text("Analyser")', { timeout: 30000 });
+  await page.waitForSelector('text=Analyse complète', { timeout: 180000 });
   await page.waitForSelector('text=Comment les coups sont classés', { state: 'attached', timeout: 120000 });
   const text = await page.locator('details').textContent();
-  const engine = text.match(/ChessScope et de (.*?) \(profondeur/)?.[1];
+  const engine = text.match(/NeuilleChess et de (.*?) \(profondeur/)?.[1];
   console.log('Engine:', engine);
   const moves = await page.locator('ol li button').evaluateAll((b) => b.map((x) => `${x.textContent} [${x.title}]`));
   console.log('Moves:', moves.join(' | '));

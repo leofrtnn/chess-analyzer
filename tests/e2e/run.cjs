@@ -23,6 +23,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
   for (const [name, viewport] of [['desktop', { width: 1280, height: 900 }], ['mobile', { width: 390, height: 844 }]]) {
     const page = await browser.newPage({ viewport });
     const errors = [];
+    page.on('response', (r) => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url()); });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
     await page.route('https://api.chess.com/**', (route) => {
@@ -50,18 +51,40 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.waitForSelector('text=10 partie(s) analysée(s)', { timeout: 90000 });
     await page.click('li button:has-text("Revoir") >> nth=0');
     await page.waitForSelector('text=Prêt ?');
-    // legal moves + free exploration by tapping the board
-    await page.locator('[data-square="e2"] rect').first().click();
-    await page.locator('[data-square="e4"] rect').first().click();
-    await page.waitForSelector('text=Mode exploration');
-    await page.click('text=Évaluer'); await page.waitForSelector('text=Meilleur coup :');
+    const sq = async (n) => { const b = await page.locator(`#board [data-square="${n}"] rect`).first().boundingBox(); return [b.x + b.width / 2, b.y + b.height / 2]; };
+    const must = (cond, msg) => { if (!cond) errors.push('CHECK ' + msg); };
+    // free exploration: click-click, then drag and drop, then undo / redo
+    await page.locator('#board [data-square="e2"] rect').first().click();
+    await page.locator('#board [data-square="e4"] rect').first().click();
+    await page.waitForSelector('text=Ta variante');
+    const [fx, fy] = await sq('e7'), [tx, ty] = await sq('e5');
+    await page.mouse.move(fx, fy); await page.mouse.down(); await page.mouse.move(fx, fy - 30, { steps: 4 }); await page.mouse.move(tx, ty, { steps: 6 }); await page.mouse.up();
+    await page.waitForSelector('button:has-text("e5")');
+    await page.waitForSelector('text=Meilleur coup :');
+    await page.click('button:has-text("Annuler")'); await page.click('button:has-text("Refaire")');
+    await shot('explore');
     await page.click('text=Revenir à la partie');
     for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
+    const selected = () => page.locator('ol li button.bg-violet\\/35').first().textContent().catch(() => '');
+    // the big curve moves the board and the move list
+    if (name === 'mobile') await page.click('[role=tab]:has-text("Résumé")');
+    const curve = page.locator('svg[aria-label^="Courbe d’avantage"]');
+    await curve.scrollIntoViewIfNeeded();
+    const cb = await curve.boundingBox();
+    const before = await page.locator('#board svg[aria-label^="Échiquier"]').first().getAttribute('aria-label');
+    await page.mouse.click(cb.x + cb.width * 0.75, cb.y + cb.height / 2);
+    must(before !== (await page.locator('#board svg[aria-label^="Échiquier"]').first().getAttribute('aria-label')), 'curve click moves the board');
+    // zoom: button, wheel and drag selection, then reset
+    await page.click('button[aria-label="Zoom avant"]'); await page.waitForSelector('text=Reset zoom');
+    await page.click('text=Reset zoom');
+    await page.mouse.move(cb.x + cb.width * 0.2, cb.y + 60); await page.mouse.down(); await page.mouse.move(cb.x + cb.width * 0.6, cb.y + 60, { steps: 5 }); await page.mouse.up();
+    await page.waitForSelector('text=Reset zoom'); await full('curve-zoom'); await page.click('text=Reset zoom');
+    if (name === 'mobile') await page.click('[role=tab]:has-text("Analyse")');
+    await page.click('button[aria-label="Erreur suivant"]').catch(() => {});
     await page.click('button:has-text("Pourquoi ?")');
     await page.selectOption('select[aria-label="Niveau d’explication"]', 'expert');
     await full('review'); await overflow('review');
-    if (name === 'mobile') { await page.click('[role=tab]:has-text("Résumé")'); await full('review-summary'); await overflow('summary'); }
-    await page.click('[role=tab]:has-text("Coups")').catch(() => {});
+    if (name === 'mobile') { await page.click('[role=tab]:has-text("Résumé")'); await full('review-summary'); await overflow('summary'); await page.click('[role=tab]:has-text("Coups")'); }
     await page.click('button:has-text("Revoir mes erreurs")');
     await page.click('nav >> text=Profil');
     for (const t of ['Vue d’ensemble', 'Progression', 'Style de jeu', 'Ouvertures', 'Erreurs', 'Performances']) {
@@ -74,6 +97,37 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.reload();
     await page.click('nav >> text=Parties');
     await page.waitForSelector('li button:has-text("Revoir")');
+    // import: two games, one duplicate, one broken
+    const tag = (w, b, mv, r) => `[White "${w}"]\n[Black "${b}"]\n[Date "2026.11.0${name === 'mobile' ? 2 : 1}"]\n[Result "${r}"]\n\n${mv} ${r}\n`;
+    const one = tag('Zed', 'Yan', '1. e4 e5 2. Nf3 Nc6 3. Bb5 a6', '1-0'), two = tag('Zed', 'Wes', '1. d4 d5 2. c4 e6', '*'), bad = tag('Q', 'R', '1. e4 Ke3', '1-0');
+    await page.goto('http://localhost:5173/#/@import');
+    await page.fill('textarea[aria-label="PGN"]', [one, two, one, bad].join('\n'));
+    await page.fill('input[placeholder^="Pseudo Chess.com ou nom"]', '');
+    await page.click('text=Vérifier le PGN');
+    await page.waitForSelector('text=2 partie(s) lisible(s) sur 4');
+    await page.click('text=Ajouter les 2 parties');
+    await page.waitForSelector('text=ajoutée(s)');
+    await full('import'); await overflow('import');
+    await page.click('text=Ajouter les 2 parties');
+    await page.waitForSelector('text=0 partie(s) ajoutée(s), 2 déjà présente(s)');
+    // drop a file, then analyze one game straight away
+    await page.setInputFiles('input[type=file]', { name: 'g.pgn', mimeType: 'text/plain', buffer: Buffer.from(one) });
+    await page.waitForSelector('text=1 partie(s) lisible(s) sur 1');
+    await page.selectOption('select[aria-label="Analyser"]', 'standard');
+    await page.waitForSelector('text=Analyse complète', { timeout: 30000 });
+    // promotion picker
+    await page.fill('textarea', '').catch(() => {});
+    await page.goto('http://localhost:5173/#/@import');
+    await page.fill('textarea[aria-label="PGN"]', '[White "P"]\n[Black "K"]\n[SetUp "1"]\n[FEN "8/P6k/8/8/8/8/8/K7 w - - 0 1"]\n[Result "*"]\n\n1. Kb2 Kg7 *');
+    await page.click('text=Vérifier le PGN');
+    await page.selectOption('select[aria-label="Analyser"]', 'fast');
+    await page.waitForSelector('text=Analyse provisoire', { timeout: 30000 });
+    await page.click('button[aria-label="Fin"]');
+    await page.locator('#board [data-square="a7"] rect').first().click();
+    await page.locator('#board [data-square="a8"] rect').first().click();
+    await page.click('button[aria-label="Cavalier"]');
+    await page.waitForSelector('button:has-text("a8=C")');
+    await page.goto('http://localhost:5173/#/@global'); await page.waitForSelector('text=pas encore en ligne'); await shot('global');
     console.log(name, errors.length ? errors : 'OK');
     await page.close();
   }

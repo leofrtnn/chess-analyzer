@@ -1,11 +1,12 @@
-# ChessScope — Chess.com game analyzer and coach
+# NeuilleChess — Chess.com game analyzer and coach
 
 Enter a Chess.com username, load real games from the public API, analyze them with Stockfish in the browser.
 French interface with an original mascot (Pio), move-by-move teaching comments, player profile,
-playing-style radar, weaknesses, openings and goals. No account, no server, no secret, no environment variable (hence no `.env.example`).
+playing-style radar, weaknesses, openings and goals, PGN import, zoomable advantage and progress curves.
+The website works on its own (no account, no secret). An optional server adds a shared database and global statistics.
 
 ## Run it
-Needs Node 20+.
+Needs Node 22.13+.
 
     npm install
     npm run dev        # downloads Stockfish, builds, serves http://localhost:5173
@@ -15,29 +16,38 @@ Needs Node 20+.
 
 `npm run dev` does not watch files: run it again after a change.
 
-## Publish on GitHub
-Create an **empty** repository named `chess-analyzer` on github.com, then, in this folder:
-
-    git init
-    git add .
-    git commit -m "Initial version"
-    git branch -M main
-    git remote add origin https://github.com/<your-user>/chess-analyzer.git
-    git push -u origin main
-
-## Deploy
-- **Vercel** (recommended): New Project, import the repository, Deploy. `vercel.json` already sets the build.
-- **GitHub Pages**: Settings > Pages > Source "GitHub Actions", every push to `main` then deploys.
-
+## Deploy the website
+GitHub Pages: Settings > Pages > Source "GitHub Actions"; every push to `main` deploys.
 After deploying, analyze one game and check the engine name under "How moves are classified".
+
+## Optional server (shared database, background workers, global statistics)
+GitHub Pages only serves static files, so the server needs its own host (a small VPS or any container host)
+with a persistent disk and HTTPS.
+
+    npm run engine && npm run server                                # without Docker
+    docker build -f server/Dockerfile -t neuillechess-server .      # with Docker
+    docker run -d -p 8787:8787 -v neuillechess:/data -e ALLOWED_ORIGIN=https://neuillechess.com neuillechess-server
+
+Then set `{ "apiUrl": "https://your-server" }` in `public/config.json` and push.
+Put it behind a reverse proxy that sets `X-Forwarded-For` (used by the rate limit) and terminates HTTPS.
+Once configured, games loaded from Chess.com are sent to this database; say so to your visitors.
+Variables are listed in `.env.example` (set them in the environment; the file is not loaded automatically):
+`PORT`, `DATABASE_PATH`, `STOCKFISH_PATH`, `WORKERS` (keep below the CPU count), `DEPTH`, `ALLOWED_ORIGIN`.
+
+API: `POST /api/games` (PGN only, never results), `GET /api/analysis/:id`, `GET /api/events` (SSE),
+`GET /api/stats/global`, `GET /api/health` (queue and engine counters).
+The queue is stored in SQLite: jobs interrupted by a restart are resumed, a game is analyzed once whatever
+the number of senders, and both players share that analysis.
 
 ## Architecture
     src/api/        Chess.com client (serial requests, retry on 429)
     src/chess/      rules, FEN, SAN, PGN and clock parsing
-    src/engine/     UCI client; Stockfish runs in a Web Worker
+    src/engine/     UCI client, priority scheduler; Stockfish runs in Web Workers
+    src/library/    PGN files, fingerprints, server client
+    server/         HTTP API, SQLite database, job queue, Stockfish processes
     src/analysis/   evaluation, accuracy, move classification
     src/stats/      profile figures, style, weaknesses, goals, coach rules
-    src/storage/    IndexedDB (analyses), localStorage (recent, favorites)
+    src/storage/    IndexedDB (games, analyses, positions), localStorage (recent, favorites)
     src/components/ board, original SVG pieces and mascot, coach bubble, charts
     src/pages/      home, games, review, profile, compare
     scripts/        build (esbuild + Tailwind), engine download
@@ -61,4 +71,7 @@ Stockfish is GPL-3.0; keep that in mind if you redistribute the site.
 - Playing-style scores are this app's indicators; a dimension with too little data stays undetermined.
 - Active days and history charts cover loaded months only.
 - The latest 3 months load first; older months on demand. Statistics only cover loaded and analyzed games.
-- Analyses are saved in this browser only.
+- Analyses are first quick (provisional), then complete. Positions already searched are reused.
+- Without the server, analyses stay in this browser, background analysis stops when the site is closed,
+  and there are no global statistics.
+- The server has no user accounts; its statistics cover every game sent to it, not all Chess.com games.

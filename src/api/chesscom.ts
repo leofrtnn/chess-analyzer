@@ -11,6 +11,8 @@ export interface Game {
   id: string; url: string; pgn: string; timeControl: string; timeClass: string; endTime: number; rated: boolean;
   color: 'w' | 'b'; opponent: string; opponentRating: number; rating: number; ratingBefore?: number;
   result: 'win' | 'loss' | 'draw'; termination: string; opening: string; officialAccuracy?: number;
+  /** 'pgn' for games imported by hand. An unfinished game has no result and is left out of win rates. */
+  source?: 'chess.com' | 'pgn'; unfinished?: boolean;
 }
 
 export class ApiError extends Error {}

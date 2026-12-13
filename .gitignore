@@ -6,3 +6,4 @@ public/engine/
 .vercel/
 .DS_Store
 *.log
+data/

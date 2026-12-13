@@ -67,7 +67,8 @@ export function aggregate(list: Analyzed[]) {
 }
 export type Aggregate = ReturnType<typeof aggregate>;
 
-export function record(games: Game[]) {
+export function record(all: Game[]) {
+  const games = all.filter((g) => !g.unfinished);
   const win = games.filter((g) => g.result === 'win').length, loss = games.filter((g) => g.result === 'loss').length;
   return { total: games.length, win, loss, draw: games.length - win - loss, winRate: rate(win, games.length) };
 }

@@ -3,12 +3,18 @@ import { DEPTHS, type DepthKey } from '../analysis/analyze';
 import type { Game } from '../api/chesscom';
 import { CADENCE_FR, Card, Empty, Loading, RESULT_FR, Select } from '../components/ui';
 import { accuracy, playerMoves, type Analyzed } from '../stats/stats';
+import type { Status } from '../storage/db';
+import { isProvisional } from '../analysis/analyze';
+
+const STATUS_FR: Record<Status, string> = { pending: 'En attente', running: 'Analyse en cours', quick: 'Analyse rapide terminée', done: 'Analyse complète', error: 'Erreur d’analyse' };
+const STATUS_COLOR: Record<Status, string> = { pending: '#71717a', running: '#60a5fa', quick: '#fbbf24', done: '#34d399', error: '#f43f5e' };
 
 const PAGE = 20;
 const monthLabel = (url: string) => { const [y, m] = url.split('/').slice(-2); return new Date(Number(y), Number(m) - 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); };
 export const date = (t: number) => new Date(t * 1000).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' });
 
-export function Games({ games, analyzed, archives, loadedMonths, loading, onLoadMonth, onAnalyze, onOpen, busy }: {
+export function Games({ games, analyzed, archives, loadedMonths, loading, onLoadMonth, onAnalyze, onOpen, busy, statuses, background, onBackground }: {
+  statuses: Map<string, { status: Status; error?: string }>; background: 'off' | 'fast' | 'standard'; onBackground: (v: 'off' | 'fast' | 'standard') => void;
   games: Game[]; analyzed: Analyzed[]; archives: string[]; loadedMonths: string[]; loading: boolean; busy: boolean;
   onLoadMonth: (url: string) => void; onAnalyze: (g: Game[], d: DepthKey) => void; onOpen: (id: string) => void;
 }) {
@@ -21,6 +27,7 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [depth, setDepth] = useState<DepthKey>('standard');
+  const tally = (s: Status) => games.filter((g) => (statuses.get(g.id)?.status ?? 'pending') === s).length;
   const done = useMemo(() => new Map(analyzed.map((a) => [a.game.id, a])), [analyzed]);
   const list = games.filter((g) => {
     const d = new Date(g.endTime * 1000).toISOString().slice(0, 10);
@@ -35,6 +42,16 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
 
   return (
     <Card title={`Parties (${list.length}) · ${loadedMonths.length}/${archives.length} mois chargés`}>
+      <div className="mb-3 rounded-xl bg-raised/60 p-3 text-sm">
+        <div className="flex flex-wrap gap-x-4 gap-y-1">
+          <span><b>{games.length}</b> importées</span>
+          {(['done', 'quick', 'running', 'pending', 'error'] as Status[]).map((st) => tally(st) > 0 && <span key={st}><i className="mr-1 inline-block size-2 rounded-full" style={{ background: STATUS_COLOR[st] }} /><b>{tally(st)}</b> {STATUS_FR[st].toLowerCase()}</span>)}
+        </div>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <span className="text-xs text-zinc-400">Analyse en arrière-plan (site ouvert)</span>
+          <Select label="Analyse en arrière-plan" value={background} onChange={onBackground} options={[['off', 'Désactivée'], ['fast', 'Rapide (provisoire)'], ['standard', 'Complète']]} />
+        </div>
+      </div>
       <div className="mb-3 flex flex-wrap gap-2">
         <Select label="Mois" value={month} onChange={(v) => { set(setMonth)(v); if (v !== 'all' && !loadedMonths.includes(v)) onLoadMonth(v); }} options={[['all', 'Tous les mois chargés'], ...archives.map((a): [string, string] => [a, monthLabel(a)])]} />
         <Select label="Cadence" value={cadence} onChange={set(setCadence)} options={[['all', 'Toutes cadences'], ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['daily', 'Différé']]} />
@@ -59,12 +76,14 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
                   <span title={g.color === 'w' ? 'Tu avais les Blancs' : 'Tu avais les Noirs'} className={`size-3 rounded-sm border border-zinc-500 ${g.color === 'w' ? 'bg-white' : 'bg-black'}`} />
-                  <span className="truncate">{g.opponent}</span><span className="font-normal text-zinc-500">({g.opponentRating})</span>
+                  <span className="truncate">{g.opponent}</span><span className="font-normal text-zinc-500">({g.opponentRating || '?'})</span>
+                  {g.source === 'pgn' && <span className="rounded bg-raised px-1 text-[10px] text-zinc-400">PGN</span>}
                   <span className={g.result === 'win' ? 'text-mint' : g.result === 'loss' ? 'text-rose-400' : 'text-zinc-400'}>{RESULT_FR[g.result]}</span>
                 </div>
                 <div className="truncate text-xs text-zinc-500">{date(g.endTime)} · {CADENCE_FR[g.timeClass] ?? g.timeClass} {g.timeControl} · avant : {g.ratingBefore ?? '—'} · {g.opening}</div>
+                <div className="text-xs" style={{ color: STATUS_COLOR[statuses.get(g.id)?.status ?? 'pending'] }} title={statuses.get(g.id)?.error}>{STATUS_FR[statuses.get(g.id)?.status ?? 'pending']}</div>
               </div>
-              {a ? <button className="btn" onClick={() => onOpen(g.id)}>Revoir {accuracy(playerMoves(a))?.toFixed(0)}%</button>
+              {a ? <button className="btn" onClick={() => onOpen(g.id)} title={isProvisional(a.analysis) ? 'Précision provisoire' : 'Précision'}>Revoir {isProvisional(a.analysis) ? '~' : ''}{accuracy(playerMoves(a))?.toFixed(0)}%</button>
                 : <button className="btn" disabled={busy} onClick={() => onAnalyze([g], depth)}>Analyser</button>}
             </li>
           );

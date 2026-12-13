@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Board, loadLook } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
 import { Mascot, type Mood } from '../components/Mascot';
-import { readList, recentAnalyses, type Saved } from '../storage/db';
+import { readList, recentRows, type Row } from '../storage/db';
 
 const FEATURES: [Mood, string, string][] = [
   ['teacher', 'Comprendre chaque coup', 'Pio explique pourquoi un coup est bon ou mauvais, à partir des lignes de Stockfish.'],
@@ -34,8 +34,8 @@ function Onboarding() {
 
 export function Home({ onSearch }: { onSearch: (u: string) => void }) {
   const [name, setName] = useState('');
-  const [past, setPast] = useState<Saved[]>([]);
-  useEffect(() => { recentAnalyses().then(setPast); }, []);
+  const [past, setPast] = useState<Row[]>([]);
+  useEffect(() => { recentRows().then(setPast); }, []);
   const recent = readList('recent'), favorites = readList('favorites');
   return (
     <div className="space-y-12">
@@ -48,6 +48,7 @@ export function Home({ onSearch }: { onSearch: (u: string) => void }) {
             <input className="field flex-1" placeholder="Pseudo Chess.com" aria-label="Pseudo Chess.com" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
             <button className="btn btn-primary !py-3" disabled={!name.trim()}>Analyze my games</button>
           </form>
+          <p className="mt-3 text-sm text-zinc-400">Pas de pseudo ? <a className="text-electric underline" href="#/@import">Importer un PGN</a>{past.some((p) => p.owner === '@imports') && <> · <a className="text-electric underline" href="#/@imports">Mes imports</a></>}</p>
           {([['★ Favoris', favorites], ['Récents', recent]] as const).map(([label, list]) => list.length > 0 && (
             <div key={label} className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">{label}
               {list.map((u) => <button key={u} className="btn !py-1 !text-xs" onClick={() => onSearch(u)}>{u}</button>)}
@@ -62,7 +63,7 @@ export function Home({ onSearch }: { onSearch: (u: string) => void }) {
       {past.length > 0 && (
         <section>
           <h2 className="mb-2 font-semibold">Tes dernières analyses</h2>
-          <div className="grid gap-2 sm:grid-cols-2">{past.map((p) => <a key={p.id} className="btn flex justify-between gap-2" href={`#/${encodeURIComponent(p.username)}/review/${encodeURIComponent(p.game.id)}`}><span className="truncate">{p.username} vs {p.game.opponent}</span><span className="text-zinc-500">{new Date(p.analysis.date).toLocaleDateString('fr-FR')}</span></a>)}</div>
+          <div className="grid gap-2 sm:grid-cols-2">{past.map((p) => <a key={p.id} className="btn flex justify-between gap-2" href={`#/${encodeURIComponent(p.owner)}/review/${encodeURIComponent(p.game.id)}`}><span className="truncate">{p.owner === '@imports' ? 'Import' : p.owner} vs {p.game.opponent}</span><span className="text-zinc-500">{new Date(p.game.endTime * 1000).toLocaleDateString('fr-FR')}</span></a>)}</div>
         </section>
       )}
       <div className="grid gap-6 sm:grid-cols-3">{FEATURES.map(([mood, t, d]) => <div key={t} className="text-center"><div className="flex justify-center"><Mascot mood={mood} size={96} /></div><h3 className="font-semibold">{t}</h3><p className="mt-1 text-sm text-zinc-400">{d}</p></div>)}</div>

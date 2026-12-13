@@ -5,7 +5,7 @@ import type { Engine, SearchResult } from '../engine/stockfish';
 export const CATEGORIES = ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'] as const;
 export type Category = (typeof CATEGORIES)[number];
 export type Phase = 'opening' | 'middlegame' | 'endgame';
-export const DEPTHS = { fast: { label: 'Fast', depth: 10, maxMs: 700 }, standard: { label: 'Standard', depth: 14, maxMs: 2000 }, deep: { label: 'Deep', depth: 18, maxMs: 6000 } };
+export const DEPTHS = { fast: { label: 'Fast', depth: 10, maxMs: 350 }, standard: { label: 'Standard', depth: 14, maxMs: 2000 }, deep: { label: 'Deep', depth: 18, maxMs: 6000 } };
 export type DepthKey = keyof typeof DEPTHS;
 
 /** Evaluation from White's point of view. */
@@ -16,7 +16,10 @@ export interface AnalyzedMove extends PgnMove {
   bestUci: string; bestSan: string; pv: string[]; altSan?: string; altPv: string[]; replyPv?: string[];
   missedMate: boolean; missedTactic: boolean;
 }
-export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; }
+/** 'partial': first pass still running. 'quick': first pass done (provisional). 'final': target depth reached. */
+export type Stage = 'partial' | 'quick' | 'final';
+export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; stage?: Stage; total?: number; }
+export const isProvisional = (a: Analysis) => a.stage === 'partial' || a.stage === 'quick';
 
 /** White winning chances in percent (logistic model published by Lichess). */
 export function winChance(s: Score): number {
@@ -66,31 +69,31 @@ export function classify(v: Verdict): Category {
   return 'blunder';
 }
 
-interface Evaluated { scores: Score[]; result?: SearchResult; }
+export interface Evaluated { scores: Score[]; result?: SearchResult; }
 
-async function evaluate(engine: Engine, fen: string, depth: DepthKey, signal?: AbortSignal): Promise<Evaluated> {
-  const pos = parseFen(fen), side = pos.turn;
-  if (!legalMoves(pos).length) return { scores: [inCheck(pos) ? { winner: side === 'w' ? 'b' : 'w' } : { cp: 0 }] };
-  const { depth: d, maxMs } = DEPTHS[depth];
-  const result = await engine.search(fen, d, maxMs, signal);
-  const sign = side === 'w' ? 1 : -1;
+/** Positions that need no engine: mate and stalemate. */
+export function terminal(fen: string): Evaluated | null {
+  const pos = parseFen(fen);
+  if (legalMoves(pos).length) return null;
+  return { scores: [inCheck(pos) ? { winner: pos.turn === 'w' ? 'b' : 'w' } : { cp: 0 }] };
+}
+/** Converts an engine result (side to move's point of view) to White's point of view. */
+export function toEvaluated(fen: string, result: SearchResult): Evaluated {
+  const sign = fen.split(' ')[1] === 'w' ? 1 : -1;
   const scores = result.lines.filter(Boolean).map((l): Score => (l.mate !== undefined ? { mate: l.mate * sign } : { cp: (l.cp ?? 0) * sign }));
   if (!scores.length) throw new Error('Stockfish returned no evaluation.');
   return { scores, result };
 }
+export const positionsOf = (game: ParsedGame) => (game.moves.length ? [game.moves[0].fenBefore, ...game.moves.map((m) => m.fenAfter)] : []);
 
-export async function analyzeGame(engine: Engine, game: ParsedGame, depth: DepthKey, onProgress: (done: number, total: number) => void, signal?: AbortSignal): Promise<Analysis> {
-  if (!game.moves.length) throw new Error('This game has no moves to analyze.');
-  const fens = [game.moves[0].fenBefore, ...game.moves.map((m) => m.fenAfter)];
-  const evals: Evaluated[] = [];
-  for (let i = 0; i < fens.length; i++) {
-    evals.push(await evaluate(engine, fens[i], depth, signal));
-    onProgress(i + 1, fens.length);
-  }
-  const moves = game.moves.map((m, i): AnalyzedMove => {
-    const pos = parseFen(m.fenBefore), color = pos.turn, { scores, result } = evals[i];
+/** Builds move reports for the leading moves whose two positions are both evaluated. */
+export function buildMoves(game: ParsedGame, evals: (Evaluated | undefined)[]): AnalyzedMove[] {
+  let ready = 0;
+  while (ready < game.moves.length && evals[ready] && evals[ready + 1]) ready++;
+  return game.moves.slice(0, ready).map((m, i): AnalyzedMove => {
+    const pos = parseFen(m.fenBefore), color = pos.turn, { scores, result } = evals[i]!;
     const pov = (s: Score) => (color === 'w' ? winChance(s) : 100 - winChance(s));
-    const before = scores[0], after = evals[i + 1].scores[0];
+    const before = scores[0], after = evals[i + 1]!.scores[0];
     const lines = result?.lines ?? [];
     const bestUci = lines[0]?.pv[0] ?? result?.best ?? m.uci;
     const isBest = m.uci === bestUci;
@@ -115,10 +118,19 @@ export async function analyzeGame(engine: Engine, game: ParsedGame, depth: Depth
       accuracy: moveAccuracy(loss), category, phase: phaseOf(m.fenBefore, i + 1),
       bestUci, bestSan: lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '—', pv: lineToSan(m.fenBefore, lines[0]?.pv ?? []),
       altSan: alt ? lineToSan(m.fenBefore, alt.pv, 1)[0] : undefined, altPv: alt ? lineToSan(m.fenBefore, alt.pv) : [],
-      replyPv: lineToSan(m.fenAfter, evals[i + 1].result?.lines[0]?.pv ?? []),
+      replyPv: lineToSan(m.fenAfter, evals[i + 1]!.result?.lines[0]?.pv ?? []),
       missedMate: mateFor(before) && !mateFor(after) && after.winner !== color,
       missedTactic: !isBest && loss > 10 && !!bestMove && (!!bestMove.captured || /[+#]/.test(lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '')),
     };
   });
-  return { version: 1, engine: engine.name, depth, date: Date.now(), moves };
+}
+
+export async function analyzeGame(engine: Engine, game: ParsedGame, depth: DepthKey, onProgress: (done: number, total: number) => void, signal?: AbortSignal): Promise<Analysis> {
+  if (!game.moves.length) throw new Error('This game has no moves to analyze.');
+  const fens = positionsOf(game), evals: Evaluated[] = [];
+  for (const fen of fens) {
+    evals.push(terminal(fen) ?? toEvaluated(fen, await engine.search(fen, DEPTHS[depth].depth, DEPTHS[depth].maxMs, signal)));
+    onProgress(evals.length, fens.length);
+  }
+  return { version: 1, engine: engine.name, depth, date: Date.now(), moves: buildMoves(game, evals), stage: 'final', total: game.moves.length };
 }
