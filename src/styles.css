@@ -1,0 +1,23 @@
+@import "tailwindcss";
+
+@theme {
+  --color-ink: #0b0c10;
+  --color-panel: #14161d;
+  --color-edge: #252936;
+  --color-violet: #8b5cf6;
+  --color-electric: #3b82f6;
+  --color-mint: #34d399;
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+body { background: radial-gradient(1200px 500px at 50% -150px, #2a1f55 0%, transparent 70%), var(--color-ink); color: #e6e8ef; min-height: 100vh; }
+.card { background: color-mix(in srgb, var(--color-panel) 92%, transparent); border: 1px solid var(--color-edge); border-radius: 1rem; padding: 1rem; min-width: 0; }
+.btn { border: 1px solid var(--color-edge); border-radius: .7rem; padding: .5rem .9rem; font-size: .875rem; font-weight: 600; transition: all .15s; cursor: pointer; }
+.btn:hover:not(:disabled) { border-color: var(--color-violet); transform: translateY(-1px); }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn-primary { background: linear-gradient(100deg, var(--color-violet), var(--color-electric)); border-color: transparent; color: white; }
+.field { background: #0f1117; border: 1px solid var(--color-edge); border-radius: .7rem; padding: .5rem .75rem; font-size: 1rem; min-width: 0; }
+.field:focus { outline: 2px solid var(--color-violet); outline-offset: 1px; }
+.rise { animation: rise .35s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+@media (prefers-reduced-motion: reduce) { .rise { animation: none; } .btn { transition: none; } }

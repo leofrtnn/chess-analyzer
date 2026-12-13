@@ -1,0 +1,123 @@
+import { VALUE, colorOf, exchangeGain, inCheck, legalMoves, lineToSan, makeMove, parseFen, typeOf, fromUci } from '../chess/chess';
+import type { ParsedGame, PgnMove } from '../chess/pgn';
+import type { Engine, SearchResult } from '../engine/stockfish';
+
+export const CATEGORIES = ['brilliant', 'great', 'best', 'excellent', 'good', 'inaccuracy', 'mistake', 'blunder'] as const;
+export type Category = (typeof CATEGORIES)[number];
+export type Phase = 'opening' | 'middlegame' | 'endgame';
+export const DEPTHS = { fast: { label: 'Fast', depth: 10, maxMs: 700 }, standard: { label: 'Standard', depth: 14, maxMs: 2000 }, deep: { label: 'Deep', depth: 18, maxMs: 6000 } };
+export type DepthKey = keyof typeof DEPTHS;
+
+/** Evaluation from White's point of view. */
+export interface Score { cp?: number; mate?: number; winner?: 'w' | 'b'; }
+export interface AnalyzedMove extends PgnMove {
+  ply: number; color: 'w' | 'b'; before: Score; after: Score; winBefore: number; winAfter: number;
+  cpLoss: number; accuracy: number; category: Category; phase: Phase;
+  bestUci: string; bestSan: string; pv: string[]; altSan?: string; altPv: string[];
+  missedMate: boolean; missedTactic: boolean;
+}
+export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; }
+
+/** White winning chances in percent (logistic model published by Lichess). */
+export function winChance(s: Score): number {
+  if (s.winner) return s.winner === 'w' ? 100 : 0;
+  if (s.mate !== undefined) return s.mate > 0 ? 100 : 0;
+  const cp = Math.max(-1500, Math.min(1500, s.cp ?? 0));
+  return 100 / (1 + Math.exp(-0.00368208 * cp));
+}
+export const clampCp = (s: Score) =>
+  s.winner ? (s.winner === 'w' ? 1000 : -1000) : s.mate !== undefined ? (s.mate > 0 ? 1000 : -1000) : Math.max(-1000, Math.min(1000, s.cp ?? 0));
+export const moveAccuracy = (winLoss: number) => Math.max(0, Math.min(100, 103.1668 * Math.exp(-0.04354 * Math.max(0, winLoss)) - 3.1669));
+export const formatScore = (s: Score) =>
+  s.winner ? (s.winner === 'w' ? '1-0' : '0-1')
+    : s.mate !== undefined ? `${s.mate > 0 ? '' : '-'}M${Math.abs(s.mate)}` : `${(s.cp ?? 0) > 0 ? '+' : ''}${((s.cp ?? 0) / 100).toFixed(2)}`;
+
+export function phaseOf(fen: string, ply: number): Phase {
+  const material = parseFen(fen).board.reduce((a, p) => (p && !'pk'.includes(typeOf(p)) ? a + VALUE[typeOf(p)] : a), 0);
+  return material <= 26 ? 'endgame' : ply <= 20 ? 'opening' : 'middlegame';
+}
+
+/** True when the move leaves at least two points of material net to be taken. */
+export function isSacrifice(fen: string, uci: string): boolean {
+  const pos = parseFen(fen), m = fromUci(pos, uci);
+  if (!m || typeOf(m.piece) === 'k' || inCheck(pos)) return false;
+  const next = makeMove(pos, m);
+  const won = m.captured ? VALUE[typeOf(m.captured)] : 0;
+  const squares = next.board.map((p, i) => (p && colorOf(p) === pos.turn && !'pk'.includes(typeOf(p)) ? i : -1)).filter((i) => i >= 0);
+  return squares.some((sq) => {
+    const lost = exchangeGain(next, sq);
+    // the hanging piece must be new: either the one just moved, or one the move stopped protecting
+    const already = sq !== m.to && exchangeGain({ ...pos, turn: next.turn, ep: -1 }, sq) >= lost;
+    return !already && lost - won >= 2;
+  });
+}
+
+export interface Verdict { winBest: number; winPlayed: number; winSecond?: number; isBest: boolean; sacrifice: boolean; recapture: boolean; legalCount: number; }
+/** All win values are from the mover's point of view. */
+export function classify(v: Verdict): Category {
+  const loss = Math.max(0, v.winBest - v.winPlayed);
+  if (v.sacrifice && loss <= 2 && v.winPlayed >= 50 && (v.winSecond === undefined || v.winSecond < 90)) return 'brilliant';
+  if (v.isBest && v.legalCount > 1 && !v.recapture && v.winSecond !== undefined && v.winBest - v.winSecond >= 15 && v.winPlayed >= 35) return 'great';
+  if (v.isBest) return 'best';
+  if (loss <= 2) return 'excellent';
+  if (loss <= 5) return 'good';
+  if (loss <= 10) return 'inaccuracy';
+  if (loss <= 20) return 'mistake';
+  return 'blunder';
+}
+
+interface Evaluated { scores: Score[]; result?: SearchResult; }
+
+async function evaluate(engine: Engine, fen: string, depth: DepthKey, signal?: AbortSignal): Promise<Evaluated> {
+  const pos = parseFen(fen), side = pos.turn;
+  if (!legalMoves(pos).length) return { scores: [inCheck(pos) ? { winner: side === 'w' ? 'b' : 'w' } : { cp: 0 }] };
+  const { depth: d, maxMs } = DEPTHS[depth];
+  const result = await engine.search(fen, d, maxMs, signal);
+  const sign = side === 'w' ? 1 : -1;
+  const scores = result.lines.filter(Boolean).map((l): Score => (l.mate !== undefined ? { mate: l.mate * sign } : { cp: (l.cp ?? 0) * sign }));
+  if (!scores.length) throw new Error('Stockfish returned no evaluation.');
+  return { scores, result };
+}
+
+export async function analyzeGame(engine: Engine, game: ParsedGame, depth: DepthKey, onProgress: (done: number, total: number) => void, signal?: AbortSignal): Promise<Analysis> {
+  if (!game.moves.length) throw new Error('This game has no moves to analyze.');
+  const fens = [game.moves[0].fenBefore, ...game.moves.map((m) => m.fenAfter)];
+  const evals: Evaluated[] = [];
+  for (let i = 0; i < fens.length; i++) {
+    evals.push(await evaluate(engine, fens[i], depth, signal));
+    onProgress(i + 1, fens.length);
+  }
+  const moves = game.moves.map((m, i): AnalyzedMove => {
+    const pos = parseFen(m.fenBefore), color = pos.turn, { scores, result } = evals[i];
+    const pov = (s: Score) => (color === 'w' ? winChance(s) : 100 - winChance(s));
+    const before = scores[0], after = evals[i + 1].scores[0];
+    const lines = result?.lines ?? [];
+    const bestUci = lines[0]?.pv[0] ?? result?.best ?? m.uci;
+    const isBest = m.uci === bestUci;
+    const winBest = pov(before);
+    // Playing the engine's own choice never costs anything, even if the next search disagrees slightly.
+    const winPlayed = isBest ? winBest : pov(after);
+    const prev = game.moves[i - 1];
+    const category = classify({
+      winBest, winPlayed, winSecond: scores[1] ? pov(scores[1]) : undefined, isBest,
+      sacrifice: isSacrifice(m.fenBefore, m.uci), recapture: !!prev && prev.san.includes('x') && prev.to === m.to,
+      legalCount: legalMoves(pos).length,
+    });
+    const sign = color === 'w' ? 1 : -1;
+    const mateFor = (s: Score) => s.mate !== undefined && s.mate * sign > 0;
+    const loss = Math.max(0, winBest - winPlayed);
+    const bestMove = fromUci(pos, bestUci);
+    const alt = lines[1]; // the engine's second choice
+    return {
+      ...m, ply: i + 1, color, before, after: isBest && !after.winner ? before : after,
+      winBefore: winChance(before), winAfter: color === 'w' ? winPlayed : 100 - winPlayed,
+      cpLoss: isBest ? 0 : Math.max(0, (clampCp(before) - clampCp(after)) * sign),
+      accuracy: moveAccuracy(loss), category, phase: phaseOf(m.fenBefore, i + 1),
+      bestUci, bestSan: lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '—', pv: lineToSan(m.fenBefore, lines[0]?.pv ?? []),
+      altSan: alt ? lineToSan(m.fenBefore, alt.pv, 1)[0] : undefined, altPv: alt ? lineToSan(m.fenBefore, alt.pv) : [],
+      missedMate: mateFor(before) && !mateFor(after) && after.winner !== color,
+      missedTactic: !isBest && loss > 10 && !!bestMove && (!!bestMove.captured || /[+#]/.test(lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '')),
+    };
+  });
+  return { version: 1, engine: engine.name, depth, date: Date.now(), moves };
+}

@@ -1,0 +1,8 @@
+node_modules/
+dist/
+public/engine/
+.env
+.env.*
+.vercel/
+.DS_Store
+*.log

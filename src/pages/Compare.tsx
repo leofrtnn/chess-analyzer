@@ -1,0 +1,71 @@
+import { useState } from 'react';
+import type { Game } from '../api/chesscom';
+import { Card, Empty, Select } from '../components/ui';
+import { aggregate, fmt, openings, record, type Analyzed } from '../stats/stats';
+import { date } from './Games';
+
+type Mode = 'games' | 'periods' | 'colors';
+const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
+
+export function Compare({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }) {
+  const [mode, setMode] = useState<Mode>('periods');
+  const sorted = [...analyzed].sort((a, b) => b.game.endTime - a.game.endTime);
+  const [ga, setGa] = useState(''), [gb, setGb] = useState('');
+  const [pa, setPa] = useState([iso(30), iso(0)]), [pb, setPb] = useState([iso(60), iso(31)]);
+  const inRange = (g: Game, [f, t]: string[]) => { const d = new Date(g.endTime * 1000).toISOString().slice(0, 10); return d >= f && d <= t; };
+  const pick = (side: 0 | 1): { name: string; games: Game[]; analyzed: Analyzed[] } => {
+    if (mode === 'games') {
+      const x = sorted.find((a) => a.game.id === [ga, gb][side]) ?? sorted[side];
+      return { name: x ? `vs ${x.game.opponent}` : '—', games: x ? [x.game] : [], analyzed: x ? [x] : [] };
+    }
+    const test = mode === 'colors' ? (g: Game) => g.color === (side ? 'b' : 'w') : (g: Game) => inRange(g, side ? pb : pa);
+    return { name: mode === 'colors' ? (side ? 'Black' : 'White') : side ? 'Period B' : 'Period A', games: games.filter(test), analyzed: analyzed.filter((a) => test(a.game)) };
+  };
+  const sides = [pick(0), pick(1)];
+  const data = sides.map((s) => ({ ...aggregate(s.analyzed), record: record(s.games), ops: openings(s.games, s.analyzed) }));
+  const per = (n: number, d: number) => (d ? n / d : null);
+  const rows: [string, (d: (typeof data)[number]) => number | null, string, boolean][] = [
+    ['Games', (d) => d.record.total, '', true], ['Win rate', (d) => d.record.winRate, '%', true], ['Analyzed games', (d) => d.games, '', true],
+    ['Accuracy', (d) => d.accuracy, '%', true], ['Centipawn loss', (d) => d.acpl, '', false], ['Optimal moves', (d) => d.optimalRate, '%', true],
+    ['Inaccuracies / game', (d) => per(d.counts.inaccuracy, d.games), '', false], ['Mistakes / game', (d) => per(d.counts.mistake, d.games), '', false],
+    ['Blunders / game', (d) => per(d.counts.blunder, d.games), '', false], ['Opening accuracy', (d) => d.phases[0].accuracy, '%', true],
+    ['Middlegame accuracy', (d) => d.phases[1].accuracy, '%', true], ['Endgame accuracy', (d) => d.phases[2].accuracy, '%', true],
+  ];
+  const names = [...new Set(data.flatMap((d) => d.ops.map((o) => o.name)))].slice(0, 10);
+
+  return (
+    <div className="space-y-4">
+      <Card title="Compare">
+        <div className="flex flex-wrap gap-2">
+          <Select label="Comparison" value={mode} onChange={setMode} options={[['periods', 'Two periods'], ['games', 'Two games'], ['colors', 'White vs Black']]} />
+          {mode === 'games' && sorted.length > 1 && [[ga, setGa, 0], [gb, setGb, 1]].map(([v, set, i]) => (
+            <Select key={i as number} label={`Game ${i}`} value={(v as string) || sorted[i as number].game.id} onChange={set as (s: string) => void}
+              options={sorted.map((a): [string, string] => [a.game.id, `${date(a.game.endTime)} vs ${a.game.opponent}`])} />
+          ))}
+          {mode === 'periods' && ([['A', pa, setPa], ['B', pb, setPb]] as const).map(([n, v, set]) => (
+            <div key={n} className="flex flex-wrap items-center gap-1 text-sm">Period {n}
+              {[0, 1].map((i) => <input key={i} type="date" aria-label={`Period ${n} ${i ? 'end' : 'start'}`} className="field !text-sm" value={v[i]} onChange={(e) => set(v.map((x, k) => (k === i ? e.target.value : x)))} />)}
+            </div>
+          ))}
+        </div>
+      </Card>
+      {mode === 'games' && sorted.length < 2 ? <Empty>Analyze at least two games to compare them.</Empty> : (
+        <Card note="Green marks the better side. A dash means there is no data.">
+          <table className="w-full text-sm tabular-nums">
+            <thead><tr><th />{sides.map((s, i) => <th key={i} className="max-w-28 truncate text-right">{s.name}</th>)}</tr></thead>
+            <tbody>{rows.map(([label, get, unit, higher]) => {
+              const v = data.map(get);
+              return <tr key={label} className="border-t border-edge"><td className="py-1.5 text-zinc-400">{label}</td>{v.map((x, i) => {
+                const o = v[1 - i], win = x !== null && o !== null && x !== o && (higher ? x > o : x < o) && !label.endsWith('ames');
+                return <td key={i} className={`text-right ${win ? 'font-bold text-mint' : ''}`}>{fmt(x, unit, Number.isInteger(x) ? 0 : 1)}</td>;
+              })}</tr>;
+            })}</tbody>
+          </table>
+        </Card>
+      )}
+      <Card title="Openings (score · accuracy)">
+        {!names.length ? <Empty>No games on either side.</Empty> : <table className="w-full text-sm"><tbody>{names.map((n) => <tr key={n} className="border-t border-edge"><td className="py-1">{n}</td>{data.map((d, i) => { const o = d.ops.find((x) => x.name === n); return <td key={i} className="text-right tabular-nums">{o ? `${fmt(o.score, '%', 0)} · ${fmt(o.accuracy, '%', 0)}` : '—'}</td>; })}</tr>)}</tbody></table>}
+      </Card>
+    </div>
+  );
+}

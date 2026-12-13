@@ -1,0 +1,46 @@
+// Bundles the app with esbuild and compiles Tailwind. `--serve` starts a local server.
+import { createRequire } from 'node:module';
+import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:http';
+import { dirname, extname, join, normalize } from 'node:path';
+
+const require = createRequire(import.meta.url);
+const esbuild = require('esbuild');
+const { compile } = require('tailwindcss');
+
+async function sources(dir) {
+  const entries = await readdir(dir, { withFileTypes: true });
+  const all = await Promise.all(entries.map((e) => (e.isDirectory() ? sources(join(dir, e.name)) : /\.tsx?$/.test(e.name) ? readFile(join(dir, e.name), 'utf8') : '')));
+  return all.flat();
+}
+
+async function build() {
+  await rm('dist', { recursive: true, force: true });
+  await mkdir('dist', { recursive: true });
+  await cp('public', 'dist', { recursive: true });
+  await cp('index.html', 'dist/index.html');
+  await esbuild.build({ entryPoints: ['src/main.tsx'], bundle: true, minify: true, format: 'esm', target: 'es2022', jsx: 'automatic', outfile: 'dist/app.js', define: { 'process.env.NODE_ENV': '"production"' }, legalComments: 'none', nodePaths: process.env.NODE_PATH?.split(':') ?? [] });
+  const root = dirname(require.resolve('tailwindcss/package.json'));
+  const compiler = await compile(await readFile('src/styles.css', 'utf8'), {
+    base: process.cwd(),
+    loadStylesheet: async (id, base) => ({ base, path: join(root, 'index.css'), content: await readFile(join(root, id === 'tailwindcss' ? 'index.css' : id), 'utf8') }),
+  });
+  const candidates = new Set((await sources('src')).join('\n').split(/[\s"'`{}<>;]+|\$\{/));
+  await writeFile('dist/app.css', compiler.build([...candidates]));
+  console.log('Built dist/');
+}
+
+await build();
+
+if (process.argv.includes('--serve')) {
+  const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.wasm': 'application/wasm' };
+  createServer(async (req, res) => {
+    const path = normalize(decodeURIComponent(new URL(req.url, 'http://x').pathname)).replace(/^(\.\.[/\\])+/, '');
+    const file = join('dist', path === '/' ? 'index.html' : path);
+    try {
+      const body = await readFile(file);
+      res.writeHead(200, { 'content-type': types[extname(file)] ?? 'application/octet-stream' });
+      res.end(body);
+    } catch { res.writeHead(404).end('Not found'); }
+  }).listen(5173, () => console.log('http://localhost:5173'));
+}
