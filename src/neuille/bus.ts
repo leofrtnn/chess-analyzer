@@ -15,6 +15,8 @@ export type Command =
   | { kind: 'goto'; ply: number }
   | { kind: 'arrows'; moves: string[] }
   | { kind: 'squares'; squares: string[] }
+  /** Goes to the position after `ply` half-moves and draws on it. */
+  | { kind: 'show'; ply: number; arrows: string[]; squares?: string[] }
   | { kind: 'variation'; ply: number; sans: string[] };
 
 export const views: Views = {};

@@ -24,6 +24,7 @@ import { toSquares } from '../neuille/tools';
 import { LEVELS, STYLES, canMate, createBot, type Bot, type Style } from '../play/bots';
 import { CLOCKS, GOALS, STARTS, ending, readSaved, readScore, readSetup, record, replay, toPgn, writeSaved, writeScore, writeSetup, type Goal, type Setup, type State } from '../play/game';
 import { accuracy, fmt, summarize } from '../stats/stats';
+import { markPractice } from '../stats/week';
 import { addGames, saveResult, setStatus } from '../storage/db';
 
 const botName = (s: Setup) => `Bot ${LEVELS.find((l) => l.key === s.level)!.name}`;
@@ -230,6 +231,7 @@ function Table({ initial, me, scheduler, onStart, onLeave }: { initial: State; m
   const finish = (s: State, end: NonNullable<State['over']>): State => {
     const score = record(readScore(), end.winner === null ? 'draw' : end.winner === mine ? 'win' : 'loss');
     writeScore(score);
+    markPractice();
     return { ...s, over: end };
   };
   const play = (uci: string) => setState((s) => {
@@ -288,6 +290,7 @@ function Table({ initial, me, scheduler, onStart, onLeave }: { initial: State; m
     if (c.kind === 'goto') setView(c.ply >= state.moves.length ? null : c.ply);
     else if (c.kind === 'arrows') setDrawn({ fen: at.fen, arrows: c.moves, squares: [] });
     else if (c.kind === 'squares') setDrawn({ fen: at.fen, arrows: [], squares: c.squares });
+    else if (c.kind === 'show') { const m = live.moves[c.ply]; setView(c.ply >= state.moves.length ? null : c.ply); setDrawn({ fen: m?.fenBefore ?? live.moves[c.ply - 1]?.fenAfter ?? at.fen, arrows: c.arrows, squares: c.squares ?? [] }); }
     else { const m = live.moves[c.ply - 1]; if (m) { setView(c.ply - 1); setDrawn({ fen: m.fenBefore, arrows: [m.bestUci], squares: [] }); } }
   }), [at.fen, live.moves, state.moves.length]);
 

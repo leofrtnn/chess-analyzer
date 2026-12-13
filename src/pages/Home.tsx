@@ -7,6 +7,8 @@ import { Mascot, type Mood } from '../components/Mascot';
 import { Stat } from '../components/ui';
 import { accuracy, aggregate, fmt, mean, playerMoves, type Analyzed } from '../stats/stats';
 import { loadLibrary, readList } from '../storage/db';
+import { exercises, THEME_FR } from '../stats/training';
+import { dayOf, readDays, streakOf } from '../stats/week';
 
 const FEATURES: [Mood, string, string][] = [
   ['teacher', 'Comprendre chaque coup', 'Neuille explique pourquoi un coup est bon ou mauvais, à partir des lignes de Stockfish.'],
@@ -61,6 +63,9 @@ function MyDay({ me, onOpen }: { me: string; onOpen: (owner: string, id: string,
   if (!data || !stats) return null;
   const synced = Number(localStorage.getItem(`synced|${me.toLowerCase()}`));
   const games = `#/${encodeURIComponent(me)}/games`;
+  // the same position all day, a different one tomorrow
+  const pool = exercises(data.analyzed), today = dayOf(Date.now());
+  const puzzle = pool.length ? pool[today % pool.length] : undefined, streak = streakOf(readDays(), today);
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -72,6 +77,13 @@ function MyDay({ me, onOpen }: { me: string; onOpen: (owner: string, id: string,
         <Stat label="Victoires" value={stats.wins === null ? '—' : `${stats.wins} %`} hint={`${stats.of} dernières`} />
         <Stat label="Gaffes / partie" value={fmt(stats.blunders)} hint={`${stats.n} analysée(s)`} />
       </div>
+      {puzzle && (
+        <a className="card flex items-center gap-3 !p-3 hover:!border-gold" href={`#/${encodeURIComponent(me)}/training`} onClick={() => { try { sessionStorage.setItem('dailyPuzzle', puzzle.id); } catch { /* ignore */ } }}>
+          <span className="text-3xl" aria-hidden="true">🧠</span>
+          <span className="mr-auto"><b>Puzzle du jour</b><span className="block text-sm text-zinc-400">{THEME_FR[puzzle.kind]} · tiré de ta partie contre {puzzle.opponent}</span></span>
+          {streak > 0 && <span className="font-bold text-gold" title="Jours d’entraînement d’affilée">🔥 {streak} j</span>}
+        </a>
+      )}
       <Insights games={data.games} analyzed={data.analyzed} onOpen={(id, ply) => onOpen(me, id, ply)} />
       {data.analyzed.length > 0 && (
         <section>

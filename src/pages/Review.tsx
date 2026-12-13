@@ -90,6 +90,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
   useEffect(() => onCommand((c) => {
     setPlaying(false); setTab('analysis');
     if (c.kind === 'goto') go(c.ply);
+    else if (c.kind === 'show') { go(c.ply); setCoachDraw({ fen: c.ply ? moves[c.ply - 1].fenAfter : moves[0].fenBefore, arrows: c.arrows, squares: c.squares ?? [] }); }
     else if (c.kind === 'variation') { setPly(c.ply); setLine({ base: moves[c.ply - 1].fenBefore, sans: c.sans, step: 0 }); }
     else setCoachDraw((d) => ({ ...(d.fen === fen ? d : { arrows: [], squares: [] }), fen, ...(c.kind === 'arrows' ? { arrows: c.moves } : { squares: c.squares }) }));
   }), [fen, moves]);

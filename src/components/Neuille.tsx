@@ -11,6 +11,14 @@ import { usePrefs } from '../usePrefs';
 import { coach } from '../stats/coach';
 import { Mascot } from './Mascot';
 
+/** Short by default: a long answer keeps its first lines and unfolds on demand. */
+function Reply({ text }: { text: string }) {
+  const [open, setOpen] = useState(false);
+  const lines = text.split('\n');
+  if (lines.length <= 4) return <>{text}</>;
+  return <>{(open ? lines : lines.slice(0, 3)).join('\n')}<button className="mt-1 block cursor-pointer text-xs font-semibold text-electric" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Réduire' : 'En savoir plus'}</button></>;
+}
+
 function suggestions() {
   if (views.exercise) return views.exercise.solved ? ['Décompose cette combinaison.', 'Quel thème travailler ensuite ?', 'Fais-moi un bilan de mes exercices.'] : ['Explique-moi cet exercice.', 'Un indice, sans la solution.', 'Pourquoi mon coup ne marche pas ?'];
   if (views.review) return ['Pourquoi ce coup est-il mauvais ?', 'Montre-moi les menaces adverses.', 'Qu’est-ce que je dois retenir de cette partie ?', 'Ai-je déjà eu une position proche ?'];
@@ -137,7 +145,7 @@ export function Neuille() {
             {!messages.length && <p className="text-zinc-400">Salut ! Pose-moi une question sur ce que tu regardes. {model ? 'L’IA tourne sur ton appareil et peut se tromper : Stockfish fait foi. Elle se charge à ta première question.' : 'Tes questions restent sur ton appareil.'}</p>}
             {messages.map((m, i) => (
               <div key={i} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'ml-auto bg-violet text-white' : m.error ? 'border border-rose-500/60' : 'bg-raised'}`}>
-                {m.text}
+                {m.role === 'assistant' ? <Reply text={m.text} /> : m.text}
                 {m.actions && <div className="mt-2 flex flex-wrap gap-1">{m.actions.map((a, j) => <button key={j} className="btn !py-1 !text-xs" onClick={() => { if ('hash' in a) location.hash = a.hash.slice(1); else send(a.command); if (innerWidth < 1024 && !('hash' in a)) document.getElementById('board')?.scrollIntoView({ block: 'start' }); }}>▶ {a.label}</button>)}</div>}
               </div>
             ))}

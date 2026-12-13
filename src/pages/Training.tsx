@@ -9,12 +9,14 @@ import { Card, Empty, Progress, Select, Stat } from '../components/ui';
 import { fmt, type Analyzed } from '../stats/stats';
 import { THEME_FR, exercises, next, readHistory, trainingStats, writeHistory, type Attempt, type Exercise } from '../stats/training';
 import { date } from './Games';
+import { markPractice } from '../stats/week';
 
 export function Training({ username, analyzed, onOpen }: { username: string; analyzed: Analyzed[]; onOpen: (id: string, ply?: number) => void }) {
   const all = useMemo(() => exercises(analyzed), [analyzed]);
   const [history, setHistory] = useState(() => readHistory(username));
   const [kind, setKind] = useState('all');
-  const [currentId, setCurrentId] = useState('');
+  const [currentId, setCurrentId] = useState(() => { try { const id = sessionStorage.getItem('dailyPuzzle') ?? ''; sessionStorage.removeItem('dailyPuzzle'); return id; } catch { return ''; } });
+  const [round, setRound] = useState(0);
   const [revision, setRevision] = useState(false);
   const pool = useMemo(() => all.filter((e) => kind === 'all' || e.kind === kind), [all, kind]);
   const suggested = useMemo(() => next(pool, history, revision), [pool, revision, currentId]);
@@ -32,9 +34,9 @@ export function Training({ username, analyzed, onOpen }: { username: string; ana
         <span className="text-xs text-zinc-500">{all.length} positions issues de {new Set(all.map((e) => e.gameId)).size} parties.</span>
       </div>
       {!exercise ? <Empty mood="teacher">{all.length ? 'Plus d’exercice neuf dans cette sélection. Change de thème, coche « Réviser » ou analyse d’autres parties.' : 'Aucun exercice pour l’instant. Analyse des parties : leurs positions deviendront des exercices.'}</Empty> : (
-        <Puzzle key={exercise.id} exercise={exercise} onOpen={onOpen}
+        <Puzzle key={`${exercise.id}|${round}`} exercise={exercise} onRestart={() => { setCurrentId(exercise.id); setRound(round + 1); }} onOpen={onOpen}
           onStart={() => setCurrentId(exercise.id)}
-          onAttempt={(a) => { const list = [...history, a]; setHistory(list); writeHistory(username, list); }}
+          onAttempt={(a) => { markPractice(); const list = [...history, a]; setHistory(list); writeHistory(username, list); }}
           onNext={() => setCurrentId(next(pool.filter((e) => e.id !== exercise.id), readHistory(username), revision)?.id ?? '')} />
       )}
       <Card title="Mes résultats" note="Un exercice compte comme réussi s’il est trouvé du premier coup, sans indice ni solution. Historique enregistré sur cet appareil.">
@@ -56,7 +58,7 @@ export function Training({ username, analyzed, onOpen }: { username: string; ana
   );
 }
 
-function Puzzle({ exercise, onStart, onAttempt, onNext, onOpen }: { exercise: Exercise; onStart: () => void; onAttempt: (a: Attempt) => void; onNext: () => void; onOpen: (id: string, ply?: number) => void }) {
+function Puzzle({ exercise, onRestart, onStart, onAttempt, onNext, onOpen }: { exercise: Exercise; onRestart: () => void; onStart: () => void; onAttempt: (a: Attempt) => void; onNext: () => void; onOpen: (id: string, ply?: number) => void }) {
   const { move } = exercise;
   const start = useRef(Date.now());
   const recorded = useRef(false);
@@ -85,12 +87,12 @@ function Puzzle({ exercise, onStart, onAttempt, onNext, onOpen }: { exercise: Ex
     return () => publish('exercise', undefined);
   }, [exercise.id, done, wrong, hint]);
   return (
-    <div className="grid gap-4 lg:grid-cols-[minmax(0,26rem)_1fr]">
-      <div className="mx-auto w-full max-w-md">
+    <div className="board-grid">
+      <div className="g-board min-w-0">
         <Board annotate fen={fen} flipped={exercise.flipped} last={last} onMove={done ? undefined : play}
           marks={hint > 0 && !done ? [{ square: best.from, color: '#fbbf24' }] : []} arrows={state === 'shown' || hint > 1 && !done ? [{ uci: move.bestUci, color: '#22c55e' }] : []} />
       </div>
-      <div className="space-y-3">
+      <div className="g-top min-w-0 space-y-3">
         <ChessCoach mood={state === 'solved' ? 'proud' : state === 'wrong' ? 'sad' : state === 'shown' ? 'teacher' : 'focused'}
           title={state === 'solved' ? 'Trouvé !' : state === 'wrong' ? 'Pas celui-là' : state === 'shown' ? 'La solution' : `${parseFen(move.fenBefore).turn === 'w' ? 'Les Blancs' : 'Les Noirs'} jouent`}
           text={done ? `Le meilleur coup était ${frSan(move.bestSan)}. ${mineInGame ? `Dans la partie tu avais joué ${frSan(move.san)}. ${info.headline}` : `Dans la partie, ${frSan(move.san)} avait été joué.`}`
@@ -99,6 +101,7 @@ function Puzzle({ exercise, onStart, onAttempt, onNext, onOpen }: { exercise: Ex
         <div className="flex flex-wrap gap-2">
           {!done && <button className="btn" disabled={hint >= 2} onClick={() => { onStart(); setHint(hint + 1); }}>{hint ? 'Autre indice' : 'Indice'}</button>}
           {!done && <button className="btn" onClick={() => { record(false); reveal(best); setState('shown'); }}>Voir la solution</button>}
+          {state !== 'try' && <button className="btn" onClick={onRestart}>↻ Recommencer</button>}
           <button className="btn" onClick={() => onOpen(exercise.gameId, move.ply - 1)}>Revoir la partie</button>
           <button className="btn" onClick={() => ask()}>Demander à Neuille</button>
           <button className="btn btn-primary" onClick={onNext}>Exercice suivant</button>

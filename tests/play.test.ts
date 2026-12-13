@@ -4,6 +4,7 @@ import { parsePgn } from '../src/chess/pgn';
 import { LEVELS, canMate, choose } from '../src/play/bots';
 import { STARTS, ending, record, toPgn, EMPTY_SCORE, type Setup, type State } from '../src/play/game';
 import { fromUci, legalMoves, parseFen, START_FEN, toUci } from '../src/chess/chess';
+import { streakOf, weekly } from '../src/stats/week';
 
 const setup: Setup = { level: 'easy', style: 'balanced', color: 'w', clock: '300+3', assisted: false, advice: false, goal: 'none' };
 
@@ -45,4 +46,17 @@ test('styles prefer different moves among equal ones', () => {
 test('a streak counts wins in a row', () => {
   const s = ['win', 'win', 'loss', 'win'].reduce((a, r) => record(a, r as 'win'), EMPTY_SCORE);
   assert.deepEqual([s.wins, s.losses, s.streak, s.best], [3, 1, 1, 2]);
+});
+
+test('a practice streak counts days in a row, and survives until the end of today', () => {
+  assert.equal(streakOf([10, 11, 12], 12), 3);
+  assert.equal(streakOf([10, 11, 12], 13), 3);
+  assert.equal(streakOf([10, 11, 12], 14), 0);
+});
+test('the weekly report compares real games only', () => {
+  const now = 1_000_000_000, day = 86400;
+  const game = (ago: number, result: 'win' | 'loss') => ({ id: String(ago), endTime: now - ago * day, result, color: 'w' }) as never;
+  const w = weekly([game(1, 'win'), game(2, 'win'), game(9, 'loss')], [], now);
+  assert.equal(w.games, 2);
+  assert.deepEqual(w.changes.map((c) => [c.label, c.now, c.before, c.better]), [['Victoires', 100, 0, true]]);
 });

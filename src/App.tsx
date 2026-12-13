@@ -379,7 +379,7 @@ export function App() {
   return (
     <div className="shell">
     <Nav items={menu} current={where} />
-    <div className={`mx-auto px-2 pb-36 sm:px-6 lg:pb-24 ${review || route === '@play' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
+    <div className={`mx-auto px-2 pb-36 sm:px-6 lg:pb-24 ${review || route === '@play' || tab === 'training' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
       <header className={`${review ? 'lg:hidden' : ''} flex flex-wrap items-center justify-between gap-2 py-3`}>
         <a href="#/" className="brand mobile-head"><Mascot mood="logo" size={40} /><span>Neuille<span className="text-violet">Chess</span></span></a>
         {username && !local && (

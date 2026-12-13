@@ -5,7 +5,7 @@
 import { KIND_FR, difficulty, kinds, why } from '../analysis/diagnose';
 import { explain, frSan } from '../analysis/explain';
 import { mateNote } from '../analysis/mate';
-import { toUci, fromSan, parseFen } from '../chess/chess';
+import { squareName, toUci, fromSan, parseFen } from '../chess/chess';
 import type { Level } from '../prefs';
 import { coach } from '../stats/coach';
 import { record } from '../stats/stats';
@@ -97,7 +97,16 @@ export async function compute(question: string, views: Views, level: Level, sign
     if (move && /pourquoi|mauvais|gaffe|erreur|ce coup|explique|davantage/.test(q)) {
       const mine = move.color === game.color, info = explain(move, mine), mate = mateNote(move);
       const more = level === 'expert' || /davantage|detail/.test(q) ? [...info.strategic, ...info.expert] : level === 'strategic' ? info.strategic : [];
+      // buttons that do what they say on the board
+      const threat = move.replyPv?.[0] ? fromSan(parseFen(move.fenAfter), move.replyPv[0]) : undefined;
+      if (move.bestUci !== move.uci) {
+        actions.push({ label: 'Montrer le meilleur coup', command: { kind: 'show', ply: ply - 1, arrows: [move.bestUci] } });
+        actions.push({ label: 'Comparer les deux coups', command: { kind: 'show', ply: ply - 1, arrows: [move.bestUci, move.uci] } });
+      }
+      if (threat) actions.push({ label: 'Voir la réponse adverse', command: { kind: 'show', ply, arrows: [toUci(threat)] } });
+      if (info.marks.length) actions.push({ label: 'Cases importantes', command: { kind: 'show', ply, arrows: [], squares: info.marks.map((m) => squareName(m.square)) } });
       if (move.pv.length) await add('variante', { ply, coups: move.pv.slice(0, 6) });
+      if (mine && move.bestUci !== move.uci && app?.username) actions.push({ label: 'Exercice similaire', hash: `#/${encodeURIComponent(app.username)}/training` });
       return say([`${frSan(move.san)} : ${info.headline} ${info.simple}`, `${why(move)} ${difficulty(move) ?? ''}`, mate ? `${mate.title}. ${mate.detail}` : '', ...more, kinds(move).length ? `Motifs : ${kinds(move).map((k) => KIND_FR[k]).join(', ')}.` : '', move.bestUci !== move.uci ? `Mieux : ${frSan(move.bestSan)}.` : '', `La prochaine fois : ${info.advice}`].filter(Boolean).join('\n'));
     }
   }

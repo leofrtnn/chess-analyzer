@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react';
 import { ProgressCharts } from '../components/Charts18';
+import { WeekCard } from '../components/WeekCard';
 import { Coach } from '../components/Coach';
 import { CATEGORIES } from '../analysis/analyze';
 import { openingFamily, type Game, type Profile as ChessProfile, type Stats } from '../api/chesscom';
@@ -210,6 +211,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
       </>}
 
       {tab === 'progress' && <>
+        <WeekCard games={allGames} analyzed={allAnalyzed} onOpen={onOpen} />
         <ProgressCharts games={games} analyzed={analyzed} />
         <Goals username={username} games={allGames} analyzed={allAnalyzed} />
         {period !== 'all' && <p className="text-sm text-zinc-400">Précision sur la période : {fmt(accMean(analyzed), ' %')} · {delta(accMean(analyzed), accMean(previous), ' pt')}</p>}

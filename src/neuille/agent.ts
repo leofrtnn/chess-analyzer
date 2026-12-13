@@ -14,7 +14,7 @@ export interface Message { role: 'user' | 'assistant'; text: string; actions?: A
 export async function answer(history: Message[], question: string, level: Level, signal: AbortSignal, onStep: (label: string) => void, onText: (sofar: string) => void): Promise<Message> {
   onStep('Neuille vérifie tes données…');
   const facts = await compute(question, views, level, signal);
-  const computed: Message = { role: 'assistant', text: facts.text, actions: facts.actions.length ? facts.actions.slice(0, 5) : undefined };
+  const computed: Message = { role: 'assistant', text: facts.text, actions: facts.actions.length ? facts.actions.slice(0, 6) : undefined };
   const model = chosen();
   if (!model) return computed;
   try {
