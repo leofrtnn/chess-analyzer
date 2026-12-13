@@ -1,0 +1,251 @@
+# development sentences: used to tune, so their score proves nothing
+best|jaurais du jouer koi
+best|cetait quoi le coup a faire
+lostpiece why|pk jai perdu ce pion
+badpiece|mon fou y sert a rien
+blunder why|c est grave ce que j ai joué ?
+why whybest|pourkoi stockfish aime pas
+threats|il prépare un truc ?
+threats|attention à quoi là
+mate forcemate|je peux le mater ?
+save|elle était gagnante cette partie ?
+win|comment finir le boulot
+plan|tu vois quoi comme stratégie
+plan|je suis mieux ou pas
+material|qui a plus de pièces
+king|mon roi risque rien ?
+pawns|jai des pions doublés ?
+hanging|y a une piece a prendre
+summary|fais moi un résumé
+opening|le nom de cette ouverture
+chooseopening|je commence par quelle ouverture
+compare|jai progressé ce mois ci
+week|récap de la semaine
+weak|c'est quoi mon plus gros défaut
+stagnate|je monte plus au classement
+colorloss stats|avec les blancs je galère
+recent|ouvre ma dernière game
+stats|combien de parties j'ai jouées
+players|contre qui c'était
+simpler|jpige pas
+more|vas y détaille
+show|fais voir sur le plateau
+example|t'as un exemple ?
+avoid|comment je m'en protège
+prev|reviens d'un coup
+otherside|et chez l'adversaire ?
+hint|une petite aide pour ce puzzle
+whatif|et avec le cavalier ?
+greet|yo neuille
+thanks|nickel merci
+help|à quoi tu sers
+best|qu'est-ce que j'aurais dû faire
+best|tu aurais joué quoi à ma place
+why blunder|mon dernier coup il vaut quoi
+why blunder|c'est nul ce que j'ai fait ?
+threats|de quoi je dois me méfier
+threats|il a une idée derrière la tête ?
+mate|y avait moyen de mater
+save avoid|j'aurais pu éviter la défaite ?
+win hint|aide moi à conclure
+plan|on part sur quoi comme plan
+plan|ça donne quoi la position
+material|qui a mangé le plus de pièces
+king|faut que je protège mon roi ?
+hanging|j'ai des pièces qui traînent ?
+summary|en gros il s'est passé quoi
+opening|elle s'appelle comment cette défense
+chooseopening|une ouverture pour débuter
+compare|je suis meilleur qu'avant ?
+weak|où je suis le plus faible
+stagnate|impossible de dépasser 1000
+colorloss|les noirs ça me réussit pas
+recent show|fais moi voir mes parties
+stats|je gagne souvent ?
+players|c'est quoi le niveau du gars en face
+simpler|trop compliqué ton truc
+more|j'en veux plus
+show|vas-y affiche
+example|donne un cas concret
+avoid|comment contrer ça
+hint|mets moi sur la piste
+best whybest|quelle était la bonne idée
+best plan|à ta place je ferais comment
+why blunder|franchement ce coup c'était bien ?
+blunder summary why|où est ce que j'ai merdé
+threats|il est en train de préparer quoi
+threats king|est-ce que je me fais attaquer
+mate|un mat m'a échappé ?
+save|je l'avais la victoire ?
+win|comment plier la partie
+plan summary material|dis moi où on en est
+plan|c'est qui le mieux placé
+material|il me reste plus de matos que lui ?
+king|mon roque il tient ?
+hanging|rien qui traîne chez lui ?
+summary|un débrief rapide
+opening|comment on appelle ce début
+chooseopening|quoi apprendre avec les noirs
+compare stats|mes résultats s'améliorent ?
+weak|qu'est-ce qui cloche dans mon jeu
+stagnate|ça fait des mois que je bouge pas
+colorloss|pourquoi les blancs me réussissent pas
+recent|sors moi mes derniers matchs
+stats|mon pourcentage de défaites
+players|le type en face il est fort ?
+simpler|j'ai rien capté
+more|pousse l'explication
+show|dessine moi ça
+example show|illustre
+avoid|comment pas tomber là dedans
+hint|file moi un tuyau
+scholar|backrank
+encore|donne moi un indice
+badpiece why|pk mon cavalier il est nul ici
+lostpiece|pourquoi j'ai perdu ma dame
+best|c'était quoi le meilleur coup
+threats|il menace quoi ?
+mate|j'avais un mat ou pas
+win plan|comment je gagne cette position
+whybest|pourquoi le moteur veut échanger
+blunder|g fé une gaffe ou pas
+save|je pouvais sauver la partie ?
+why blunder|c quoi mon erreur
+best|et après je joue quoi
+badpiece why|pk mon cavlier é mauvais
+best|cest quoi le meileur coup
+best|quel coup je dois jouer maintnant
+best|ya quoi de mieux ici
+best|le moteur jouerais quoi
+why blunder|pourquoi c une gaffe
+why|pk c pas bon
+why|explique moi ce coup stp
+why|en quoi ce coup est une erreur
+blunder why|jai fait une boulette ?
+blunder|quand est ce que j'ai gaffé
+blunder summary|ma pire erreur c laquelle
+threats|il veut faire quoi la
+threats|je suis menacé ?
+threats|quelle menace je dois surveiller
+threats plan|son plan c quoi
+mate|ya un mat ?
+mate|jai loupé un mat ?
+matein|mat en combien
+forcemate mate learn|comment je mate
+win|je fais comment pour gagner
+win learn|comment convertir ça
+plan|quel est le plan
+plan best|je dois faire quoi dans cette position
+plan|qui est mieux la
+plan|analyse la position stp
+plan material|qui a l'avantage
+material|jai une piece de plus ?
+material|on en est ou au materiel
+king|mon roi il est safe ?
+king|je devrais roquer
+king|mon roi est exposé ?
+pawns|mes pions ils sont comment
+pawns|jai un pion passé ?
+hanging|une piece est en prise ?
+hanging|je peux manger quelque chose gratos
+hanging|qu est ce qui est pas protégé
+summary|resume moi la partie
+summary|je retiens quoi de cette game
+summary|les moments importants
+opening learn|c quoi cette ouverture
+opening|on joue quoi comme ouverture
+opening|mes ouvertures les plus jouées
+opening colorloss weak|avec quoi je perds le plus
+theory|jai raté la theorie a quel coup
+theory|jusqu'ou c'était de la théorie
+chooseopening|je devrais apprendre quelle ouverture
+chooseopening|un truc solide contre e4
+similar|jai deja eu cette position ?
+similar|une partie qui ressemble
+compare|je progresse ou pas
+compare stagnate|mon niveau monte ?
+week|bilan de ma semaine
+week|cette semaine j'ai fait quoi
+weak|mes plus grosses faiblesses
+weak|je dois bosser quoi
+stagnate|pourquoi je stagne à 1200
+stagnate|jarrive pas a monter en elo
+colorloss|pourquoi je perds avec les noirs
+recent|montre mes dernieres parties
+recent|mes dernières défaites
+stats|mon winrate
+stats|jai combien de victoires
+stats players|cest quoi mon classement
+players|mon adversaire a quel elo
+players|j'étais blanc ou noir
+drawings|regarde mes flèches
+learn|comment marche le roque
+learn|c koi un pat
+learn king|peut on roquer apres un echec
+simpler|je comprend pas
+simpler|plus simple stp
+more|developpe
+more|dis m'en plus
+show|montre moi ça
+example|un exemple ?
+avoid|comment éviter ça
+prev|le coup d'avant
+next|le coup suivant
+otherside|et pour les blancs
+hint|un indice stp
+hint|aide moi sur l'exo
+whatif|et si je joue la dame
+whatif|je peux jouer le fou ?
+whatif|pourquoi pas la tour
+greet|slt
+thanks|merci beaucoup !
+help|tu fais quoi toi
+help|aide
+thanks|cimer
+best|c est quoi le meilleur coup la
+best|je joue quoi maintenant ?
+why|pourquoi mon coup est nul
+why|pk c est une gafe ?
+threats|il me menace de quoi
+threats|suis je en danger là
+plan|tu me conseilles quel plan
+plan|qui est en train de gagner
+material|j ai combien de matériel
+king|mon roi craint quelque chose ?
+pawns|mes pions sont faibles ?
+hanging|je peux prendre une pièce gratuite ?
+summary|résumé de la partie stp
+opening|quelle ouverture je perds le plus
+compare|est ce que je m améliore
+week|ma semaine aux échecs
+weak|c est quoi mes faiblesse
+stats|mon pourcentage de victoire
+more|developpe un peu
+hint|un petit indice svp
+whatif|et si je jouais le cavalier
+greet|salut neuille
+thanks|merci bcp
+help|tu sais faire quoi ?
+material|matos on en est où
+material|on a le même matos ?
+weak|qu'est-ce qui cloche chez moi en général
+hint|file un tuyau pour l'exercice
+hint|un tuyau stp
+threats|je me fais attaquer là
+threats|il est sur le point de faire quoi
+save|je l'avais gagnée non ?
+plan summary material|où on en est sur l'échiquier
+best plan whybest|c'est quoi la bonne idée ici
+stats|mon pourcentage de nulles
+colorloss|les blancs ça va jamais
+stagnate|des mois que rien ne change pour moi
+more|pousse un peu plus
+hanging|rien à gratter chez lui ?
+offtopic|donne moi une recette de soupe
+offtopic|tu connais paris ?
+offtopic|il fait beau chez toi
+offtopic|écris moi un mail
+offtopic|c'est qui le président
+offtopic|aide moi en anglais
+offtopic|le prix d'une télé
+offtopic|j'ai faim

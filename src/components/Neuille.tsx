@@ -8,6 +8,7 @@ import { compareRecent } from '../neuille/tools';
 import { setPrefs, type Level } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { coach } from '../stats/coach';
+import { train } from '../neuille/brain';
 import { Mascot } from './Mascot';
 import { Board } from './Board';
 import { fromUci, parseFen } from '../chess/chess';
@@ -83,6 +84,8 @@ export function Neuille() {
   const messages = chat?.messages ?? [];
 
   useEffect(() => (open ? watch(() => redraw((n) => n + 1)) : undefined), [open]);
+  // learning the examples takes a moment: do it as the chat opens, not at the first question
+  useEffect(() => { if (open) setTimeout(train, 50); }, [open]);
   useEffect(() => { document.documentElement.classList.toggle('neuille-open', open); return () => document.documentElement.classList.remove('neuille-open'); }, [open]);
   useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, busy, open]);
   useEffect(() => {

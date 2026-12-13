@@ -103,3 +103,14 @@ test('no useless clarification on those phrasings with a game open', async () =>
 test('what is to be shown decides', async () => {
   for (const [q, want] of [['Montre-moi la menace', /menace|joueraient/], ['montre moi le meilleur coup', /meilleur/], ['montre mes dernières parties', /dernières/]] as const) assert.match((await compute(q, views(3), 'simple', signal)).text, want);
 });
+
+test('a discussion that moves the position along', async () => {
+  const fen = '4k3/8/2b5/8/3N4/8/8/4K2R w K - 0 1';
+  const v = views(3), at = { ...v, review: { ...v.review!, fen, ply: 0, moves: v.review!.moves } };
+  const [a, b, c, d] = await talk(at, ['et si je prend son fou', 'non avec le cavalier', 'et après il fait quoi', 'montre moi']);
+  assert.match(a.text, /Cxc6/); assert.match(b.text, /Cxc6/); assert.match(c.text, /Après Cxc6/); assert.ok(d.auto);
+});
+test('two questions in one message', async () => {
+  const f = await compute('quel est le meilleur coup ? est ce que mon roi est en sécurité ?', views(3), 'simple', signal);
+  assert.match(f.text, /meilleur/); assert.match(f.text, /roi/i);
+});

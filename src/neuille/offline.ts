@@ -34,6 +34,8 @@ export interface Ctx {
   mate?: { fen: string; sans: string[]; ply: number; n?: number };
   /** Longer and plainer versions of the last answer, and what "montre" should do. */
   more?: string; simple?: string; offer?: Command;
+  /** The kind of piece being talked about as a capture. */
+  target?: PieceType;
   /** Last explanation, kept to repeat it another way. */
   said?: string;
 }
@@ -49,18 +51,27 @@ const OFF: [RegExp, string][] = [
   [/meteo|quel temps fait|temperature|pluie/, 'La météo, je ne la connais pas. Une partie, en revanche, ça se joue par tous les temps !'],
   [/film|serie|musique|chanson|football|foot|jeu video|blague|voiture|telephone|amour|argent|bitcoin/, 'Ça sort de mon domaine : je ne connais que les échecs. On regarde une partie ou on travaille un thème ?'],
 ];
-const MEANT: Partial<Record<Intent, string>> = { best: 'Quel est le meilleur coup ?', why: 'Pourquoi ce coup ?', threats: 'Quelle est la menace ?', plan: 'Quel plan adopter ?', mate: 'Est-ce qu’il y a un mat ?', hanging: 'Des pièces en prise ?', king: 'Mon roi est-il en sécurité ?', summary: 'Résume la partie', save: 'Je pouvais sauver la partie ?' };
+const MEANT: Partial<Record<Intent, string>> = { best: 'Quel est le meilleur coup ?', why: 'Pourquoi ce coup ?', threats: 'Quelle est la menace ?', plan: 'Quel plan adopter ?', mate: 'Est-ce qu’il y a un mat ?', hanging: 'Des pièces en prise ?', king: 'Mon roi est-il en sécurité ?', summary: 'Résume la partie', save: 'Je pouvais sauver la partie ?', material: 'Qui a plus de matériel ?', weak: 'Quelles sont mes faiblesses ?', stats: 'Mes statistiques', compare: 'Est-ce que je progresse ?', colorloss: 'Pourquoi je perds avec les noirs ?' };
 const sideName = (c: 'w' | 'b') => (c === 'w' ? 'Blancs' : 'Noirs');
 const num = (m: AnalyzedMove) => `${Math.ceil(m.ply / 2)}${m.color === 'w' ? '.' : '…'}`;
 const bad = (m: AnalyzedMove) => m.category === 'blunder' || m.category === 'mistake' || m.category === 'inaccuracy';
 const povWin = (w: number, c: 'w' | 'b') => (c === 'w' ? w : 100 - w);
 const FOLLOW: Intent[] = ['more', 'simpler', 'show', 'example', 'avoid', 'prev', 'next', 'otherside', 'matein', 'forcemate'];
 
+/** A message may hold two questions: each is answered, the second knowing what the first was about. */
 export async function compute(question: string, views: Views, level: Level, signal: AbortSignal, history: Turn[] = []): Promise<Facts> {
+  const parts = question.split(/\?\s*(?=\S)(?<=\?\s*)|\s+et (?=(?:pourquoi|pk|comment|quel\w*|est[- ]ce|qui|combien) )/i).map((x) => x?.trim()).filter((x): x is string => !!x && x.length > 3);
+  if (parts.length < 2 || parts.slice(0, 2).some((x) => classify(x).score < 0.4)) return one(question, views, level, signal, history);
+  const a = await one(parts[0], views, level, signal, history);
+  const b = await one(parts[1], views, level, signal, [...history, { role: 'user', text: parts[0] }, { role: 'assistant', text: a.text, ctx: a.ctx }]);
+  return { ...b, text: a.text === b.text ? a.text : `${a.text}\n\n${b.text}`, actions: [...a.actions, ...b.actions.filter((x) => !a.actions.some((y) => y.label === x.label))], known: a.known || b.known, diagram: b.diagram ?? a.diagram };
+}
+
+async function one(question: string, views: Views, level: Level, signal: AbortSignal, history: Turn[] = []): Promise<Facts> {
   const { app, review, exercise } = views;
   const past: Ctx = [...history].reverse().find((t) => t.role === 'assistant' && t.ctx)?.ctx ?? {};
   const q = normalize(question);
-  let { intent, score, second } = classify(question);
+  let { intent, score, second, third } = classify(question);
   const first = intent, confidence = score;
   const games = app?.games ?? [], analyzed = app?.analyzed ?? [];
   const actions: Action[] = [];
@@ -74,7 +85,7 @@ export async function compute(question: string, views: Views, level: Level, sign
     if (!('known' in extra) && !ctx.intent) ctx.intent = intent;
     const chips = rest.chips ?? [more ? 'Explique davantage' : '', simple ? 'Plus simplement' : '', offer ? 'Montre-moi' : ''].filter(Boolean);
     // when the reading of the question is shaky, the other likely meanings are one tap away
-    if (confidence < 0.5 && review) for (const other of [first, second]) { const label = other && other !== intent ? MEANT[other] : undefined; if (label && !chips.includes(label)) chips.push(label); }
+    if (confidence < 0.45 && review) for (const other of [first, second]) { const label = other && other !== intent ? MEANT[other] : undefined; if (label && !chips.includes(label)) chips.push(label); }
     return { text, actions, known: true, ctx, read: via ?? (score >= 0.3 ? intent : 'unclear'), ...rest, chips: chips.length ? chips : undefined };
   };
   const unsure = (text: string): Facts => ({ text, actions, known: false, ctx: { ...past }, read: /spécialisée/.test(text) ? 'offtopic' : 'unclear' });
@@ -88,6 +99,13 @@ export async function compute(question: string, views: Views, level: Level, sign
   // ---- outside chess
   const off = OFF.find(([r]) => r.test(q));
   if (off && !/\b(echecs?|partie|coup|position|pion|cavalier|roi|dame|fou|ouverture|finale|variante|piece|prendre|gratuit)/.test(q)) { ctx.intent = 'offtopic'; return { text: off[1], actions, known: false, ctx, read: 'offtopic' }; }
+
+  const redirect = (): Facts => ({ text: 'Ça, ce n’est pas mon domaine : je suis spécialisée dans les échecs. On regarde une partie ou on travaille un thème ?', actions, known: false, ctx: { ...past }, read: 'offtopic' });
+  const chessy = CHESSY.test(q) || written;
+  if (intent === 'offtopic') {
+    if (!chessy && score >= 0.3) return redirect();
+    intent = second; score = Math.min(score, 0.3);
+  }
 
   // ---- short follow-ups take their subject from the conversation
   const words = q.split(' ').length;
@@ -106,6 +124,15 @@ export async function compute(question: string, views: Views, level: Level, sign
   if (/pourquoi.*(moteur|stockfish|ordi)/.test(q)) intent = 'whybest', score = 1;
   if (/\bmat\b/.test(q) && /en combien|combien de coups/.test(q) || q === 'en combien de coups' || q === 'en combien') intent = 'matein', score = 1;
   if (/(forcer|faire|donner) (le )?mat|le forcer/.test(q) && past.mate) intent = 'forcemate', score = 1;
+
+  if (/(pourquoi|je vais|je suis en train de).*\b(perd|perds|perdre|mal)\b.*\b(ici|la|position)\b|\bje (perds|suis mal) (ici|la)\b/.test(q) && review) intent = 'why', score = 1;
+  // "et après il fait quoi ?" goes on from the move just discussed
+  const after = !written && /\b(apres|ensuite)\b/.test(q) && /\b(il|on|je|ca|adversaire|fait|joue|repond|passe)\b/.test(q) && !!past.uci && !!past.fen;
+  // "et si je prends son fou", then "non, avec le cavalier"
+  const eaten = q.match(/\b(?:prend\w*|mange\w*|captur\w*|piqu\w*) (?:son|sa|le|la|un|une|ses) (pion|cavalier|fou|tour|dame)\b/)?.[1];
+  const withPiece = q.match(/\bavec (?:le|la|mon|ma|un|une)? ?(pion|cavalier|fou|tour|dame|roi)\b/)?.[1];
+  const retry = !eaten && !!withPiece && !!past.target && words <= 6;
+  if (after || eaten || retry) intent = 'whatif', score = 1;
 
   let lesson: Lesson | undefined = lessonFor(q);
   const asksLesson = /comment|quoi|explique|c est|qu est|definition|apprend|sert|fonctionne|regle|parle|difference|peut on|quand|travailler|combien de temps/.test(q) || words <= 3;
@@ -164,7 +191,9 @@ export async function compute(question: string, views: Views, level: Level, sign
     if (intent === 'forcemate' && !past.mate) intent = 'mate';
     score = 1;
   }
-  const sure = score >= 0.3;
+  // a shaky reading with a game open leans towards a meaning that is about the game
+  if (score < 0.3 && review && !lesson) { const fit = [intent, second, third].find((x) => MEANT[x]); if (fit) intent = fit; }
+  const sure = score >= 0.22;
   const is = (...names: Intent[]) => sure && names.includes(intent);
   ctx.intent = sure ? intent : undefined;
   if (/noir/.test(q) !== /blanc/.test(q) && !/roi noir|roi blanc/.test(q)) ctx.color = /noir/.test(q) ? 'b' : 'w';
@@ -350,6 +379,41 @@ export async function compute(question: string, views: Views, level: Level, sign
     };
     const verdict = (loss: number, isBest: boolean, mates: boolean) => (mates ? 'C’est échec et mat !' : isBest || loss <= 2 ? 'Très bon coup.' : loss <= 5 ? 'Coup correct.' : loss <= 10 ? 'Un peu imprécis.' : loss <= 20 ? 'C’est une erreur.' : 'C’est une gaffe.');
 
+    if (after) {
+      if (!app?.search) return engineOff();
+      const from = past.fen!, pos = parseFen(from), m = fromUci(pos, past.uci!);
+      if (m) {
+        const next = toFen(makeMove(pos, m));
+        if (terminal(next)) return say('Après ce coup, la partie est terminée.');
+        const r = await app.search(next, signal), line = lineToSan(next, r.lines[0]?.pv ?? [], 4);
+        if (line.length) {
+          const at = plyOf(from) + 1, uci = r.lines[0].pv[0];
+          const offer = at <= moves.length && moves[at - 1]?.fenAfter === next ? show(at, [uci]) : show(plyOf(from), [past.uci!, uci]);
+          actions.push({ label: 'Montrer la réponse', command: offer });
+          Object.assign(ctx, { intent: 'whatif', fen: next, uci });
+          return say(`Après ${frSan(toSan(pos, m))}, la meilleure réponse est ${frSan(line[0])}.${line.length > 1 ? ` La suite : ${line.slice(1).map(frSan).join(' ')}.` : ''}`, { offer });
+        }
+      }
+    }
+    if (eaten || retry) {
+      const target = eaten ? PIECES[eaten] : past.target!, by = withPiece ? PIECES[withPiece] : undefined;
+      ctx.target = target;
+      for (const from of [past.fen, review.fen, move?.fenBefore]) {
+        if (!from) continue;
+        const pos = parseFen(from), list = legalMoves(pos).filter((m) => m.captured && typeOf(m.captured) === target && (!by || typeOf(m.piece) === by));
+        if (!list.length) continue;
+        if (!app?.search) return engineOff();
+        const r = await judge(from, list.slice(0, 6)), x = r.out[0], san = frSan(toSan(r.pos, x.m)), uci = toUci(x.m);
+        const best = lineToSan(from, r.here.lines[0]?.pv ?? [], 1)[0], isBest = uci === r.here.lines[0]?.pv[0];
+        const offer = show(plyOf(from), [uci]);
+        actions.push({ label: `Voir ${san} sur l’échiquier`, command: offer });
+        via = 'whatif';
+        Object.assign(ctx, { intent: 'whatif', fen: from, uci });
+        return say(`${san} : ${verdict(Math.max(0, r.top - x.win), isBest, x.mates)}${x.reply.length ? `\nRéponse attendue : ${x.reply.map(frSan).join(' ')}.` : ''}${best && !isBest ? `\nStockfish préfère ${frSan(best)}.` : ''}`, { offer });
+      }
+      return say(`Aucune prise ${by ? `avec ${by === 'r' || by === 'q' ? 'la' : 'le'} ${PIECE_FR[by]} ` : ''}de ce type n’est possible dans la position dont on parle.`);
+    }
+
     // a move written out, or a piece to try instead
     const tries = (written && !is('learn')) || /\b(cavalier|fou|tour|dame|roi|pion) (en|sur|a) [a-h][1-8]|roque en/.test(q);
     if (tries && (/si |jouer|joue|pense|pourquoi pas|prends|bon|avais|et |plutot/.test(q) || words <= 3)) {
@@ -531,7 +595,10 @@ export async function compute(question: string, views: Views, level: Level, sign
     }
   }
   if (lesson) return teach(lesson);
-  // ---- not understood: one short question, about what is on screen
+  // ---- not understood: the likely meanings, one tap away
+  if (!chessy && score < 0.22) return redirect();
+  const guesses = [...new Set([first, second, third].flatMap((x) => (MEANT[x] ? [MEANT[x]!] : [])))].slice(0, 3);
+  if (guesses.length) return { ...unsure(`Je ne suis pas sûre de ta question. Tu veux dire : ${guesses.map((g) => `« ${g.replace(/ \?$/, '')} »`).join(' ou ')} ?`), chips: guesses };
   if (!CHESSY.test(q) && !written) return unsure('Là, je ne te suis pas : je suis spécialisée dans les échecs. Une question sur cette partie ?');
   return unsure(review?.ply ? `Tu parles du coup ${num(review.moves[review.ply - 1])} ${frSan(review.moves[review.ply - 1].san)} : tu veux savoir pourquoi, ou le meilleur coup ?` : 'Tu veux le plan, les menaces ou le meilleur coup ?');
 }

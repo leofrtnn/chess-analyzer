@@ -2,6 +2,7 @@
 export const flat = (s: string) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’'\-]/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 const SHORT: [RegExp, string][] = [
+  [/\bkoi\b/g, 'quoi'], [/\bpa\b/g, 'pas'], [/\bfe\b/g, 'fait'], [/\bcom\b/g, 'comme'], [/\bcou\b/g, 'coup'], [/\brisk\b/g, 'risque'], [/\bprio\b/g, 'priorite'], [/\bdvlp\b/g, 'developpe'], [/\bmat+\b/g, 'mat'],
   [/\b(pk|pq|pkoi|pourkoi|pourqoi|prq)\b/g, 'pourquoi'], [/\b(g|jai|j ai) fe\b/g, 'j ai fait'], [/\bg\b(?! [1-8])/g, 'j ai'], [/\b(c|se|ces) (koi|quoi)\b/g, 'c est quoi'], [/\bkoi\b/g, 'quoi'],
   [/\bjsp\b/g, 'je sais pas'], [/\b(stp|svp|plz)\b/g, ''], [/\b(mtn|mnt)\b/g, 'maintenant'], [/\bqd\b/g, 'quand'], [/\bbcp\b/g, 'beaucoup'], [/\bt(u)? (es|as) sur\b/g, 'tu es sur'],
   [/\b(ke|kil|qil)\b/g, 'que'], [/\bya\b/g, 'il y a'], [/\b(pr|pour)\b/g, 'pour'], [/\bds\b/g, 'dans'], [/\bavc\b/g, 'avec'], [/\bjpeux\b|\bjpp\b/g, 'je peux'], [/\bchuis\b|\bchui\b/g, 'je suis'],
@@ -26,13 +27,19 @@ function distance(a: string, b: string, max: number): number {
   return one[b.length];
 }
 
+/** How a French word roughly sounds: "travaié" and "travailler" meet here. */
+export const sound = (w: string) => w.replace(/ph/g, 'f').replace(/qu|ck|k/g, 'c').replace(/eau|au/g, 'o').replace(/ai|ei/g, 'e').replace(/y/g, 'i').replace(/ill/g, 'i').replace(/(er|ez|et|es|ent|[estxzp])$/, 'e').replace(/(.)\1+/g, '$1').replace(/h/g, '').replace(/e$/, '');
+const sounds = new Map<string, string>();
+
 const vocabulary = new Set<string>();
-export function learnWords(text: string) { for (const w of flat(text).split(' ')) if (w.length >= 3) vocabulary.add(w); }
+export function learnWords(text: string) { for (const w of flat(text).split(' ')) if (w.length >= 3) { vocabulary.add(w); if (w.length >= 4 && !sounds.has(sound(w))) sounds.set(sound(w), w); } }
 /** Real words that must not be "corrected" into a chess word. */
 learnWords('recette crepes capitale espagne maths meteo film musique blague voiture cuisine devoir histoire pays temps avoir etre faire cette comme alors aussi encore depuis avant apres sans chez tout tous toute rien quel quelle votre notre leur plus moins tres bien mal mon ton son mes tes ses nos vos');
 
 function fix(word: string) {
   if (word.length < 4 || vocabulary.has(word) || /\d/.test(word)) return word;
+  const alike = sounds.get(sound(word));
+  if (alike) return alike;
   const max = word.length >= 7 ? 2 : 1;
   let best = word, score = max + 1;
   for (const v of vocabulary) {
