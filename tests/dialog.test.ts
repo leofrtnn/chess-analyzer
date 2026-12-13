@@ -15,7 +15,7 @@ const signal = new AbortController().signal;
 // a short game: White (the player) allows the mate on move 2
 const SANS = ['f3', 'e5', 'g4', 'Qh4#'];
 let pos = parseFen(START_FEN);
-const moves = SANS.map((san) => { const fenBefore = toFen(pos), m = fromSan(pos, san)!; pos = makeMove(pos, m); return { san, uci: toUci(m), fenBefore, fenAfter: toFen(pos) }; });
+const moves = SANS.map((san) => { const fenBefore = toFen(pos), m = fromSan(pos, san)!; pos = makeMove(pos, m); return { san, uci: toUci(m), from: m.from, to: m.to, fenBefore, fenAfter: toFen(pos) }; });
 const line = (cp: number | undefined, mate: number | undefined, uci: string) => ({ cp, mate, pv: [uci] });
 const best = ['e2e4', 'e7e5', 'b1c3', 'd8h4'];
 const evals: Evaluated[] = [
