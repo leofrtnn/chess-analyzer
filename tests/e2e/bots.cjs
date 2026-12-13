@@ -10,6 +10,7 @@ const { chromium } = require('playwright');
   const r = await page.evaluate(() => window.match());
   console.log(`Stronger side: ${r.strongerTotal}/${r.games}`);
   if (r.strongerTotal < r.games * 0.7) throw new Error('levels are not clearly ordered');
+  if (r.weaker.length) throw new Error('a level loses against the one below: ' + r.weaker.join(' ; '));
   console.log('BOT LEVELS OK');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

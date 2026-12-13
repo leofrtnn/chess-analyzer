@@ -8,8 +8,8 @@ import { parseInfo, startWorker, type Line } from '../engine/stockfish';
 
 export interface Level { key: string; name: string; icon: string; note: string; depth: number; movetime: number; multipv: number; window: number; temperature: number; elo?: number; }
 export const LEVELS: Level[] = [
-  { key: 'beginner', name: 'Débutant', icon: '🌱', note: 'Regarde à peine 3 coups devant et se trompe souvent.', depth: 3, movetime: 300, multipv: 6, window: 320, temperature: 140 },
-  { key: 'easy', name: 'Facile', icon: '🙂', note: 'Voit les prises simples, laisse passer des occasions.', depth: 5, movetime: 400, multipv: 5, window: 180, temperature: 70 },
+  { key: 'beginner', name: 'Débutant', icon: '🌱', note: 'Regarde à peine 2 coups devant et se trompe souvent.', depth: 2, movetime: 300, multipv: 10, window: 600, temperature: 320 },
+  { key: 'easy', name: 'Facile', icon: '🙂', note: 'Voit les prises simples, laisse passer des occasions.', depth: 3, movetime: 400, multipv: 6, window: 300, temperature: 130 },
   { key: 'medium', name: 'Intermédiaire', icon: '⚔️', note: 'Stockfish bridé (réglage UCI_Elo 1500).', depth: 12, movetime: 500, multipv: 1, window: 0, temperature: 0, elo: 1500 },
   { key: 'advanced', name: 'Avancé', icon: '🔥', note: 'Stockfish bridé (réglage UCI_Elo 1900).', depth: 16, movetime: 700, multipv: 1, window: 0, temperature: 0, elo: 1900 },
   { key: 'expert', name: 'Expert', icon: '🧠', note: 'Stockfish bridé (réglage UCI_Elo 2400).', depth: 18, movetime: 900, multipv: 1, window: 0, temperature: 0, elo: 2400 },

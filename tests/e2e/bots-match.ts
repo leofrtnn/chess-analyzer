@@ -27,11 +27,20 @@ async function play(white: number, black: number) {
 (window as unknown as Record<string, unknown>).match = async () => {
   const out: string[] = [];
   let strongerTotal = 0, games = 0;
+  const weaker: string[] = [];
   for (let i = 0; i + 1 < LEVELS.length; i++) {
-    const a = await play(i + 1, i), b = await play(i, i + 1);
-    const score = a.points + (1 - b.points);
-    strongerTotal += score; games += 2;
-    out.push(`${LEVELS[i + 1].name} vs ${LEVELS[i].name}: ${score}/2 (${a.plies} et ${b.plies} demi-coups)`);
+    // the two weak levels are the noisiest: more games for them
+    const pairs = i < 2 ? 3 : 1;
+    let score = 0;
+    const plies: number[] = [];
+    for (let k = 0; k < pairs; k++) {
+      const a = await play(i + 1, i), b = await play(i, i + 1);
+      score += a.points + (1 - b.points);
+      plies.push(a.plies, b.plies);
+    }
+    strongerTotal += score; games += 2 * pairs;
+    out.push(`${LEVELS[i + 1].name} vs ${LEVELS[i].name}: ${score}/${2 * pairs} (demi-coups ${plies.join(', ')})`);
+    if (score < pairs) weaker.push(out[out.length - 1]);
     console.log(out[out.length - 1]);
   }
   // every style, at every styled level, must produce legal moves
@@ -42,5 +51,5 @@ async function play(white: number, black: number) {
     if (!legalMoves(pos).some((m) => toUci(m) === uci)) throw new Error(`illegal move for ${level.key} ${style}`);
   }
   bot.quit();
-  return { out, strongerTotal, games };
+  return { out, strongerTotal, games, weaker };
 };
