@@ -7,7 +7,7 @@
 import { flat, learnWords, normalize } from './text';
 export const plain = flat;
 
-const EXAMPLES = {
+export const EXAMPLES = {
   greet: 'salut toi|salut|bonjour|coucou neuille|hello|hey|yo|bonsoir|ca va',
   thanks: 'nickel|merci|merci beaucoup|super merci|top merci neuille|genial|parfait|ok merci',
   help: 'tu sers a quoi|tu fais quoi toi|aide|aide moi|que sais tu faire|tu peux faire quoi|comment tu marches|qui es tu|a quoi tu sers|quelles questions je peux poser',
@@ -84,7 +84,7 @@ const FAMILIES: [string, string][] = [
   ['other', 'recette cuisine meteo pluie film serie musique chanson foot football devoir maths physique histoire poeme mail restaurant vacances telephone prix ordinateur logiciel president capitale pays chat chien train velo argent'],
 ];
 const FAMILY = new Map<string, string[]>();
-const stem = (w: string) => (w.length > 4 ? w.replace(/(ements?|ations?|antes?|ants?|euses?|eux|ees?|es|er|ez|ais|ait|aient|ons|ent|[esxt])$/, '') : w.replace(/[sx]$/, ''));
+export const stem = (w: string) => (w.length > 4 ? w.replace(/(ements?|ations?|antes?|ants?|euses?|eux|ees?|es|er|ez|ais|ait|aient|ons|ent|[esxt])$/, '') : w.replace(/[sx]$/, ''));
 for (const [family, words] of FAMILIES) for (const w of words.split(' ')) { const k = stem(w); FAMILY.set(k, [...(FAMILY.get(k) ?? []), family]); learnWords(w); }
 
 /** Words that carry little meaning of their own weigh less than the rest. */

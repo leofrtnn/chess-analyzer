@@ -114,3 +114,16 @@ test('two questions in one message', async () => {
   const f = await compute('quel est le meilleur coup ? est ce que mon roi est en sécurité ?', views(3), 'simple', signal);
   assert.match(f.text, /meilleur/); assert.match(f.text, /roi/i);
 });
+
+test('context: fragments take the previous subject, unknown words are not turned into chess words', async () => {
+  const [a, b, c] = await talk(views(3), ['pourquoi ce coup', 'et mon roi ?', 'des pièces en prise ?']);
+  assert.equal(b.read, 'king'); assert.match(b.text, /Ton roi/); assert.ok(a.known && c.known);
+  const [d, e] = await talk(views(3), ['quel est le meilleur coup', 'vraiment ?']);
+  assert.ok(d.known); assert.match(e.text, /revérifier|vérifier/);
+});
+test('context: saving or losing a piece is answered from the position', async () => {
+  const fen = '4k3/8/8/8/3r4/8/8/3QK3 b - - 0 1', v = views(3);
+  const at = { ...v, review: { ...v.review!, fen, ply: 0, game: { ...v.review!.game, color: 'b' as const } } };
+  const [a] = await talk(at, ['pourquoi il prend ma tour ?']);
+  assert.match(a.text, /d4/); assert.match(a.text, /dame/);
+});

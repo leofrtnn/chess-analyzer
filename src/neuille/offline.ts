@@ -13,6 +13,8 @@ import { coach } from '../stats/coach';
 import { fmt, openings, record } from '../stats/stats';
 import { weaknesses } from '../stats/weaknesses';
 import { classify, type Intent } from './brain';
+import { core, resolve } from './dialog';
+import { outside } from './domain';
 import type { Command, Views } from './bus';
 import { lessonById, lessonFor, type Demo, type Lesson } from './knowledge';
 import { flip, king, loose, material, pawns, plan } from './look';
@@ -36,6 +38,8 @@ export interface Ctx {
   more?: string; simple?: string; offer?: Command;
   /** The kind of piece being talked about as a capture. */
   target?: PieceType;
+  /** The last piece named, and how many times "encore" has been asked about the same thing. */
+  piece?: string; times?: number;
   /** Last explanation, kept to repeat it another way. */
   said?: string;
 }
@@ -60,11 +64,35 @@ const FOLLOW: Intent[] = ['more', 'simpler', 'show', 'example', 'avoid', 'prev',
 
 /** A message may hold two questions: each is answered, the second knowing what the first was about. */
 export async function compute(question: string, views: Views, level: Level, signal: AbortSignal, history: Turn[] = []): Promise<Facts> {
-  const parts = question.split(/\?\s*(?=\S)(?<=\?\s*)|\s+et (?=(?:pourquoi|pk|comment|quel\w*|est[- ]ce|qui|combien) )/i).map((x) => x?.trim()).filter((x): x is string => !!x && x.length > 3);
-  if (parts.length < 2 || parts.slice(0, 2).some((x) => classify(x).score < 0.4)) return one(question, views, level, signal, history);
+  const parts = question.split(/\?\s*(?=\S)(?<=\?\s*)|\s+et (?=(?:pourquoi|pk|comment|quel\w*|est[- ]ce|qui|combien|que|dois|mes|mon|ma|je (?:peux|dois|vais)) )/i).map((x) => x?.trim()).filter((x): x is string => !!x && x.length > 3);
+  const asks = (x: string) => classify(x).score >= 0.4 || /\b(roi|dame|tour|fou|cavalier|pion|pi[eè]ce|menace|mat)\b/i.test(x);
+  // "je voulais dire l'autre": the previous question again, read its second most likely way
+  const asked = [...history].reverse().find((t) => t.role === 'user')?.text;
+  if (asked && /\b(voulais|voulai|veux) dire\b.*\bautre\b|^(non )?(je parlais de )?l[’' ]autre$/i.test(question.trim())) {
+    const { intent, second } = classify(asked), said = [...history].reverse().find((t) => t.ctx)?.ctx?.intent;
+    const other = [intent, second].find((x) => x !== said && MEANT[x]);
+    if (other) return verify(await one(MEANT[other]!, views, level, signal, history), views);
+    return { text: 'D’accord : laquelle ? Dis-moi la pièce, le coup ou la couleur dont tu parlais.', actions: [], known: false, ctx: { ...[...history].reverse().find((t) => t.ctx)?.ctx }, read: 'unclear' };
+  }
+  if (parts.length < 2 || !parts.slice(0, 2).every(asks)) return verify(await one(question, views, level, signal, history), views);
   const a = await one(parts[0], views, level, signal, history);
   const b = await one(parts[1], views, level, signal, [...history, { role: 'user', text: parts[0] }, { role: 'assistant', text: a.text, ctx: a.ctx }]);
-  return { ...b, text: a.text === b.text ? a.text : `${a.text}\n\n${b.text}`, actions: [...a.actions, ...b.actions.filter((x) => !a.actions.some((y) => y.label === x.label))], known: a.known || b.known, diagram: b.diagram ?? a.diagram };
+  return verify({ ...b, text: a.text === b.text ? a.text : `${a.text}\n\n${b.text}`, actions: [...a.actions, ...b.actions.filter((x) => !a.actions.some((y) => y.label === x.label))], known: a.known || b.known, diagram: b.diagram ?? a.diagram }, views);
+}
+
+/** Last check: nothing is offered on the board that cannot be played in the position it is meant for. */
+function verify(f: Facts, views: Views): Facts {
+  const review = views.review;
+  if (!review) return f;
+  const legalAt = (c: Command) => {
+    if (c.kind !== 'show' || !c.arrows.length) return true;
+    const fen = c.ply === review.ply ? review.fen : c.ply ? review.moves[c.ply - 1]?.fenAfter : review.moves[0]?.fenBefore;
+    // the first arrow is a move of that position; further ones may illustrate the reply
+    return !fen || !!fromUci(parseFen(fen), c.arrows[0]) || !!fromUci({ ...parseFen(fen), turn: flip(parseFen(fen).turn), ep: -1 }, c.arrows[0]);
+  };
+  const actions = f.actions.filter((a) => !('command' in a) || legalAt(a.command));
+  const auto = f.auto && legalAt(f.auto) ? f.auto : undefined;
+  return { ...f, actions, auto };
 }
 
 async function one(question: string, views: Views, level: Level, signal: AbortSignal, history: Turn[] = []): Promise<Facts> {
@@ -98,15 +126,52 @@ async function one(question: string, views: Views, level: Level, signal: AbortSi
 
   // ---- outside chess
   const off = OFF.find(([r]) => r.test(q));
-  if (off && !/\b(echecs?|partie|coup|position|pion|cavalier|roi|dame|fou|ouverture|finale|variante|piece|prendre|gratuit)/.test(q)) { ctx.intent = 'offtopic'; return { text: off[1], actions, known: false, ctx, read: 'offtopic' }; }
+  const talk = resolve(q, { aspect: past.intent, piece: past.piece, color: past.color, lesson: past.lesson });
+  if (!talk && off && !/\b(echecs?|partie|coup|position|pion|cavalier|roi|dame|fou|ouverture|finale|variante|piece|prendre|gratuit)/.test(q)) { ctx.intent = 'offtopic'; return { text: off[1], actions, known: false, ctx, read: 'offtopic' }; }
 
-  const redirect = (): Facts => ({ text: 'Ça, ce n’est pas mon domaine : je suis spécialisée dans les échecs. On regarde une partie ou on travaille un thème ?', actions, known: false, ctx: { ...past }, read: 'offtopic' });
+  const redirect = (): Facts => ({ text: 'Ce n’est pas vraiment mon domaine ! Je suis spécialisée dans les échecs. Mais je peux t’aider à préparer une partie ou à travailler une tactique.', actions, known: false, ctx: { ...past }, read: 'offtopic' });
   const chessy = CHESSY.test(q) || written;
+  const anchored = chessy || !!lessonFor(q) || !!openingFor(q);
+  if (!talk && outside(q, anchored, intent === 'offtopic')) { ctx.intent = 'offtopic'; return redirect(); }
   if (intent === 'offtopic') {
-    if (!chessy && score >= 0.3) return redirect();
+    if (!talk && !anchored && score >= 0.5) return redirect();
     intent = second; score = Math.min(score, 0.3);
   }
 
+  // "montre-moi les autres" after a move: the other candidate moves, side by side on the board
+  if (/\b(les autres|les voir|les deux|les montrer)\b/.test(q) && ['best', 'whatif', 'whybest'].includes(past.intent ?? '') && past.fen && app?.search && review) {
+    const r = await app.search(past.fen, signal), firsts = r.lines.map((l) => l.pv[0]).filter(Boolean).slice(0, 3);
+    if (firsts.length > 1) {
+      const at = review.moves.findIndex((m) => m.fenBefore === past.fen), offer = show(at < 0 ? review.ply : at, firsts);
+      ctx.intent = past.intent;
+      actions.push({ label: 'Voir les coups', command: offer });
+      return say(`Les coups que Stockfish met en tête : ${firsts.map((u) => frSan(lineToSan(past.fen!, [u], 1)[0])).join(', ')}.`, { offer, auto: offer });
+    }
+  }
+  if (talk?.again) {
+    ctx.times = (past.times ?? 0) + 1;
+    const l = lessonById(past.lesson);
+    ctx.intent = past.intent;
+    if (past.intent === 'lesson' && l) return l.demo ? say(`Un exemple — ${l.title.toLowerCase()} : ${l.demo.caption}`, { diagram: l.demo }) : say(`${l.more}${l.avoid ? `\n${l.avoid}` : ''}`);
+    if ((past.intent === 'best' || past.intent === 'whatif' || past.intent === 'whybest') && past.fen && app?.search && review) {
+      const r = await app.search(past.fen, signal), line = r.lines[ctx.times]?.pv;
+      if (!line?.length) return say('Stockfish ne me donne pas d’autre coup à te proposer ici avec ce niveau d’analyse.');
+      const at = review.moves.findIndex((m) => m.fenBefore === past.fen), offer = show(at < 0 ? review.ply : at, [line[0]]);
+      actions.push({ label: 'Voir cet autre coup', command: offer });
+      return say(`Autre possibilité : ${frSan(lineToSan(past.fen, line, 1)[0])}. La suite : ${lineToSan(past.fen, line, 5).slice(1).map(frSan).join(' ') || '—'}.`, { offer });
+    }
+    if (past.intent !== 'hint') intent = 'more';
+    else intent = 'hint';
+  }
+  if (talk?.doubt) {
+    ctx.intent = past.intent;
+    if (past.fen && past.uci && app?.search) {
+      const r = await app.search(past.fen, signal), pos = parseFen(past.fen), m = fromUci(pos, past.uci);
+      const top = lineToSan(past.fen, r.lines[0]?.pv ?? [], 4);
+      if (m && top.length) return say(`Je viens de revérifier avec Stockfish (profondeur ${r.depth}) : ${r.lines[0].pv[0] === past.uci ? `il confirme ${frSan(toSan(pos, m))}` : `son premier choix est ${frSan(top[0])}`}. La suite : ${top.map(frSan).join(' ')}.`);
+    }
+    return say(past.said ? `Je ne peux le vérifier que sur une position. Ce que j’ai dit : ${past.said.split(/(?<=[.!?])\s/)[0]}` : 'Montre-moi la position et je vérifie avec Stockfish.');
+  }
   // ---- short follow-ups take their subject from the conversation
   const words = q.split(' ').length;
   // "montre-moi la menace" is about the threat: what is to be shown decides, not the word "montre"
@@ -134,7 +199,13 @@ async function one(question: string, views: Views, level: Level, signal: AbortSi
   const retry = !eaten && !!withPiece && !!past.target && words <= 6;
   if (after || eaten || retry) intent = 'whatif', score = 1;
 
-  let lesson: Lesson | undefined = lessonFor(q);
+  if (talk?.intent) {
+    intent = talk.intent; score = 1;
+    if (talk.color) ctx.color = talk.color === 'other' ? flip(past.color ?? review?.game.color ?? 'w') : talk.color;
+  }
+  let lesson: Lesson | undefined = talk?.intent && !/^et\b/.test(q) ? undefined : lessonFor(q);
+  const named_piece = talk?.piece ?? word;
+  if (named_piece) ctx.piece = named_piece;
   const asksLesson = /comment|quoi|explique|c est|qu est|definition|apprend|sert|fonctionne|regle|parle|difference|peut on|quand|travailler|combien de temps/.test(q) || words <= 3;
   const mine = /\b(mes|mon|ma|je|j ai)\b/.test(q) && !/comment (je |me )?(travaill|progress|gere|analys|reduire|mieux|sortir|choisir|eviter|mater|defendre|fais)|combien de temps|je (devrais|dois)|peut on/.test(q);
   const aboutScreen = /ce coup|cette partie|cette position|ici|la position|mon dernier/.test(q);
@@ -196,8 +267,8 @@ async function one(question: string, views: Views, level: Level, signal: AbortSi
   const sure = score >= 0.22;
   const is = (...names: Intent[]) => sure && names.includes(intent);
   ctx.intent = sure ? intent : undefined;
-  if (/noir/.test(q) !== /blanc/.test(q) && !/roi noir|roi blanc/.test(q)) ctx.color = /noir/.test(q) ? 'b' : 'w';
-  else if (!FOLLOW.includes(classify(question).intent)) ctx.color = undefined;
+  if (!talk?.color && /noir/.test(q) !== /blanc/.test(q) && !/roi noir|roi blanc/.test(q)) ctx.color = /noir/.test(q) ? 'b' : 'w';
+  else if (!talk && !FOLLOW.includes(classify(question).intent)) ctx.color = undefined;
 
   if (is('greet') && words <= 4) return say(review ? 'Salut ! Je regarde la position avec toi. Demande-moi le meilleur coup, les menaces ou un plan.' : 'Salut ! On regarde tes parties, ou tu veux apprendre quelque chose ?');
   if (is('thanks') && words <= 5) return say('Avec plaisir. On continue ?');
@@ -275,9 +346,10 @@ async function one(question: string, views: Views, level: Level, signal: AbortSi
     return say(`Avec les ${sideName(c)} : ${r.win} victoires, ${r.draw} nulles, ${r.loss} défaites sur ${r.total} (${fmt(r.winRate, ' %', 0)} gagnées, contre ${fmt(o.winRate, ' %', 0)} avec les ${sideName(flip(c))}).${lines ? `\nOù ça coince :\n${lines}` : ''}`, { more: `Précision avec les ${sideName(c)} : ${s.precision} sur ${s.parties_analysees} parties analysées. Gaffes et erreurs : ${s.gaffes_et_erreurs}.`, chips: ['Montre mes dernières parties', 'Explique davantage'] });
   }
   if (is('recent')) {
+    if (talk?.result) ctx.color = past.color;
     if (!games.length) return needGames();
     const c = ctx.color ?? (past.intent === 'colorloss' || past.intent === 'opening' ? past.color : undefined);
-    const result = /defaite|perd/.test(q) || past.intent === 'colorloss' ? 'loss' : /victoire|gagne/.test(q) ? 'win' : undefined;
+    const result = talk?.result ?? (/victoire|gagne/.test(q) ? 'win' : /defaite|perd/.test(q) || past.intent === 'colorloss' ? 'loss' : undefined);
     const list = games.filter((g) => (!c || g.color === c) && (!result || g.result === result)).slice(0, 4);
     ctx.color = c;
     for (const g of list) gameLink(g, `Ouvrir : ${safe(g.opponent)}`);
@@ -412,6 +484,39 @@ async function one(question: string, views: Views, level: Level, signal: AbortSi
         return say(`${san} : ${verdict(Math.max(0, r.top - x.win), isBest, x.mates)}${x.reply.length ? `\nRéponse attendue : ${x.reply.map(frSan).join(' ')}.` : ''}${best && !isBest ? `\nStockfish préfère ${frSan(best)}.` : ''}`, { offer });
       }
       return say(`Aucune prise ${by ? `avec ${by === 'r' || by === 'q' ? 'la' : 'le'} ${PIECE_FR[by]} ` : ''}de ce type n’est possible dans la position dont on parle.`);
+    }
+
+    const threatened = q.match(/\b(?:il|elle|on|adversaire) (?:me )?(?:prend\w*|mange\w*|captur\w*|a pris|a mange) (?:mon|ma) (pion|cavalier|fou|tour|dame)\b/)?.[1];
+    const rescued = q.match(/\b(?:sauver|proteger|defendre|garder) (?:mon|ma) (pion|cavalier|fou|tour|dame)\b/)?.[1];
+    if (threatened) {
+      const type = PIECES[threatened];
+      for (const from of [review.fen, move?.fenAfter, move?.fenBefore]) {
+        if (!from) continue;
+        const pos = parseFen(from), turn = pos.turn === me ? { ...pos, turn: flip(me), ep: -1 } : pos;
+        const hit = legalMoves(turn).find((m) => m.captured && typeOf(m.captured) === type);
+        if (!hit) continue;
+        const left = loose(pos, me).find((x) => x.square === hit.to); via = 'why';
+        const offer: Command = { kind: 'arrows', moves: [toUci(hit)] };
+        actions.push({ label: 'Voir la prise', command: offer });
+        via = ctx.intent = 'why';
+        return say(`L’adversaire peut prendre ton ${PIECE_FR[type]} en ${squareName(hit.to)} avec son ${PIECE_FR[typeOf(hit.piece)]}. ${left ? `Il y gagne ${left.gain} point(s) : la pièce n’est pas assez défendue.` : 'Tu peux reprendre sans perdre de matériel : c’est un échange.'}`, { offer });
+      }
+      via = ctx.intent = 'why';
+      return say(`Je ne vois pas de prise possible de ton ${PIECE_FR[type]} dans cette position.`);
+    }
+    if (rescued) {
+      const type = PIECES[rescued], from = move && review.fen === move.fenAfter && move.color === me ? move.fenBefore : review.fen;
+      const pos = parseFen(from), mine = loose(pos, me).find((x) => x.type === type);
+      via = ctx.intent = 'save';
+      if (!pos.board.some((x) => x && colorOf(x) === me && typeOf(x) === type)) return say(`Tu n’as plus de ${PIECE_FR[type]} dans cette position.`);
+      if (!mine) return say(`Ton ${PIECE_FR[type]} n’est pas en prise avec perte dans cette position : rien d’urgent à sauver.`);
+      if (!app?.search || pos.turn !== me) return say(`Ton ${PIECE_FR[type]} en ${squareName(mine.square)} peut être pris avec ${mine.gain} point(s) de gain pour l’adversaire.`);
+      const r = await app.search(from, signal), m = fromUci(pos, r.lines[0]?.pv[0] ?? '');
+      if (!m) return engineOff();
+      const still = loose(makeMove(pos, m), me).some((x) => x.type === type && (x.square === m.to || x.square === mine.square));
+      const offer = show(plyOf(from), [toUci(m)]);
+      actions.push({ label: 'Voir le coup', command: offer });
+      return say(`Ton ${PIECE_FR[type]} en ${squareName(mine.square)} est en prise. Le meilleur coup est ${frSan(toSan(pos, m))} : ${still ? 'il ne le sauve pas, Stockfish préfère chercher mieux ailleurs.' : 'il règle le problème.'}`, { offer });
     }
 
     // a move written out, or a piece to try instead
@@ -591,12 +696,13 @@ async function one(question: string, views: Views, level: Level, signal: AbortSi
       const move = review?.ply ? review.moves[review.ply - 1] : undefined;
       const value = move && review!.fen === move.fenAfter ? `Évaluation : ${formatScore(move.after)}. ` : '';
       const who = ctx.color && review && ctx.color !== review.game.color ? `les ${sideName(ctx.color)}` : 'toi';
-      return say(`${value}${d === 0 ? 'Matériel égal' : d > 0 ? `${d} point(s) de plus pour ${who}` : `${-d} point(s) de moins pour ${who}`}.\nIdées pour ${who} :\n${plan(board, me).map((x) => `• ${x}`).join('\n')}`);
+      return say(`${value}${d === 0 ? 'Matériel égal' : d > 0 ? `${d} point(s) de plus pour ${who}` : `${-d} point(s) de moins pour ${who}`}.\nIdées pour ${who} :\n${plan(board, me).map((x) => `• ${x}`).join('\n')}`, { more: `Commence par la première idée : ${plan(board, me)[0]} Puis vérifie à chaque coup qu’aucune de tes pièces n’est laissée en prise.` });
     }
   }
   if (lesson) return teach(lesson);
   // ---- not understood: the likely meanings, one tap away
-  if (!chessy && score < 0.22) return redirect();
+  if (!talk && !chessy && score < 0.22 && core(q).length > 1) return redirect();
+  if (!talk && !chessy && core(q).length <= 1) return unsure(review?.ply ? `Tu parles du coup ${num(review.moves[review.ply - 1])} ${frSan(review.moves[review.ply - 1].san)}, ou d’autre chose ?` : 'De quoi veux-tu parler : d’un coup, d’une partie ou d’un thème ?');
   const guesses = [...new Set([first, second, third].flatMap((x) => (MEANT[x] ? [MEANT[x]!] : [])))].slice(0, 3);
   if (guesses.length) return { ...unsure(`Je ne suis pas sûre de ta question. Tu veux dire : ${guesses.map((g) => `« ${g.replace(/ \?$/, '')} »`).join(' ou ')} ?`), chips: guesses };
   if (!CHESSY.test(q) && !written) return unsure('Là, je ne te suis pas : je suis spécialisée dans les échecs. Une question sur cette partie ?');

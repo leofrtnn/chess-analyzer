@@ -13,6 +13,10 @@ import { Mascot } from './Mascot';
 import { Board } from './Board';
 import { fromUci, parseFen } from '../chess/chess';
 
+/** Sentences the player says were misread, kept on the device so that they can be copied and sent. */
+const readMissed = (): string[] => { try { return JSON.parse(localStorage.getItem('neuille.missed') ?? '[]'); } catch { return []; } };
+function addMissed(line: string) { const list = [...new Set([...readMissed(), line])].slice(-100); try { localStorage.setItem('neuille.missed', JSON.stringify(list)); } catch { /* ignore */ } }
+
 /** Short by default: a long answer keeps its first lines and unfolds on demand. */
 function Reply({ text }: { text: string }) {
   const [open, setOpen] = useState(false);
@@ -133,6 +137,7 @@ export function Neuille() {
       {tab === 'summary' ? <Summary /> : tab === 'history' ? (
         <div className="flex-1 space-y-1 overflow-y-auto p-2">
           <button className="btn btn-primary w-full" onClick={() => { setChatId(''); setTab('chat'); }}>Nouvelle conversation</button>
+          {readMissed().length > 0 && <button className="btn w-full" onClick={(e) => { void navigator.clipboard?.writeText(readMissed().join('\n')); e.currentTarget.textContent = 'Copié'; }}>Copier les {readMissed().length} phrases mal comprises</button>}
           {!store.chats.length && <p className="p-2 text-sm text-zinc-500">Aucune conversation enregistrée.</p>}
           {store.chats.map((c) => (
             <div key={c.id} className="flex items-center gap-1">
@@ -151,6 +156,7 @@ export function Neuille() {
                 <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'rounded-br-md bg-violet text-white' : m.error ? 'border border-rose-500/60' : 'rounded-bl-md bg-raised'}`}>
                   {m.role === 'assistant' ? <Reply text={m.text} /> : m.text}
                   {m.diagram && <Diagram demo={m.diagram} />}
+                  {m.role === 'assistant' && !m.error && messages[i - 1] && <button className="mt-1 block cursor-pointer text-[11px] text-zinc-500 underline" onClick={(e) => { addMissed(`${messages.slice(Math.max(0, i - 5), i).filter((x) => x.role === 'user').map((x) => x.text).join(' >> ')}`); e.currentTarget.textContent = 'Noté, merci'; }}>Mal compris ?</button>}
                   {m.actions && <div className="mt-2 flex flex-wrap gap-1">{m.actions.map((a, j) => <button key={j} className="btn !py-1 !text-xs" onClick={() => { if ('hash' in a) location.hash = a.hash.slice(1); else send(a.command); if (innerWidth < 1024 && !('hash' in a)) document.getElementById('board')?.scrollIntoView({ block: 'start' }); }}>▶ {a.label}</button>)}</div>}
                 </div>
               </div>
