@@ -40,14 +40,14 @@ export const Stat = ({ label, value, hint, color, info, onClick }: { label: stri
     {hint && <div className="text-xs text-zinc-500">{hint}{onClick ? ' ›' : ''}</div>}
   </div>
 );
-export const Empty = ({ children, mood = 'neutral' }: { children: ReactNode; mood?: Mood }) => (
+export const Empty = ({ children, mood = 'waiting' }: { children: ReactNode; mood?: Mood }) => (
   <div className="flex items-center gap-3 rounded-xl border border-dashed border-edge p-4 text-sm text-zinc-400"><Mascot mood={mood} size={56} /><div>{children}</div></div>
 );
 export const ErrorBox = ({ children }: { children: ReactNode }) => (
   <div role="alert" className="flex items-center gap-3 rounded-xl border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-100"><Mascot mood="sad" size={56} /><div>{children}</div></div>
 );
 export const Loading = ({ label }: { label: string }) => (
-  <div role="status" className="flex flex-col items-center gap-2 p-6 text-sm text-zinc-300"><div className="bob"><Mascot mood="focused" size={96} /></div>{label}</div>
+  <div role="status" className="flex flex-col items-center gap-2 p-6 text-sm text-zinc-300"><div className="bob"><Mascot mood="loading" size={96} /></div>{label}</div>
 );
 export const Progress = ({ value, color }: { value: number; color?: string }) => (
   <div className="h-2 overflow-hidden rounded-full bg-edge"><div className="h-full rounded-full bg-gradient-to-r from-violet to-electric transition-all" style={{ width: `${value * 100}%`, ...(color ? { background: color } : {}) }} /></div>
