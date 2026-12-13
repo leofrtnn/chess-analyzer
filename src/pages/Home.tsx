@@ -57,7 +57,7 @@ export function Home({ onSearch }: { onSearch: (u: string) => void }) {
         </div>
         <div className="mx-auto w-full max-w-sm space-y-3">
           <Board fen="r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" flipped={false} arrows={[{ uci: 'h5f7', color: '#22c55e' }]} />
-          <img src="brand/hero.webp" alt="Neuille accoudé devant son échiquier" width={472} height={498} className="mx-auto w-4/5" />
+          <img src="brand/hero.webp" alt="Neuille accoudé devant ses pièces" className="mx-auto w-4/5" />
           <ChessCoach mood="teacher" text="Exemple : ici, Dxf7 est mat. La dame est protégée par le fou en c4." />
         </div>
       </div>
