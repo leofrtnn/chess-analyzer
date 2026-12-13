@@ -23,13 +23,13 @@ export function get<T>(path: string): Promise<T> {
     for (let attempt = 0; ; attempt++) {
       let res: Response;
       try { res = await fetch(path.startsWith('http') ? path : BASE + path); }
-      catch { throw new ApiError('Network error: Chess.com could not be reached. Check your connection and retry.'); }
+      catch { throw new ApiError('Impossible de joindre Chess.com. Vérifie ta connexion puis réessaie.'); }
       if (res.ok) return res.json() as Promise<T>;
       if (res.status === 429 && attempt < 3) { await sleep(1500 * (attempt + 1)); continue; }
-      if (res.status === 404) throw new ApiError('Not found on Chess.com. Check the spelling of the username.');
-      if (res.status === 410) throw new ApiError('This data is no longer available on Chess.com.');
-      if (res.status === 429) throw new ApiError('Chess.com is rate limiting requests. Wait a minute and retry.');
-      throw new ApiError(`Chess.com answered with an error (HTTP ${res.status}).`);
+      if (res.status === 404) throw new ApiError('Ce pseudo est introuvable sur Chess.com. Vérifie l’orthographe.');
+      if (res.status === 410) throw new ApiError('Ces données ne sont plus disponibles sur Chess.com.');
+      if (res.status === 429) throw new ApiError('Chess.com limite les requêtes. Attends une minute puis réessaie.');
+      throw new ApiError(`Chess.com a répondu par une erreur (HTTP ${res.status}).`);
     }
   };
   const p = queue.then(run, run);
@@ -47,10 +47,11 @@ const DRAWS = ['agreed', 'repetition', 'stalemate', 'insufficient', '50move', 't
 
 export function openingName(eco?: string, pgn = ''): string {
   const url = eco || pgn.match(/\[ECOUrl "([^"]+)"\]/)?.[1];
-  if (!url) return 'Unknown opening';
+  if (!url) return 'Ouverture inconnue';
   return decodeURIComponent(url.split('/').pop() || '').replace(/-/g, ' ').replace(/\s\d+\..*$/, '').replace(/\s?\.\.\..*$/, '');
 }
 /** Family name, used to group variations together. */
+export const ecoCode = (pgn: string) => pgn.match(/\[ECO "([A-E]\d\d)"\]/)?.[1] ?? '';
 export const openingFamily = (name: string) =>
   name.match(/^.*?(Defense|Game|Opening|Gambit|Attack|System)\b/)?.[0] ?? name.split(' ').slice(0, 3).join(' ');
 

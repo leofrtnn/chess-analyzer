@@ -1,7 +1,8 @@
-# PlyScope — Chess.com game analyzer
+# ChessScope — Chess.com game analyzer and coach
 
 Enter a Chess.com username, load real games from the public API, analyze them with Stockfish in the browser.
-No account, no server, no secret, no environment variable (hence no `.env.example`).
+French interface with an original mascot (Pio), move-by-move teaching comments, player profile,
+playing-style radar, weaknesses, openings and goals. No account, no server, no secret, no environment variable (hence no `.env.example`).
 
 ## Run it
 Needs Node 20+.
@@ -35,11 +36,13 @@ After deploying, analyze one game and check the engine name under "How moves are
     src/chess/      rules, FEN, SAN, PGN and clock parsing
     src/engine/     UCI client; Stockfish runs in a Web Worker
     src/analysis/   evaluation, accuracy, move classification
-    src/stats/      dashboard figures and coach rules
+    src/stats/      profile figures, style, weaknesses, goals, coach rules
     src/storage/    IndexedDB (analyses), localStorage (recent, favorites)
-    src/components/ board, charts, UI
-    src/pages/      home, games, review, dashboard, compare
+    src/components/ board, original SVG pieces and mascot, coach bubble, charts
+    src/pages/      home, games, review, profile, compare
     scripts/        build (esbuild + Tailwind), engine download
+
+`.github/workflows/smoke.yml` analyzes a game with the real engine in a headless browser.
 
 ## Engine
 The build downloads Stockfish 19 lite (single thread) from the
@@ -54,5 +57,8 @@ Stockfish is GPL-3.0; keep that in mind if you redistribute the site.
 - Missed tactic: a capture or check that was best, where the played move lost more than 10 points of winning chances.
 - Brilliant detection is a heuristic and can miss or over-credit sacrifices.
 - There is no "Book" label. Variants (Chess960 etc.) are ignored.
+- Comments are rule-based (`src/analysis/explain.ts`), from the position and Stockfish lines; no AI model.
+- Playing-style scores are this app's indicators; a dimension with too little data stays undetermined.
+- Active days and history charts cover loaded months only.
 - The latest 3 months load first; older months on demand. Statistics only cover loaded and analyzed games.
 - Analyses are saved in this browser only.

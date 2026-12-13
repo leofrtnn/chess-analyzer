@@ -13,7 +13,7 @@ export interface Score { cp?: number; mate?: number; winner?: 'w' | 'b'; }
 export interface AnalyzedMove extends PgnMove {
   ply: number; color: 'w' | 'b'; before: Score; after: Score; winBefore: number; winAfter: number;
   cpLoss: number; accuracy: number; category: Category; phase: Phase;
-  bestUci: string; bestSan: string; pv: string[]; altSan?: string; altPv: string[];
+  bestUci: string; bestSan: string; pv: string[]; altSan?: string; altPv: string[]; replyPv?: string[];
   missedMate: boolean; missedTactic: boolean;
 }
 export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; }
@@ -115,6 +115,7 @@ export async function analyzeGame(engine: Engine, game: ParsedGame, depth: Depth
       accuracy: moveAccuracy(loss), category, phase: phaseOf(m.fenBefore, i + 1),
       bestUci, bestSan: lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '—', pv: lineToSan(m.fenBefore, lines[0]?.pv ?? []),
       altSan: alt ? lineToSan(m.fenBefore, alt.pv, 1)[0] : undefined, altPv: alt ? lineToSan(m.fenBefore, alt.pv) : [],
+      replyPv: lineToSan(m.fenAfter, evals[i + 1].result?.lines[0]?.pv ?? []),
       missedMate: mateFor(before) && !mateFor(after) && after.winner !== color,
       missedTactic: !isBest && loss > 10 && !!bestMove && (!!bestMove.captured || /[+#]/.test(lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '')),
     };

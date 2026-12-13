@@ -1,6 +1,6 @@
 import type { Analysis, AnalyzedMove, Category, Phase } from '../analysis/analyze';
 import { CATEGORIES } from '../analysis/analyze';
-import { openingFamily, type Game } from '../api/chesscom';
+import { ecoCode, openingFamily, type Game } from '../api/chesscom';
 import { squareIndex } from '../chess/chess';
 
 export interface Analyzed { game: Game; analysis: Analysis; }
@@ -79,12 +79,22 @@ export function groupBy<T>(items: T[], key: (t: T) => string): [string, T[]][] {
 }
 
 export function openings(games: Game[], analyzed: Analyzed[]) {
-  const acc = new Map(analyzed.map((a) => [a.game.id, accuracy(playerMoves(a))]));
-  return groupBy(games, (g) => openingFamily(g.opening)).map(([name, gs]) => ({
-    name, ...record(gs),
-    score: rate(gs.reduce((s, g) => s + (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0), 0), gs.length),
-    accuracy: mean(gs.map((g) => acc.get(g.id)).filter((x): x is number => typeof x === 'number')),
-  }));
+  const byId = new Map(analyzed.map((a) => [a.game.id, a]));
+  const score = (gs: Game[]) => rate(gs.reduce((s, g) => s + (g.result === 'win' ? 1 : g.result === 'draw' ? 0.5 : 0), 0), gs.length);
+  return groupBy(games, (g) => openingFamily(g.opening)).map(([name, gs]) => {
+    const done = gs.map((g) => byId.get(g.id)).filter((x): x is Analyzed => !!x);
+    const errors = done.flatMap(playerMoves).filter(isError);
+    // games where the player stood clearly better at some point, then did not win
+    const lost = done.filter((a) => a.game.result !== 'win' && playerMoves(a).some((m) => (m.color === 'w' ? m.winBefore : 100 - m.winBefore) >= 70));
+    return {
+      name, ...record(gs), score: score(gs), accuracy: mean(done.map((a) => accuracy(playerMoves(a))).filter((x): x is number => x !== null)),
+      eco: [...new Set(gs.map((g) => ecoCode(g.pgn)).filter(Boolean))].slice(0, 3).join(', '),
+      white: score(gs.filter((g) => g.color === 'w')), black: score(gs.filter((g) => g.color === 'b')),
+      analyzed: done.length, errorsPerGame: done.length ? errors.length / done.length : null,
+      errorPhase: groupBy(errors, (m) => m.phase)[0]?.[0], lostAdvantage: lost.length,
+      history: [...gs].sort((a, b) => a.endTime - b.endTime).map((g) => ({ time: g.endTime, result: g.result })),
+    };
+  });
 }
 
 export const within = <T>(items: T[], time: (t: T) => number, fromDaysAgo: number, toDaysAgo = 0, now = Date.now() / 1000) =>

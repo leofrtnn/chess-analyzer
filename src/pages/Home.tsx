@@ -1,14 +1,36 @@
 import { useEffect, useState } from 'react';
-import { Board } from '../components/Board';
-import { Card, CAT } from '../components/ui';
+import { Board, loadLook } from '../components/Board';
+import { ChessCoach } from '../components/ChessCoach';
+import { Mascot, type Mood } from '../components/Mascot';
 import { readList, recentAnalyses, type Saved } from '../storage/db';
 
-const FEATURES = [
-  ['Move-by-move engine review', 'Stockfish runs in your browser and grades every move, with best lines and arrows.'],
-  ['Deep statistics', 'Phases, conversion, defence, missed mates, openings, time usage and an error heatmap.'],
-  ['Your Chess Coach', 'Three weaknesses and three strengths, each backed by a number from your own games.'],
-  ['Compare anything', 'Two games, two periods, or White against Black.'],
+const FEATURES: [Mood, string, string][] = [
+  ['teacher', 'Comprendre chaque coup', 'Pio explique pourquoi un coup est bon ou mauvais, à partir des lignes de Stockfish.'],
+  ['focused', 'Une vraie revue de partie', 'Échiquier, flèches, moments clés et navigation d’erreur en erreur.'],
+  ['proud', 'Voir ta progression', 'Style de jeu, ouvertures, faiblesses et objectifs, calculés sur tes parties.'],
 ];
+const STEPS: [Mood, string, string][] = [
+  ['happy', 'Salut, moi c’est Pio !', 'Je suis ton coach. Donne-moi ton pseudo Chess.com : aucun compte à créer.'],
+  ['focused', 'Choisis des parties', 'Stockfish les analyse sur ton appareil. Commence par le mode Rapide si tu es sur téléphone.'],
+  ['teacher', 'Comprends et progresse', 'Ouvre une revue, touche « Pourquoi ? », puis suis tes faiblesses dans ton profil.'],
+];
+
+function Onboarding() {
+  const [step, setStep] = useState(() => { try { return localStorage.getItem('onboarded') ? -1 : 0; } catch { return -1; } });
+  if (step < 0) return null;
+  const [mood, title, text] = STEPS[step];
+  const close = () => { setStep(-1); try { localStorage.setItem('onboarded', '1'); } catch { /* ignore */ } };
+  return (
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/70 p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="card w-full max-w-sm text-center">
+        <div key={step} className="pop flex justify-center"><Mascot mood={mood} size={140} /></div>
+        <h2 className="text-xl font-bold">{title}</h2>
+        <p className="mt-2 text-sm text-zinc-400">{text}</p>
+        <div className="mt-4 flex justify-between"><button className="btn" onClick={close}>Passer</button><button className="btn btn-primary" onClick={() => (step === STEPS.length - 1 ? close() : setStep(step + 1))}>{step === STEPS.length - 1 ? 'C’est parti' : 'Suivant'}</button></div>
+      </div>
+    </div>
+  );
+}
 
 export function Home({ onSearch }: { onSearch: (u: string) => void }) {
   const [name, setName] = useState('');
@@ -16,32 +38,34 @@ export function Home({ onSearch }: { onSearch: (u: string) => void }) {
   useEffect(() => { recentAnalyses().then(setPast); }, []);
   const recent = readList('recent'), favorites = readList('favorites');
   return (
-    <div className="space-y-10">
-      <div className="grid items-center gap-8 pt-6 lg:grid-cols-[1.3fr_1fr]">
+    <div className="space-y-12">
+      <Onboarding />
+      <div className="grid items-center gap-10 pt-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="rise">
-          <h1 className="text-4xl font-black tracking-tight sm:text-6xl">Understand Every Move.<br /><span className="bg-gradient-to-r from-violet via-electric to-mint bg-clip-text text-transparent">Master Every Game.</span></h1>
-          <p className="mt-4 max-w-xl text-zinc-400">Enter a Chess.com username to load real games and analyze them with Stockfish, on your own device. No account needed.</p>
+          <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Understand Every Move.<br /><span className="text-violet">Master Every Game.</span></h1>
+          <p className="mt-4 max-w-xl text-zinc-400">Tes parties Chess.com, expliquées en français par Pio et analysées par Stockfish sur ton appareil.</p>
           <form className="mt-6 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
-            <input className="field flex-1" placeholder="Chess.com username" aria-label="Chess.com username" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
+            <input className="field flex-1" placeholder="Pseudo Chess.com" aria-label="Pseudo Chess.com" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
             <button className="btn btn-primary !py-3" disabled={!name.trim()}>Analyze my games</button>
           </form>
-          {[['★ Favorites', favorites], ['Recent', recent]].map(([label, list]) => (list as string[]).length > 0 && (
-            <div key={label as string} className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">{label as string}
-              {(list as string[]).map((u) => <button key={u} className="btn !py-1 !text-xs" onClick={() => onSearch(u)}>{u}</button>)}
+          {([['★ Favoris', favorites], ['Récents', recent]] as const).map(([label, list]) => list.length > 0 && (
+            <div key={label} className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">{label}
+              {list.map((u) => <button key={u} className="btn !py-1 !text-xs" onClick={() => onSearch(u)}>{u}</button>)}
             </div>
           ))}
         </div>
-        <Card title="Example of a move review (illustration, not your data)">
-          <div className="mx-auto max-w-sm"><Board fen="r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" flipped={false} arrows={[{ uci: 'h5f7', color: '#34d399' }]} /></div>
-          <div className="mt-3 flex items-center justify-between text-sm"><span style={{ color: CAT.best.color }}>★ Qxf7# is the best move</span><span className="text-zinc-500">mate in 1</span></div>
-        </Card>
+        <div className="mx-auto w-full max-w-sm space-y-3">
+          <Board fen="r1bqkb1r/pppp1ppp/2n2n2/4p2Q/2B1P3/8/PPPP1PPP/RNB1K1NR w KQkq - 4 4" flipped={false} arrows={[{ uci: 'h5f7', color: '#22c55e' }]} look={loadLook()} />
+          <ChessCoach mood="teacher" text="Exemple : ici, Dxf7 est mat. La dame est protégée par le fou en c4." />
+        </div>
       </div>
       {past.length > 0 && (
-        <Card title="Recent analyses on this device">
-          <div className="space-y-2">{past.map((p) => <a key={p.id} className="btn flex justify-between gap-2" href={`#/${encodeURIComponent(p.username)}/review/${encodeURIComponent(p.game.id)}`}><span className="truncate">{p.username} vs {p.game.opponent}</span><span className="text-zinc-500">{new Date(p.analysis.date).toLocaleDateString('en-GB')}</span></a>)}</div>
-        </Card>
+        <section>
+          <h2 className="mb-2 font-semibold">Tes dernières analyses</h2>
+          <div className="grid gap-2 sm:grid-cols-2">{past.map((p) => <a key={p.id} className="btn flex justify-between gap-2" href={`#/${encodeURIComponent(p.username)}/review/${encodeURIComponent(p.game.id)}`}><span className="truncate">{p.username} vs {p.game.opponent}</span><span className="text-zinc-500">{new Date(p.analysis.date).toLocaleDateString('fr-FR')}</span></a>)}</div>
+        </section>
       )}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">{FEATURES.map(([t, d]) => <Card key={t}><h3 className="font-semibold">{t}</h3><p className="mt-1 text-sm text-zinc-400">{d}</p></Card>)}</div>
+      <div className="grid gap-6 sm:grid-cols-3">{FEATURES.map(([mood, t, d]) => <div key={t} className="text-center"><div className="flex justify-center"><Mascot mood={mood} size={96} /></div><h3 className="font-semibold">{t}</h3><p className="mt-1 text-sm text-zinc-400">{d}</p></div>)}</div>
     </div>
   );
 }

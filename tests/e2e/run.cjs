@@ -9,11 +9,11 @@ const pgns = [
   '1. d4 d5 2. c4 e6 3. Nc3 Nf6 4. Bg5 Be7 5. e3 O-O 6. Nf3 h6 7. Bh4 b6 8. cxd5 Nxd5 9. Bxe7 Qxe7 10. Nxd5 exd5 1/2-1/2',
 ];
 const withClocks = (p) => { let t = [180, 180], i = 0; return p.replace(/(\d+\. )?([A-Za-z][\w=+#-]*)/g, (m, n, san) => { const s = i++ % 2; t[s] -= (i % 5) * 4 + 1; return `${n || ''}${san} {[%clk 0:0${Math.floor(Math.max(t[s], 1) / 60)}:${String(Math.max(t[s], 1) % 60).padStart(2, '0')}]}`; }); };
-const games = pgns.map((p, i) => {
+const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
   const meWhite = i % 2 === 0;
   const res = p.endsWith('1/2-1/2') ? ['agreed', 'agreed'] : p.endsWith('1-0') ? ['win', 'checkmated'] : ['checkmated', 'win'];
   return { url: 'https://www.chess.com/game/live/' + i, pgn: withClocks(p), time_control: '180', time_class: 'blitz', end_time: now - (i + 1) * 86400, rated: true, rules: 'chess',
-    eco: 'https://www.chess.com/openings/' + ['Philidor-Defense', 'Bishops-Opening', 'Barnes-Opening', 'Queens-Gambit-Declined'][i],
+    eco: 'https://www.chess.com/openings/' + ['Philidor-Defense', 'Bishops-Opening', 'Barnes-Opening', 'Queens-Gambit-Declined'][i % 4],
     white: { username: meWhite ? 'tester' : 'rival' + i, rating: 1200 + i * 7, result: res[0] }, black: { username: meWhite ? 'rival' + i : 'tester', rating: 1190, result: res[1] } };
 });
 (async () => {
@@ -31,35 +31,49 @@ const games = pgns.map((p, i) => {
       if (u.includes('/nobody')) return json({ message: 'not found' }, 404);
       if (u.endsWith('/archives')) return json({ archives: ['https://api.chess.com/pub/player/tester/games/2026/11', 'https://api.chess.com/pub/player/tester/games/2026/12'] });
       if (/games\/\d{4}\/\d\d$/.test(u)) return json({ games: u.endsWith('12') ? games : [] });
-      if (u.endsWith('/stats')) return json({ chess_blitz: { last: { rating: 1221 }, record: { win: 10, loss: 8, draw: 2 } } });
+      if (u.endsWith('/stats')) return json({ chess_blitz: { last: { rating: 1221 }, record: { win: 10, loss: 8, draw: 2 }, best: { rating: 1301 } } });
       return json({ username: 'tester', url: 'https://www.chess.com/member/Tester' });
     });
     const shot = (s) => page.screenshot({ path: `${out}/${name}-${s}.png` });
     const overflow = async (s) => { const w = await page.evaluate(() => document.documentElement.scrollWidth); if (w > viewport.width) errors.push(`horizontal overflow on ${s}: ${w}`); };
+    const full = (n) => page.screenshot({ path: `${out}/${name}-${n}.png`, fullPage: true });
     await page.goto('http://localhost:5173/');
+    await page.click('text=Suivant'); await shot('onboarding'); await page.click('text=Passer');
     await shot('home'); await overflow('home');
-    await page.fill('input[aria-label="Chess.com username"]', 'nobody');
+    await page.fill('input[aria-label="Pseudo Chess.com"]', 'nobody');
     await page.click('text=Analyze my games');
-    await page.waitForSelector('text=Not found on Chess.com');
+    await page.waitForSelector('text=introuvable');
     await page.goto('http://localhost:5173/#/tester');
     await page.waitForSelector('text=rival0'); await shot('games'); await overflow('games');
-    await page.click('text=Select 10 latest unanalyzed');
-    await page.click('text=Analyze 4 selected');
-    await page.waitForFunction(() => document.querySelectorAll('li button').length >= 4 && [...document.querySelectorAll('li button')].filter((b) => b.textContent.startsWith('Review')).length === 4, null, { timeout: 60000 });
-    await page.click('li button:has-text("Review") >> nth=0');
-    await page.waitForSelector('text=Game report');
-    for (let i = 0; i < 5; i++) await page.keyboard.press('ArrowRight');
-    await shot('review'); await overflow('review');
-    await page.keyboard.press('End'); await shot('review-end');
-    await page.screenshot({ path: `${out}/${name}-review-full.png`, fullPage: true });
-    await page.click('nav >> text=dashboard').catch(async () => { await page.click('text=← Games'); await page.click('nav >> text=dashboard'); });
-    await page.waitForSelector('text=Your Chess Coach'); await overflow('dashboard');
-    await page.screenshot({ path: `${out}/${name}-dashboard.png`, fullPage: true });
-    await page.click('nav >> text=compare');
-    await page.selectOption('select[aria-label="Comparison"]', 'games'); await shot('compare'); await overflow('compare');
+    await page.click('text=Sélectionner 10 récentes');
+    await page.click('text=Analyser la sélection 10');
+    await page.waitForSelector('text=10 partie(s) analysée(s)', { timeout: 90000 });
+    await page.click('li button:has-text("Revoir") >> nth=0');
+    await page.waitForSelector('text=Prêt ?');
+    // legal moves + free exploration by tapping the board
+    await page.locator('[data-square="e2"] rect').first().click();
+    await page.locator('[data-square="e4"] rect').first().click();
+    await page.waitForSelector('text=Mode exploration');
+    await page.click('text=Évaluer'); await page.waitForSelector('text=Meilleur coup :');
+    await page.click('text=Revenir à la partie');
+    for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
+    await page.click('button:has-text("Pourquoi ?")');
+    await page.selectOption('select[aria-label="Niveau d’explication"]', 'expert');
+    await full('review'); await overflow('review');
+    if (name === 'mobile') { await page.click('[role=tab]:has-text("Résumé")'); await full('review-summary'); await overflow('summary'); }
+    await page.click('[role=tab]:has-text("Coups")').catch(() => {});
+    await page.click('button:has-text("Revoir mes erreurs")');
+    await page.click('nav >> text=Profil');
+    for (const t of ['Vue d’ensemble', 'Progression', 'Style de jeu', 'Ouvertures', 'Erreurs', 'Performances']) {
+      await page.click(`[role=tab]:has-text("${t}")`);
+      if (t === 'Progression') { await page.click('text=Ajouter'); await page.waitForSelector('text=en attente de nouvelles parties'); }
+      await page.waitForTimeout(400); await overflow(t); await full('profile-' + t.split(' ')[0]);
+    }
+    await page.selectOption('select[aria-label="Période"]', '30'); await overflow('period');
+    await page.click('nav >> text=Comparer'); await full('compare'); await overflow('compare');
     await page.reload();
-    await page.click('nav >> text=games');
-    await page.waitForSelector('li button:has-text("Review")'); // analyses survive a reload
+    await page.click('nav >> text=Parties');
+    await page.waitForSelector('li button:has-text("Revoir")');
     console.log(name, errors.length ? errors : 'OK');
     await page.close();
   }

@@ -1,23 +1,34 @@
 @import "tailwindcss";
 
 @theme {
-  --color-ink: #0b0c10;
-  --color-panel: #14161d;
-  --color-edge: #252936;
+  --color-ink: #0e0f17;
+  --color-panel: #171924;
+  --color-raised: #1f2231;
+  --color-edge: #2c3044;
   --color-violet: #8b5cf6;
   --color-electric: #3b82f6;
   --color-mint: #34d399;
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
-body { background: radial-gradient(1200px 500px at 50% -150px, #2a1f55 0%, transparent 70%), var(--color-ink); color: #e6e8ef; min-height: 100vh; }
-.card { background: color-mix(in srgb, var(--color-panel) 92%, transparent); border: 1px solid var(--color-edge); border-radius: 1rem; padding: 1rem; min-width: 0; }
-.btn { border: 1px solid var(--color-edge); border-radius: .7rem; padding: .5rem .9rem; font-size: .875rem; font-weight: 600; transition: all .15s; cursor: pointer; }
-.btn:hover:not(:disabled) { border-color: var(--color-violet); transform: translateY(-1px); }
-.btn:disabled { opacity: .4; cursor: default; }
-.btn-primary { background: linear-gradient(100deg, var(--color-violet), var(--color-electric)); border-color: transparent; color: white; }
-.field { background: #0f1117; border: 1px solid var(--color-edge); border-radius: .7rem; padding: .5rem .75rem; font-size: 1rem; min-width: 0; }
-.field:focus { outline: 2px solid var(--color-violet); outline-offset: 1px; }
-.rise { animation: rise .35s ease both; }
-@keyframes rise { from { opacity: 0; transform: translateY(8px); } }
-@media (prefers-reduced-motion: reduce) { .rise { animation: none; } .btn { transition: none; } }
+body { background: radial-gradient(900px 420px at 50% -180px, #2b2360 0%, transparent 70%), var(--color-ink); color: #e8e9f2; min-height: 100vh; }
+@layer components {
+  .card { background: var(--color-panel); border: 1px solid var(--color-edge); border-radius: 1rem; padding: 1.1rem; min-width: 0; }
+  .btn { display: inline-block; border: 1px solid var(--color-edge); background: var(--color-raised); border-radius: .7rem; padding: .5rem .9rem; font-size: .875rem; font-weight: 600; transition: border-color .15s, background .15s; cursor: pointer; }
+  .btn:hover:not(:disabled) { border-color: var(--color-violet); }
+  .btn:disabled { opacity: .4; cursor: default; }
+  .btn-primary { background: linear-gradient(100deg, var(--color-violet), var(--color-electric)); border-color: transparent; color: white; }
+  .tab { padding: .55rem .8rem; font-size: .875rem; font-weight: 600; color: #9ca0b8; border-bottom: 2px solid transparent; white-space: nowrap; cursor: pointer; }
+  .tab[aria-selected="true"] { color: #fff; border-color: var(--color-violet); }
+  .field { background: #11121b; border: 1px solid var(--color-edge); border-radius: .7rem; padding: .5rem .75rem; font-size: 1rem; min-width: 0; max-width: 100%; }
+  .field:focus { outline: 2px solid var(--color-violet); outline-offset: 1px; }
+}
+.rise { animation: rise .3s ease both; }
+@keyframes rise { from { opacity: 0; transform: translateY(6px); } }
+.pop { animation: pop .25s ease both; }
+@keyframes pop { from { transform: scale(.85); } }
+.slide { animation: slide .22s ease-out both; }
+@keyframes slide { from { transform: translate(var(--dx), var(--dy)); } }
+.bob { animation: bob 1.6s ease-in-out infinite; }
+@keyframes bob { 50% { transform: translateY(-6px); } }
+@media (prefers-reduced-motion: reduce) { .rise, .pop, .slide, .bob { animation: none; } }
