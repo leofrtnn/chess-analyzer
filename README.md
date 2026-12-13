@@ -26,7 +26,7 @@ Create an **empty** repository named `chess-analyzer` on github.com, then, in th
 
 ## Deploy
 - **Vercel** (recommended): New Project, import the repository, Deploy. `vercel.json` already sets the build.
-- **GitHub Pages**: Settings > Pages > Source "GitHub Actions", then run the "Deploy to GitHub Pages" workflow.
+- **GitHub Pages**: Settings > Pages > Source "GitHub Actions", every push to `main` then deploys.
 
 After deploying, analyze one game and check the engine name under "How moves are classified".
 
