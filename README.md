@@ -6,6 +6,10 @@ playing-style radar, weaknesses, openings and goals, PGN import, zoomable advant
 a training centre built from your own mistakes, player comparison, and a weekly coach (the mascot is Neuille).
 The website works on its own (no account, no secret). An optional server adds a shared database and global statistics.
 
+A game can also be brought in by its link. Lichess exports it directly. Chess.com's public API has no lookup by
+link, so the game is searched in the monthly archives of one of its players (`src/library/link.ts`). The history
+stays on the device.
+
 ## Run it
 Needs Node 22.13+.
 

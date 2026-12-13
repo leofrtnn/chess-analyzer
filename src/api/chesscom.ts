@@ -12,7 +12,9 @@ export interface Game {
   color: 'w' | 'b'; opponent: string; opponentRating: number; rating: number; ratingBefore?: number;
   result: 'win' | 'loss' | 'draw'; termination: string; opening: string; officialAccuracy?: number;
   /** 'pgn' for games imported by hand. An unfinished game has no result and is left out of win rates. */
-  source?: 'chess.com' | 'pgn'; unfinished?: boolean;
+  source?: 'chess.com' | 'pgn' | 'lichess'; unfinished?: boolean;
+  /** A game you did not play, imported to look at it. */
+  neutral?: boolean;
 }
 
 export class ApiError extends Error {}

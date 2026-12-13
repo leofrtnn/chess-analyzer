@@ -61,7 +61,7 @@ const send = async (page, text) => { await page.fill('input[aria-label="Message 
     await page.click('button[aria-label="Fermer Neuille"]');
 
     // appearance: instant, then remembered
-    await page.click('a[aria-label="Réglages"]');
+    await page.goto('http://localhost:5173/#/@settings');
     await page.click('button:has-text("Vert traditionnel")');
     await page.click('button:has-text("Pixel (geek)")');
     must(await page.locator('svg[aria-label^="Échiquier"] rect[fill="#6f9153"]').count() > 0, name + ' green squares');

@@ -29,7 +29,7 @@ export function mateNote(move: AnalyzedMove): MateNote | null {
     const already = mateIn(move.before, them) !== null;
     return already
       ? { kind: 'suffering', title: `Mat forcé en ${threatened} contre ${side(me)}`, detail: `Le mat était déjà inévitable avant ce coup, d’après le moteur.` }
-      : { kind: 'allowed', title: `Mat en ${threatened} autorisé`, detail: `Ce coup permet à ${side(them)} de mater en ${threatened}. Pour l’éviter, le moteur jouait ${move.bestSan}.`, line: { fen: move.fenBefore, sans: [move.san, ...(move.replyPv ?? [])], label: 'Voir le mat' } };
+      : { kind: 'allowed', title: `Mat en ${threatened} autorisé`, detail: `Ce coup permet ${`à ${side(them)}`.replace('à les ', 'aux ')} de mater en ${threatened}. Pour l’éviter, le moteur jouait ${move.bestSan}.`, line: { fen: move.fenBefore, sans: [move.san, ...(move.replyPv ?? [])], label: 'Voir le mat' } };
   }
   if (has) return { kind: 'forced', title: `Mat forcé en ${has} pour ${side(me)}`, detail: 'Quelle que soit la défense, le moteur trouve le mat.', line: { fen: move.fenBefore, sans: [move.san, ...(move.replyPv ?? [])], label: 'Voir la suite' } };
   const threat = mateThreat(move.fenAfter);

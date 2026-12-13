@@ -8,7 +8,9 @@ import type { Game } from '../api/chesscom';
 import { fingerprint } from '../library/pgnfile';
 
 export type Status = 'pending' | 'running' | 'quick' | 'done' | 'error';
-export interface Row { id: string; owner: string; fp: string; game: Game; status: Status; error?: string; addedAt: number; }
+export interface Row { id: string; owner: string; fp: string; game: Game; status: Status; error?: string; addedAt: number;
+  /** Imported without analysis: the background queue leaves it alone. */
+  manual?: boolean; }
 
 type StoreName = 'library' | 'results' | 'positions';
 const fallback: Record<StoreName, Map<string, unknown>> = { library: new Map(), results: new Map(), positions: new Map() };
@@ -80,20 +82,33 @@ export async function saveResult(fp: string, analysis: Analysis) {
   if (better(analysis, await getResult(fp))) await put('results', [{ fp, analysis }]);
 }
 
+/** Games removed from a profile by hand: synchronisation must not bring them back. */
+export const hiddenGames = (owner: string) => new Set(readList(`hidden|${ownerKey(owner)}`));
+/** Removes games from a profile only. Their analyses are stored by game and stay available to other profiles. */
+export async function removeGames(owner: string, fps: string[]) {
+  writeList(`hidden|${ownerKey(owner)}`, [...new Set([...hiddenGames(owner), ...fps])]);
+  for (const fp of fps) fallback.library.delete(rowId(owner, fp));
+  try { const s = await store('library', 'readwrite'); await Promise.all(fps.map((fp) => done(s.delete(rowId(owner, fp))))); } catch { /* memory only */ }
+}
+
 /** Adds games to a profile. A game already there is updated but keeps its status, so nothing is counted twice. */
-export async function addGames(owner: string, games: Game[]): Promise<{ rows: Row[]; added: number }> {
+export async function addGames(owner: string, games: Game[], from: { sync?: boolean; manual?: boolean } = {}): Promise<{ rows: Row[]; added: number }> {
+  const hidden = hiddenGames(owner);
+  // adding a game by hand brings a removed one back
+  if (!from.sync && hidden.size) writeList(`hidden|${ownerKey(owner)}`, [...hidden].filter((fp) => !games.some((g) => fingerprint(g.pgn) === fp)));
   const have = new Map((await rowsOf(owner)).map((r) => [r.fp, r]));
   let added = 0;
   const changed: Row[] = [];
   for (const game of games) {
     const fp = fingerprint(game.pgn), old = have.get(fp);
+    if (from.sync && hidden.has(fp)) continue;
     if (old) {
       // the Chess.com copy carries more information than a hand-imported one
       if (old.game.source === 'pgn' && game.source !== 'pgn') { old.game = game; changed.push(old); }
       continue;
     }
     const result = await getResult(fp);
-    const row: Row = { id: rowId(owner, fp), owner: ownerKey(owner), fp, game, addedAt: Date.now(), status: !result ? 'pending' : isProvisional(result) ? 'quick' : 'done' };
+    const row: Row = { id: rowId(owner, fp), owner: ownerKey(owner), fp, game, addedAt: Date.now(), manual: from.manual, status: !result ? 'pending' : isProvisional(result) ? 'quick' : 'done' };
     have.set(fp, row); changed.push(row); added++;
   }
   if (changed.length) await put('library', changed);
@@ -105,7 +120,8 @@ export async function setStatus(row: Row, status: Status, error?: string) {
 
 export async function loadLibrary(owner: string): Promise<{ rows: Row[]; results: Map<string, Analysis> }> {
   await migrate(owner);
-  const rows = await rowsOf(owner), results = new Map<string, Analysis>();
+  const hidden = hiddenGames(owner);
+  const rows = (await rowsOf(owner)).filter((r) => !hidden.has(r.fp)), results = new Map<string, Analysis>();
   await Promise.all(rows.map(async (r) => {
     const a = await getResult(r.fp);
     if (a) results.set(r.fp, a);

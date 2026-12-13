@@ -48,7 +48,7 @@ async function visitor(browser, viewport) {
   must(await b.locator('li button:has-text("Revoir")').count() === 3, 'second visitor gets the analyses without analysing');
 
   // a figure opens what it was computed from
-  await a.click('nav >> text=Tableau de bord');
+  await a.goto(a.url().replace(/#.*/, '#/tester/dashboard'));
   await a.waitForSelector('img[alt="Drapeau : France"]');
   await a.waitForSelector('img[alt="Photo de tester"]');
   await a.click('[role=button]:has-text("Victoires")');
@@ -56,7 +56,7 @@ async function visitor(browser, viewport) {
   must(await a.locator('li button:has-text("Revoir")').count() === 1, 'one won game listed');
 
   for (const [name, page] of [['desktop', a], ['mobile', b]]) {
-    if (name === 'desktop') await page.click('nav >> text=Parties');
+    if (name === 'desktop') await page.goto(page.url().replace(/#.*/, '#/tester/games'));
     await page.click('li button:has-text("Revoir") >> nth=0');
     await page.waitForSelector('text=Prêt ?');
     await page.click('button[aria-label="Fin"]');

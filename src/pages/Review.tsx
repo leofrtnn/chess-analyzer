@@ -9,6 +9,8 @@ import { keyMoments, type Moment } from '../analysis/moments';
 import { PlayerBar } from '../components/Players';
 import { ask, onCommand, publish } from '../neuille/bus';
 import { toSquares } from '../neuille/tools';
+import { ErrorReview, toReview } from '../components/ErrorReview';
+import { GameSummary } from '../components/GameSummary';
 import { notesFor } from '../components/annotations';
 import { fromSan, fromUci, lineToSan, makeMove, parseFen, toFen, toSan, toUci, type Move } from '../chess/chess';
 import { Board, type Arrow } from '../components/Board';
@@ -44,15 +46,15 @@ const MoveRow = memo(function MoveRow({ move: m, active, onGo }: { move: Analyze
   return <li><button title={CAT[m.category].label} onClick={() => onGo(m.ply)} className={`flex w-full cursor-pointer justify-between rounded px-1.5 py-1 text-left ${active ? 'bg-violet/35' : 'hover:bg-raised'}`}><span style={{ color: special ? CAT[m.category].color : undefined }}>{frSan(m.san)}</span><b style={{ color: CAT[m.category].color }}>{CAT[m.category].icon}</b></button></li>;
 });
 
-export function Review({ data, job, username, startPly, onBack, onReanalyze, search, peek, prefetch, busy }: {
-  data: Analyzed; job?: Job; username: string; startPly: number; onBack: () => void; onReanalyze: (d: DepthKey) => void; busy: boolean;
+export function Review({ data, job, username, startPly, errorsOnly, onBack, onReanalyze, search, peek, prefetch, busy }: {
+  data: Analyzed; job?: Job; username: string; startPly: number; errorsOnly?: boolean; onBack: () => void; onReanalyze: (d: DepthKey) => void; busy: boolean;
   search: (fen: string, depth: DepthKey, signal: AbortSignal) => Promise<CachedSearch>;
   peek: (fen: string) => Promise<CachedSearch | undefined>;
   prefetch: (fens: string[], signal: AbortSignal) => void;
 }) {
   const { game, analysis } = data, { moves } = analysis;
   const total = analysis.total ?? moves.length;
-  const [ply, setPly] = useState(Math.min(startPly, moves.length));
+  const [ply, setPly] = useState(() => (errorsOnly ? toReview(moves, game.color)[0]?.ply ?? 0 : Math.min(startPly, moves.length)));
   const [flipped, setFlipped] = useState(game.color === 'b');
   const [playing, setPlaying] = useState(false);
   const [line, setLine] = useState<{ base: string; sans: string[]; step: number; free?: boolean } | null>(null);
@@ -61,6 +63,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
   const prefs = usePrefs(), level = prefs.level, setLevel = (v: Level) => setPrefs({ level: v });
   const [why, setWhy] = useState(false);
   const [tab, setTab] = useState<'analysis' | 'moves' | 'summary'>('analysis');
+  const [review, setReview] = useState(!!errorsOnly);
   const [settings, setSettings] = useState(false);
   const [live, setLive] = useState<Live | null>(null);
   const go = (n: number) => { setLine(null); setPly(Math.max(0, Math.min(moves.length, n))); };
@@ -125,7 +128,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
   const names = { w: game.color === 'w' ? username : game.opponent, b: game.color === 'b' ? username : game.opponent };
   const mate = useMemo(() => (move ? mateNote(move) : null), [move]);
   const points = (c: 'w' | 'b') => (game.unfinished ? '*' : game.result === 'draw' ? '½' : (game.result === 'win') === (c === game.color) ? '1' : '0');
-  const bar = (c: 'w' | 'b') => <PlayerBar name={names[c]} color={c} rating={c === game.color ? game.rating : game.opponentRating} score={points(c)} you={c === game.color} lookup={game.source !== 'pgn' && !(c === game.color && username === 'Toi')} />;
+  const bar = (c: 'w' | 'b') => <PlayerBar name={names[c]} color={c} rating={c === game.color ? game.rating : game.opponentRating} score={points(c)} you={c === game.color} lookup={game.source !== 'pgn' && game.source !== 'lichess' && !(c === game.color && username === 'Toi')} />;
   const sides = (['w', 'b'] as const).map((c) => ({ c, ...summarize(moves.filter((m) => m.color === c)) }));
   const moments = useMemo(() => keyMoments(moves, game.color, game.result === 'win'), [moves, game]);
   const errors = moves.filter((m) => m.color === game.color && (isError(m) || m.category === 'inaccuracy'));
@@ -206,8 +209,8 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
       ) : (
         <p className="text-xs text-zinc-500">{analysis.stage === 'quick' || analysis.stage === 'partial' ? 'Analyse provisoire (première passe). Relance l’analyse pour la terminer.' : `Analyse complète · ${moves.length} coups · profondeur ${DEPTHS[analysis.depth].depth}.`}</p>
       )}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,560px)_230px_minmax(0,1fr)]">
-        <div id="board" className="min-w-0 lg:sticky lg:top-2 lg:row-span-2 lg:self-start xl:row-span-1">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)] 2xl:grid-cols-[minmax(0,560px)_230px_minmax(0,1fr)]">
+        <div id="board" className="min-w-0 lg:sticky lg:top-2 lg:row-span-2 lg:self-start 2xl:row-span-1">
           <div className="mb-1">{bar(flipped ? 'w' : 'b')}</div>
           <div className="flex gap-1.5">
             <EvalBar score={score} flipped={flipped} />
@@ -266,7 +269,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
           <div className="mt-3 lg:hidden"><Tabs label="Sections de la revue" value={tab} onChange={setTab} options={[['analysis', 'Analyse'], ['moves', 'Coups'], ['summary', 'Résumé']]} /></div>
         </div>
 
-        <div className={`min-w-0 xl:order-none lg:order-last ${only('moves')}`}>
+        <div className={`min-w-0 2xl:order-none lg:order-last ${only('moves')}`}>
           <div className="card !p-3">
             <h2 className="mb-2 font-semibold">Coups {moves.length < total && <span className="text-xs font-normal text-zinc-500">({moves.length}/{total})</span>}</h2>
             <button className="btn btn-primary mb-2 w-full" disabled={!errors.length} onClick={() => { const t = following(errors); if (t) goReview(t.ply); }}>{errors.length ? `Revoir mes erreurs (${errors.length})` : 'Aucune erreur à revoir'}</button>
@@ -281,6 +284,8 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
         </div>
 
         <div className={`min-w-0 space-y-3 ${only('analysis')}`}>
+          {review && <ErrorReview moves={moves} me={game.color} ply={ply} onGo={(n) => { setPlaying(false); go(n); }} onClose={() => setReview(false)} />}
+          {!review && <button className="btn w-full" onClick={() => { setReview(true); const first = toReview(moves, game.color)[0]; if (first) go(first.ply); }}>Revoir uniquement mes erreurs</button>}
           {!move || !info ? (
             <ChessCoach mood="neutral" title="Prêt ?" text="Avance avec ▶, ton clavier ou la courbe. Tu peux aussi glisser une pièce pour essayer tes propres idées." />
           ) : (
@@ -329,6 +334,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
           note={`Méthode : évaluation de ${analysis.engine} à chaque position, échelle limitée à ±${limit}. Traits en bas : tes erreurs. Pointillés : moments décisifs.`}>
           <LazyMount height={340}><TimeChart name={`Courbe d’avantage, ${game.id}`} points={curve} min={-limit} max={limit} baseline={0} split format={(v) => signed(+v.toFixed(1))} cursor={ply} markers={markers} zones={zones} height={280} onSelect={(i) => { setPlaying(false); go(i); setTab((t) => (t === 'summary' ? 'summary' : t)); }} /></LazyMount>
         </Card>
+        <Card title="En bref"><GameSummary moves={moves} me={game.color} won={game.result === 'win'} onGo={goReview} /></Card>
         <Card title="Moments décisifs">
           {!moments.length ? <p className="text-sm text-zinc-500">Partie linéaire : aucun moment ne ressort.</p> : (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{moments.map((m) => <button key={m.kind + m.ply} className="btn flex items-center gap-2 text-left" onClick={() => goReview(m.ply)}><i className="size-2.5 shrink-0 rounded-full" style={{ background: MOMENT_COLOR[m.kind] }} /><span className="min-w-0 flex-1">{m.label}</span><span className="text-zinc-400">{labels[m.ply - 1]}</span></button>)}</div>

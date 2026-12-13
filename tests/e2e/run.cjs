@@ -43,7 +43,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.click('text=Suivant'); await shot('onboarding'); await page.click('text=Passer');
     await shot('home'); await overflow('home');
     await page.fill('input[aria-label="Pseudo Chess.com"]', 'nobody');
-    await page.click('text=Analyze my games');
+    await page.click('text=Voir mes parties');
     await page.waitForSelector('text=introuvable');
     await page.goto('http://localhost:5173/#/tester/games');
     await page.waitForSelector('text=rival0'); await shot('games'); await overflow('games');
@@ -70,7 +70,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     // the big curve moves the board and the move list
     if (name === 'mobile') await page.click('[role=tab]:has-text("Résumé")');
     const curve = page.locator('svg[aria-label^="Courbe d’avantage"]');
-    await curve.scrollIntoViewIfNeeded();
+    await curve.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     const cb = await curve.boundingBox();
     const before = await page.locator('#board svg[aria-label^="Échiquier"]').first().getAttribute('aria-label');
     await page.mouse.click(cb.x + cb.width * 0.75, cb.y + cb.height / 2);
@@ -87,17 +87,17 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await full('review'); await overflow('review');
     if (name === 'mobile') { await page.click('[role=tab]:has-text("Résumé")'); await full('review-summary'); await overflow('summary'); await page.click('[role=tab]:has-text("Coups")'); }
     await page.click('button:has-text("Revoir mes erreurs")');
-    await page.click('nav >> text=Tableau de bord');
+    await page.goto('http://localhost:5173/#/tester/dashboard');
     await page.waitForSelector('text=Neuille connaît ton jeu'); await full('dashboard'); await overflow('dashboard');
-    await page.click('nav >> text=Progrès');
+    await page.goto('http://localhost:5173/#/tester/progress');
     const keys = await page.locator('select[aria-label="Graphique"] option').evaluateAll((o) => o.map((x) => x.value));
     must(keys.length >= 18, 'at least 18 charts, got ' + keys.length);
     for (const k of keys) { await page.selectOption('select[aria-label="Graphique"]', k); }
     await page.selectOption('select[aria-label="Graphique"]', 'accuracy'); await full('charts'); await overflow('charts');
     for (const t of ['Style de jeu', 'Erreurs', 'Performances']) { await page.click(`[role=tab]:has-text("${t}")`); await overflow(t); }
-    await page.click('nav >> text=Ouvertures'); await page.waitForSelector('text=Ma bibliothèque'); await overflow('openings');
+    await page.goto('http://localhost:5173/#/tester/openings'); await page.waitForSelector('text=Ma bibliothèque'); await overflow('openings');
     // training: a wrong move, then hints, then the solution
-    await page.click('nav >> text=Entraînement');
+    await page.goto('http://localhost:5173/#/tester/training');
     await page.waitForSelector('text=Mes résultats');
     if (await page.locator('text=Trouve le meilleur coup').count()) {
       await page.click('button:has-text("Indice")'); await page.click('button:has-text("Autre indice")');
@@ -106,14 +106,14 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
       await page.click('text=Exercice suivant');
       must(await page.evaluate(() => JSON.parse(localStorage.getItem('training|tester') || '[]').length) >= 1, 'attempt recorded');
     } else errors.push('CHECK no training exercise');
-    await page.click('nav >> text=Comparer');
+    await page.goto('http://localhost:5173/#/tester/compare');
     await page.fill('input[aria-label="Pseudo à comparer"]', 'rival1');
     await page.click('form button:has-text("Comparer")');
     await page.waitForSelector('text=face à rival1'); await full('compare'); await overflow('compare');
     await page.click('[role=tab]:has-text("Mes périodes")'); await page.waitForSelector('text=Résultat');
-    await page.click('nav >> text=Revue'); await page.waitForSelector('text=Courbe d’avantage', { state: 'attached' });
+    await page.goto('http://localhost:5173/#/tester/review'); await page.waitForSelector('text=Courbe d’avantage', { state: 'attached' });
     await page.reload();
-    await page.click('nav >> text=Parties');
+    await page.goto('http://localhost:5173/#/tester/games');
     await page.waitForSelector('li button:has-text("Revoir")');
     // import: two games, one duplicate, one broken
     const tag = (w, b, mv, r) => `[White "${w}"]\n[Black "${b}"]\n[Date "2026.11.0${name === 'mobile' ? 2 : 1}"]\n[Result "${r}"]\n\n${mv} ${r}\n`;
