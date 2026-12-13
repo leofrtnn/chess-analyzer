@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { Fragment, memo, useMemo, useState } from 'react';
 import { DEPTHS, type DepthKey } from '../analysis/analyze';
 import type { Game } from '../api/chesscom';
-import { CADENCE_FR, Card, Empty, Loading, RESULT_FR, Select } from '../components/ui';
+import { CADENCE_FR, Card, Empty, Loading, RESULT_FR, Progress, Select } from '../components/ui';
 import { accuracy, playerMoves, type Analyzed } from '../stats/stats';
 import type { Status } from '../storage/db';
 import { isProvisional } from '../analysis/analyze';
@@ -9,11 +9,15 @@ import { isProvisional } from '../analysis/analyze';
 const STATUS_FR: Record<Status, string> = { pending: 'En attente', running: 'Analyse en cours', quick: 'Analyse rapide terminée', done: 'Analyse complète', error: 'Erreur d’analyse' };
 const STATUS_COLOR: Record<Status, string> = { pending: '#71717a', running: '#60a5fa', quick: '#fbbf24', done: '#34d399', error: '#f43f5e' };
 
-const PAGE = 20;
+const PAGE = 30;
+type Sort = 'date' | 'old' | 'rating' | 'accuracy' | 'blunders';
+type Quick = 'all' | 'win' | 'loss' | 'todo' | 'blunder';
+const QUICK: [Quick, string][] = [['all', 'Toutes'], ['win', 'Victoires'], ['loss', 'Défaites'], ['todo', 'À analyser'], ['blunder', 'Avec gaffes']];
+const dayLabel = (t: number) => new Date(t * 1000).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 const monthLabel = (url: string) => { const [y, m] = url.split('/').slice(-2); return new Date(Number(y), Number(m) - 1).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' }); };
 export const date = (t: number) => new Date(t * 1000).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short', year: '2-digit' });
 
-export function Games({ games, analyzed, archives, loadedMonths, loading, onLoadMonth, onAnalyze, onOpen, busy, statuses, background, onBackground }: {
+export const Games = memo(function Games({ games, analyzed, archives, loadedMonths, loading, onLoadMonth, onAnalyze, onOpen, busy, statuses, background, onBackground }: {
   statuses: Map<string, { status: Status; error?: string }>; background: 'off' | 'fast' | 'standard'; onBackground: (v: 'off' | 'fast' | 'standard') => void;
   games: Game[]; analyzed: Analyzed[]; archives: string[]; loadedMonths: string[]; loading: boolean; busy: boolean;
   onLoadMonth: (url: string) => void; onAnalyze: (g: Game[], d: DepthKey) => void; onOpen: (id: string) => void;
@@ -27,14 +31,27 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
   const [page, setPage] = useState(0);
   const [selected, setSelected] = useState<string[]>([]);
   const [depth, setDepth] = useState<DepthKey>('standard');
+  const [search, setSearch] = useState('');
+  const [sort, setSort] = useState<Sort>('date');
+  const [quick, setQuick] = useState<Quick>('all');
+  const [more, setMore] = useState(false);
   const tally = (s: Status) => games.filter((g) => (statuses.get(g.id)?.status ?? 'pending') === s).length;
-  const done = useMemo(() => new Map(analyzed.map((a) => [a.game.id, a])), [analyzed]);
+  // one pass over the analyses, not one per rendered row and per sort comparison
+  const done = useMemo(() => new Map(analyzed.map((a) => { const moves = playerMoves(a); return [a.game.id, { a, accuracy: accuracy(moves), blunders: moves.filter((m) => m.category === 'blunder').length }]; })), [analyzed]);
+  const needle = search.trim().toLowerCase();
   const list = games.filter((g) => {
     const d = new Date(g.endTime * 1000).toISOString().slice(0, 10);
     const [y, m] = d.split('-');
     return (month === 'all' || month.endsWith(`${y}/${m}`)) && (cadence === 'all' || g.timeClass === cadence) && (result === 'all' || g.result === result)
-      && (color === 'all' || g.color === color) && (!from || d >= from) && (!to || d <= to);
+      && (color === 'all' || g.color === color) && (!from || d >= from) && (!to || d <= to)
+      && (!needle || g.opponent.toLowerCase().includes(needle) || g.opening.toLowerCase().includes(needle))
+      && (quick === 'all' || (quick === 'todo' ? !done.has(g.id) : quick === 'blunder' ? (done.get(g.id)?.blunders ?? 0) > 0 : g.result === quick));
   });
+  if (sort === 'old') list.reverse();
+  else if (sort === 'rating') list.sort((a, b) => b.opponentRating - a.opponentRating);
+  // games without a figure go last
+  else if (sort === 'accuracy') list.sort((a, b) => (done.get(b.id)?.accuracy ?? -1) - (done.get(a.id)?.accuracy ?? -1));
+  else if (sort === 'blunders') list.sort((a, b) => (done.get(b.id)?.blunders ?? -1) - (done.get(a.id)?.blunders ?? -1));
   const pages = Math.max(1, Math.ceil(list.length / PAGE)), current = Math.min(page, pages - 1);
   const next = archives.find((a) => !loadedMonths.includes(a));
   const chosen = games.filter((g) => selected.includes(g.id));
@@ -43,6 +60,7 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
   return (
     <Card title={`Parties (${list.length}) · ${loadedMonths.length}/${archives.length} mois chargés`}>
       <div className="mb-3 rounded-xl bg-raised/60 p-3 text-sm">
+        <div className="mb-2 flex items-center gap-2"><div className="flex-1"><Progress value={games.length ? (games.length - tally('pending') - tally('running') - tally('error')) / games.length : 0} /></div><b className="tabular-nums">{games.length ? Math.floor((100 * (games.length - tally('pending') - tally('running') - tally('error'))) / games.length) : 0} %</b></div>
         <div className="flex flex-wrap gap-x-4 gap-y-1">
           <span><b>{games.length}</b> importées</span>
           {(['done', 'quick', 'running', 'pending', 'error'] as Status[]).map((st) => tally(st) > 0 && <span key={st}><i className="mr-1 inline-block size-2 rounded-full" style={{ background: STATUS_COLOR[st] }} /><b>{tally(st)}</b> {STATUS_FR[st].toLowerCase()}</span>)}
@@ -52,7 +70,15 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
           <Select label="Analyse en arrière-plan" value={background} onChange={onBackground} options={[['off', 'Désactivée'], ['fast', 'Rapide (provisoire)'], ['standard', 'Complète']]} />
         </div>
       </div>
-      <div className="mb-3 flex flex-wrap gap-2">
+      <div className="mb-2 flex flex-wrap gap-2">
+        <input className="field min-w-0 flex-1 !text-sm" type="search" aria-label="Rechercher une partie" placeholder="Adversaire ou ouverture" value={search} onChange={(e) => set(setSearch)(e.target.value)} />
+        <Select label="Trier" value={sort} onChange={set(setSort)} options={[['date', 'Plus récentes'], ['old', 'Plus anciennes'], ['rating', 'Adversaire le plus fort'], ['accuracy', 'Meilleure précision'], ['blunders', 'Plus de gaffes']]} />
+      </div>
+      <div className="mb-3 flex flex-wrap gap-1.5">
+        {QUICK.map(([k, l]) => <button key={k} className={`btn !rounded-full !px-3 !py-1 !text-xs ${quick === k ? 'btn-primary' : ''}`} aria-pressed={quick === k} onClick={() => set(setQuick)(k)}>{l}</button>)}
+        <button className="btn !rounded-full !px-3 !py-1 !text-xs" aria-expanded={more} onClick={() => setMore(!more)}>Plus de filtres</button>
+      </div>
+      <div className={`mb-3 flex flex-wrap gap-2 ${more ? '' : 'hidden'}`}>
         <Select label="Mois" value={month} onChange={(v) => { set(setMonth)(v); if (v !== 'all' && !loadedMonths.includes(v)) onLoadMonth(v); }} options={[['all', 'Tous les mois chargés'], ...archives.map((a): [string, string] => [a, monthLabel(a)])]} />
         <Select label="Cadence" value={cadence} onChange={set(setCadence)} options={[['all', 'Toutes cadences'], ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['daily', 'Différé']]} />
         <Select label="Résultat" value={result} onChange={set(setResult)} options={[['all', 'Tous résultats'], ['win', 'Victoires'], ['loss', 'Défaites'], ['draw', 'Nulles']]} />
@@ -68,10 +94,13 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
       </div>
       {!list.length && !loading && <Empty>Aucune partie ne correspond à ces filtres dans les mois chargés.</Empty>}
       <ul className="space-y-2">
-        {list.slice(current * PAGE, (current + 1) * PAGE).map((g) => {
+        {list.slice(current * PAGE, (current + 1) * PAGE).map((g, i, shown) => {
           const a = done.get(g.id);
+          const header = (sort === 'date' || sort === 'old') && (i === 0 || dayLabel(shown[i - 1].endTime) !== dayLabel(g.endTime)) ? dayLabel(g.endTime) : null;
           return (
-            <li key={g.id} className="flex items-center gap-3 rounded-xl border border-edge p-3 hover:border-violet/60">
+            <Fragment key={g.id}>
+            {header && <li className="sticky top-0 z-10 bg-panel/95 pt-2 text-xs font-semibold uppercase tracking-wide text-zinc-400">{header}</li>}
+            <li style={{ borderLeft: `4px solid ${g.result === 'win' ? '#34d399' : g.result === 'loss' ? '#fb7185' : '#71717a'}` }} className="flex items-center gap-3 rounded-xl border border-edge p-3 hover:border-violet/60">
               <input type="checkbox" className="size-5 accent-violet" aria-label={`Sélectionner la partie contre ${g.opponent}`} checked={selected.includes(g.id)} onChange={(e) => setSelected(e.target.checked ? [...selected, g.id] : selected.filter((x) => x !== g.id))} />
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-x-2 text-sm font-semibold">
@@ -83,9 +112,10 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
                 <div className="truncate text-xs text-zinc-500">{date(g.endTime)} · {CADENCE_FR[g.timeClass] ?? g.timeClass} {g.timeControl} · avant : {g.ratingBefore ?? '—'} · {g.opening}</div>
                 <div className="text-xs" style={{ color: STATUS_COLOR[statuses.get(g.id)?.status ?? 'pending'] }} title={statuses.get(g.id)?.error}>{STATUS_FR[statuses.get(g.id)?.status ?? 'pending']}</div>
               </div>
-              {a ? <button className="btn" onClick={() => onOpen(g.id)} title={isProvisional(a.analysis) ? 'Précision provisoire' : 'Précision'}>Revoir {isProvisional(a.analysis) ? '~' : ''}{accuracy(playerMoves(a))?.toFixed(0)}%</button>
+              {a ? <button className="btn" onClick={() => onOpen(g.id)} title={isProvisional(a.a.analysis) ? 'Précision provisoire' : 'Précision'}>Revoir {isProvisional(a.a.analysis) ? '~' : ''}{a.accuracy?.toFixed(0)}%</button>
                 : <button className="btn" disabled={busy} onClick={() => onAnalyze([g], depth)}>Analyser</button>}
             </li>
+            </Fragment>
           );
         })}
       </ul>
@@ -99,4 +129,4 @@ export function Games({ games, analyzed, archives, loadedMonths, loading, onLoad
       </div>
     </Card>
   );
-}
+});

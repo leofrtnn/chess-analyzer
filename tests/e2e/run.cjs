@@ -44,7 +44,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.fill('input[aria-label="Pseudo Chess.com"]', 'nobody');
     await page.click('text=Analyze my games');
     await page.waitForSelector('text=introuvable');
-    await page.goto('http://localhost:5173/#/tester');
+    await page.goto('http://localhost:5173/#/tester/games');
     await page.waitForSelector('text=rival0'); await shot('games'); await overflow('games');
     await page.click('text=Sélectionner 10 récentes');
     await page.click('text=Analyser la sélection 10');
@@ -86,14 +86,31 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await full('review'); await overflow('review');
     if (name === 'mobile') { await page.click('[role=tab]:has-text("Résumé")'); await full('review-summary'); await overflow('summary'); await page.click('[role=tab]:has-text("Coups")'); }
     await page.click('button:has-text("Revoir mes erreurs")');
-    await page.click('nav >> text=Profil');
-    for (const t of ['Vue d’ensemble', 'Progression', 'Style de jeu', 'Ouvertures', 'Erreurs', 'Performances']) {
-      await page.click(`[role=tab]:has-text("${t}")`);
-      if (t === 'Progression') { await page.click('text=Ajouter'); await page.waitForSelector('text=en attente de nouvelles parties'); }
-      await page.waitForTimeout(400); await overflow(t); await full('profile-' + t.split(' ')[0]);
-    }
-    await page.selectOption('select[aria-label="Période"]', '30'); await overflow('period');
-    await page.click('nav >> text=Comparer'); await full('compare'); await overflow('compare');
+    await page.click('nav >> text=Tableau de bord');
+    await page.waitForSelector('text=Neuille connaît ton jeu'); await full('dashboard'); await overflow('dashboard');
+    await page.click('nav >> text=Progrès');
+    const keys = await page.locator('select[aria-label="Graphique"] option').evaluateAll((o) => o.map((x) => x.value));
+    must(keys.length >= 18, 'at least 18 charts, got ' + keys.length);
+    for (const k of keys) { await page.selectOption('select[aria-label="Graphique"]', k); }
+    await page.selectOption('select[aria-label="Graphique"]', 'accuracy'); await full('charts'); await overflow('charts');
+    for (const t of ['Style de jeu', 'Erreurs', 'Performances']) { await page.click(`[role=tab]:has-text("${t}")`); await overflow(t); }
+    await page.click('nav >> text=Ouvertures'); await page.waitForSelector('text=Ma bibliothèque'); await overflow('openings');
+    // training: a wrong move, then hints, then the solution
+    await page.click('nav >> text=Entraînement');
+    await page.waitForSelector('text=Mes résultats');
+    if (await page.locator('text=Trouve mieux').count()) {
+      await page.click('button:has-text("Indice")'); await page.click('button:has-text("Autre indice")');
+      await page.click('text=Voir la solution'); await page.waitForSelector('text=Le meilleur coup était');
+      await full('training'); await overflow('training');
+      await page.click('text=Exercice suivant');
+      must(await page.evaluate(() => JSON.parse(localStorage.getItem('training|tester') || '[]').length) >= 1, 'attempt recorded');
+    } else errors.push('CHECK no training exercise');
+    await page.click('nav >> text=Comparer');
+    await page.fill('input[aria-label="Pseudo à comparer"]', 'rival1');
+    await page.click('form button:has-text("Comparer")');
+    await page.waitForSelector('text=face à rival1'); await full('compare'); await overflow('compare');
+    await page.click('[role=tab]:has-text("Mes périodes")'); await page.waitForSelector('text=Résultat');
+    await page.click('nav >> text=Revue'); await page.waitForSelector('text=Courbe d’avantage', { state: 'attached' });
     await page.reload();
     await page.click('nav >> text=Parties');
     await page.waitForSelector('li button:has-text("Revoir")');

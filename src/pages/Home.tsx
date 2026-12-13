@@ -5,12 +5,12 @@ import { Mascot, type Mood } from '../components/Mascot';
 import { readList, recentRows, type Row } from '../storage/db';
 
 const FEATURES: [Mood, string, string][] = [
-  ['teacher', 'Comprendre chaque coup', 'Pio explique pourquoi un coup est bon ou mauvais, à partir des lignes de Stockfish.'],
+  ['teacher', 'Comprendre chaque coup', 'Neuille explique pourquoi un coup est bon ou mauvais, à partir des lignes de Stockfish.'],
   ['focused', 'Une vraie revue de partie', 'Échiquier, flèches, moments clés et navigation d’erreur en erreur.'],
   ['proud', 'Voir ta progression', 'Style de jeu, ouvertures, faiblesses et objectifs, calculés sur tes parties.'],
 ];
 const STEPS: [Mood, string, string][] = [
-  ['happy', 'Salut, moi c’est Pio !', 'Je suis ton coach. Donne-moi ton pseudo Chess.com : aucun compte à créer.'],
+  ['happy', 'Salut, moi c’est Neuille !', 'Je suis ton coach. Donne-moi ton pseudo Chess.com : aucun compte à créer.'],
   ['focused', 'Choisis des parties', 'Stockfish les analyse sur ton appareil. Commence par le mode Rapide si tu es sur téléphone.'],
   ['teacher', 'Comprends et progresse', 'Ouvre une revue, touche « Pourquoi ? », puis suis tes faiblesses dans ton profil.'],
 ];
@@ -43,7 +43,7 @@ export function Home({ onSearch }: { onSearch: (u: string) => void }) {
       <div className="grid items-center gap-10 pt-6 lg:grid-cols-[1.2fr_1fr]">
         <div className="rise">
           <h1 className="text-4xl font-black tracking-tight sm:text-5xl">Understand Every Move.<br /><span className="text-violet">Master Every Game.</span></h1>
-          <p className="mt-4 max-w-xl text-zinc-400">Tes parties Chess.com, expliquées en français par Pio et analysées par Stockfish sur ton appareil.</p>
+          <p className="mt-4 max-w-xl text-zinc-400">Tes parties Chess.com, expliquées en français par Neuille et analysées par Stockfish sur ton appareil.</p>
           <form className="mt-6 flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
             <input className="field flex-1" placeholder="Pseudo Chess.com" aria-label="Pseudo Chess.com" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
             <button className="btn btn-primary !py-3" disabled={!name.trim()}>Analyze my games</button>

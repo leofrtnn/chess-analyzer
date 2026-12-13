@@ -1,5 +1,4 @@
 /** Playing-style dimensions, each computed from measurable data with a minimum sample. */
-import { fromUci, inCheck, makeMove, parseFen } from '../chess/chess';
 import { accuracy, mean, playerMoves, type Analyzed } from './stats';
 import type { AnalyzedMove } from '../analysis/analyze';
 
@@ -8,16 +7,13 @@ const clamp = (v: number) => Math.round(Math.max(0, Math.min(100, v)));
 export const pov = (m: AnalyzedMove, w = m.winBefore) => (m.color === 'w' ? w : 100 - w);
 export const stdev = (a: number[]) => { const m = mean(a); return m === null ? null : Math.sqrt(mean(a.map((x) => (x - m) ** 2))!); };
 
-/** Is this UCI move a capture or a check? */
-export function isForcing(fen: string, uci: string): boolean {
-  const p = parseFen(fen), m = fromUci(p, uci);
-  return !!m && (!!m.captured || inCheck(makeMove(p, m)));
-}
+/** A capture or a check, read from the notation: replaying thousands of positions froze the profile for seconds. */
+export const isForcing = (san: string) => /[x+#]/.test(san);
 
 export function style(list: Analyzed[]) {
   const all = list.flatMap(playerMoves);
-  const forcing = all.filter((m) => isForcing(m.fenBefore, m.uci));
-  const chances = all.filter((m) => m.bestUci && isForcing(m.fenBefore, m.bestUci));
+  const forcing = all.filter((m) => isForcing(m.san));
+  const chances = all.filter((m) => isForcing(m.bestSan));
   const acc = list.map((a) => accuracy(playerMoves(a))).filter((x): x is number => x !== null);
   const end = all.filter((m) => m.phase === 'endgame');
   const ahead = all.filter((m) => pov(m) >= 70);

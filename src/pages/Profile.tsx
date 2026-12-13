@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { ProgressCharts } from '../components/Charts18';
+import { Coach } from '../components/Coach';
 import { CATEGORIES } from '../analysis/analyze';
 import { type Game, type Profile as ChessProfile, type Stats } from '../api/chesscom';
 import { Board, loadLook } from '../components/Board';
@@ -15,6 +17,8 @@ import { stdev, style } from '../stats/style';
 import { weaknesses } from '../stats/weaknesses';
 import { date } from './Games';
 
+/** The three pages built from the same selection of games. */
+export type Section = 'dashboard' | 'progress' | 'openings';
 export type Period = 'all' | '7' | '30' | '90' | '180' | '365';
 type Tab = 'overview' | 'progress' | 'style' | 'openings' | 'errors' | 'performance';
 const CLASSES = ['chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_daily'] as const;
@@ -22,52 +26,6 @@ const accOf = (a: Analyzed) => accuracy(playerMoves(a));
 const accMean = (l: Analyzed[]) => mean(l.map(accOf).filter((x): x is number => x !== null));
 const blunders = (a: Analyzed) => playerMoves(a).filter((m) => m.category === 'blunder').length;
 const rolling = (v: (number | null)[], n = 5) => v.map((_, i) => mean(v.slice(Math.max(0, i - n + 1), i + 1).filter((x): x is number => x !== null)));
-const METRICS = {
-  rating: { label: 'Rating', unit: '', engine: false, method: 'Classement Chess.com après chaque partie classée.' },
-  accuracy: { label: 'Précision', unit: ' %', engine: true, method: 'Précision NeuilleChess par partie (pas celle de Chess.com), moyenne mobile sur 10 parties.' },
-  blunders: { label: 'Gaffes', unit: '', engine: true, method: 'Gaffes par partie, moyenne mobile sur 10 parties.' },
-  mistakes: { label: 'Erreurs', unit: '', engine: true, method: 'Erreurs par partie, moyenne mobile sur 10 parties.' },
-  winRate: { label: 'Victoires', unit: ' %', engine: false, method: 'Part de victoires sur les 20 dernières parties à chaque point.' },
-} as const;
-type Metric = keyof typeof METRICS;
-
-/** The player's progress over every game available for the metric, not only those opened in a review. */
-function Performance({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }) {
-  const [metric, setMetric] = useState<Metric>(analyzed.length >= 2 ? 'accuracy' : 'rating');
-  const m = METRICS[metric];
-  const cadences = groupBy(games.filter((g) => g.rated), (g) => g.timeClass);
-  const [cadence, setCadence] = useState('');
-  // ratings of different time controls cannot share one curve
-  const rated = (cadences.find(([k]) => k === cadence) ?? cadences[0])?.[1] ?? [];
-  let source: Game[], values: (number | null)[];
-  if (m.engine) {
-    const raw = analyzed.map((x) => (metric === 'accuracy' ? accOf(x) : summarize(playerMoves(x)).counts[metric === 'blunders' ? 'blunder' : 'mistake']));
-    source = analyzed.map((x) => x.game);
-    values = rolling(raw, 10);
-  } else if (metric === 'rating') {
-    source = rated; values = rated.map((g) => g.rating);
-  } else {
-    source = games.filter((g) => !g.unfinished);
-    values = source.map((_, i) => record(source.slice(Math.max(0, i - 19), i + 1)).winRate);
-  }
-  const third = Math.max(1, Math.floor(values.length / 3));
-  const start = mean(values.slice(0, third).filter((x): x is number => x !== null)), end = mean(values.slice(-third).filter((x): x is number => x !== null));
-  const change = start !== null && end !== null && values.length >= 9 ? end - start : null;
-  const better = change === null ? null : metric === 'blunders' || metric === 'mistakes' ? -change : change;
-  const provisional = analyzed.filter((x) => isProvisional(x.analysis)).length;
-  const span = source.length ? `${date(source[0].endTime)} → ${date(source[source.length - 1].endTime)}` : 'aucune';
-  return (
-    <Card title="Courbe de performance" note={`${m.method} ${source.length} parties${m.engine ? ` analysées${provisional ? ` dont ${provisional} provisoires` : ''}` : ''} · période ${span} · dernière mise à jour ${new Date(Math.max(0, ...(m.engine ? analyzed.map((x) => x.analysis.date) : [Date.now()]))).toLocaleDateString('fr-FR')}. Vert : en hausse, rouge : en baisse.`}>
-      <div className="mb-2 flex flex-wrap gap-2">
-        <Select label="Indicateur" value={metric} onChange={setMetric} options={Object.entries(METRICS).map(([k, v]): [Metric, string] => [k as Metric, v.label])} />
-        {metric === 'rating' && cadences.length > 1 && <Select label="Cadence du rating" value={cadence || cadences[0][0]} onChange={setCadence} options={cadences.map(([k, l]): [string, string] => [k, `${CADENCE_FR[k] ?? k} (${l.length})`])} />}
-      </div>
-      {better !== null && <p className="mb-2 text-sm" style={{ color: better > 0.2 ? '#34d399' : better < -0.2 ? '#fb7185' : '#a1a1aa' }}>{better > 0.2 ? 'En progression' : better < -0.2 ? 'En recul' : 'Stable'} : {change! > 0 ? '+' : ''}{change!.toFixed(1)}{m.unit} entre le premier et le dernier tiers.</p>}
-      <TimeChart name={`Courbe de performance ${m.label}`} trend height={270} points={source.map((g, i) => ({ label: `${date(g.endTime)} · vs ${g.opponent}`, value: values[i] }))}
-        min={metric === 'accuracy' || metric === 'winRate' ? 0 : undefined} max={metric === 'accuracy' || metric === 'winRate' ? 100 : undefined} format={(v) => `${+v.toFixed(1)}${m.unit}`} />
-    </Card>
-  );
-}
 const delta = (a: number | null, b: number | null, unit: string) => (a === null || b === null ? 'pas de période précédente à comparer' : `${a - b >= 0 ? '+' : ''}${(a - b).toFixed(1)}${unit} vs période précédente`);
 
 const readGoals = (u: string): Goal[] => { try { return JSON.parse(localStorage.getItem(`goals|${u.toLowerCase()}`) ?? '[]'); } catch { return []; } };
@@ -130,14 +88,16 @@ function Goals({ username, games, analyzed }: { username: string; games: Game[];
   );
 }
 
-export function Profile({ username, profile, stats, games: allGames, analyzed: allAnalyzed, onOpen, onNeed, loading }: {
-  username: string; profile: ChessProfile; stats: Stats; games: Game[]; analyzed: Analyzed[]; loading: boolean;
+export const Profile = memo(function Profile({ section, username, profile, stats, games: allGames, analyzed: allAnalyzed, onOpen, onNeed, loading, sync }: {
+  section: Section; sync: string; username: string; profile: ChessProfile; stats: Stats; games: Game[]; analyzed: Analyzed[]; loading: boolean;
   onOpen: (id: string, ply?: number) => void; onNeed: (days: number | null) => void;
 }) {
-  const [tab, setTab] = useState<Tab>('overview');
+  const [chosen, setTab] = useState<Tab>('progress');
+  const tab: Tab = section === 'dashboard' ? 'overview' : section === 'openings' ? 'openings' : chosen;
   const [period, setPeriod] = useState<Period>('all');
   const [cadence, setCadence] = useState('all');
   const [opening, setOpening] = useState('');
+  const [broken, setBroken] = useState(false);
   const byCadence = (g: Game) => cadence === 'all' || g.timeClass === cadence;
 
   // a period needs its months and those of the period before; retried once the current loading ends
@@ -156,8 +116,13 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
 
   const current = CLASSES.map((k) => ({ k: k.slice(6), r: stats[k] })).filter((x) => x.r?.last);
   const main = [...current].sort((x, y) => (y.r!.record ? y.r!.record.win + y.r!.record.loss + y.r!.record.draw : 0) - (x.r!.record ? x.r!.record.win + x.r!.record.loss + x.r!.record.draw : 0))[0];
+  const rating = main?.r?.last?.rating;
+  const bounds = [0, 800, 1200, 1600, 2000];
+  const step = rating === undefined ? -1 : bounds.filter((x) => rating >= x).length - 1;
+  const level = step < 0 ? null : { name: ['Débutant', 'Intermédiaire', 'Confirmé', 'Avancé', 'Expert'][step], next: bounds[step + 1], progress: bounds[step + 1] ? (rating! - bounds[step]) / (bounds[step + 1] - bounds[step]) : 1 };
+  const month = within(allGames.filter((g) => g.rated && main && g.timeClass === main.k), (g) => g.endTime, 30).sort((x, y) => x.endTime - y.endTime);
+  const summary = month.length >= 2 ? `Sur 30 jours : ${month[month.length - 1].rating - month[0].rating >= 0 ? '+' : ''}${month[month.length - 1].rating - month[0].rating} points en ${month.length} parties.` : '';
   const totals = current.reduce((s, x) => ({ w: s.w + (x.r!.record?.win ?? 0), n: s.n + (x.r!.record ? x.r!.record.win + x.r!.record.loss + x.r!.record.draw : 0) }), { w: 0, n: 0 });
-  const days = new Set(allGames.map((g) => new Date(g.endTime * 1000).toDateString())).size;
   const labels = analyzed.map((x) => date(x.game.endTime));
   const acc = analyzed.map(accOf);
   const noData = !analyzed.length && <Empty>Aucune partie analysée dans cette sélection. Va dans Parties et lance une analyse : ces graphiques se rempliront avec tes vrais résultats.</Empty>;
@@ -183,22 +148,32 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
 
   return (
     <div className="space-y-4">
-      <div className="card">
-        <div className="flex items-center gap-4">
-          {profile.avatar ? <img src={profile.avatar} alt="" className="size-20 rounded-2xl object-cover" /> : <Mascot mood="happy" size={80} />}
-          <div className="min-w-0"><h1 className="truncate text-2xl font-black">{profile.url.split('/').pop() || username}</h1>
-            <p className="text-sm text-zinc-400">{main ? `${main.r!.last!.rating} en ${CADENCE_FR[main.k]} (cadence principale)` : 'Aucun classement public'}</p></div>
+      {section === 'dashboard' ? <div className="card">
+        <div className="flex flex-wrap items-center gap-4">
+          {profile.avatar && !broken ? <img src={profile.avatar} alt={`Photo de profil de ${username}`} width="112" height="112" onError={() => setBroken(true)} className="size-24 rounded-3xl object-cover ring-2 ring-violet ring-offset-4 ring-offset-panel sm:size-28" />
+            : <Mascot mood="avatar" size={104} />}
+          <div className="min-w-0 flex-1">
+            <h1 className="truncate text-2xl font-black">{profile.title && <span className="mr-2 text-amber-300">{profile.title}</span>}{profile.url.split('/').pop() || username}</h1>
+            {profile.name && <p className="truncate text-zinc-300">{profile.name}</p>}
+            <p className="text-sm text-zinc-400">{main ? `${main.r!.last!.rating} en ${CADENCE_FR[main.k]}` : 'Aucun classement public'}{profile.joined ? ` · membre depuis ${new Date(profile.joined * 1000).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}` : ''}</p>
+            <p className="mt-1 text-xs text-zinc-500"><i className={`mr-1 inline-block size-2 rounded-full ${loading ? 'bg-amber-400' : 'bg-mint'}`} />{sync}</p>
+          </div>
+          {level && <div className="w-full sm:w-56">
+            <div className="mb-1 flex justify-between text-sm"><b>{level.name}</b><span className="text-zinc-500">{main!.r!.last!.rating}{level.next ? ` / ${level.next}` : ''}</span></div>
+            <Progress value={level.progress} />
+            <p className="mt-1 text-xs text-zinc-500">Repère NeuilleChess selon ton classement. {summary}</p>
+          </div>}
         </div>
         <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-5">
-          <Stat label="Meilleur rating" value={main?.r?.best?.rating ?? '—'} hint={main ? CADENCE_FR[main.k] : undefined} />
-          <Stat label="Parties (total)" value={totals.n || '—'} hint="selon Chess.com" />
-          <Stat label="Victoires" value={fmt(rate(totals.w, totals.n), ' %')} />
-          <Stat label="Précision" value={fmt(accMean(allAnalyzed), ' %')} hint={`${allAnalyzed.length} analysées`} color="#a78bfa" info="Moyenne par partie, sur les parties que tu as analysées." />
-          <Stat label="Jours actifs" value={days || '—'} hint="mois chargés" />
+          <Stat label="Rating actuel" value={main?.r?.last?.rating ?? '—'} hint={main ? CADENCE_FR[main.k] : undefined} />
+          <Stat label="Meilleur rating" value={main?.r?.best?.rating ?? '—'} hint="record Chess.com" />
+          <Stat label="Parties (total)" value={totals.n || '—'} hint={`${allGames.length} importées ici`} />
+          <Stat label="Analysées" value={allAnalyzed.length} hint={`sur ${allGames.length}`} color="#34d399" />
+          <Stat label="Précision" value={fmt(accMean(allAnalyzed), ' %')} hint={`${allAnalyzed.length} parties`} color="#a78bfa" info="Moyenne par partie, sur les parties analysées par NeuilleChess." />
         </div>
-      </div>
+      </div> : <h1 className="text-xl font-black">{section === 'progress' ? 'Progrès' : 'Ouvertures'}</h1>}
 
-      <Tabs label="Sections du profil" value={tab} onChange={setTab} options={[['overview', 'Vue d’ensemble'], ['progress', 'Progression'], ['style', 'Style de jeu'], ['openings', 'Ouvertures'], ['errors', 'Erreurs'], ['performance', 'Performances']]} />
+      {section === 'progress' && <Tabs label="Sections des progrès" value={tab} onChange={setTab} options={[['progress', 'Courbes'], ['style', 'Style de jeu'], ['errors', 'Erreurs'], ['performance', 'Performances']]} />}
       <div className="flex flex-wrap items-center gap-2">
         <Select label="Période" value={period} onChange={setPeriod} options={[['all', 'Tout le chargé'], ['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['180', '6 mois'], ['365', '1 an']]} />
         <Select label="Cadence" value={cadence} onChange={setCadence} options={[['all', 'Toutes cadences'], ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['daily', 'Différé']]} />
@@ -209,9 +184,10 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
 
       {tab === 'overview' && <>
         <DataStatus games={games} analyzed={analyzed} />
-        <Performance games={games} analyzed={analyzed} />
+        <ProgressCharts games={games} analyzed={analyzed} />
+        <Coach username={username} games={allGames} analyzed={allAnalyzed} onOpen={onOpen} />
         {improved && improved.gain >= 2 && <ChessCoach mood="proud" title="Tu progresses !" text={`En ${PHASE_FR[improved.p].toLowerCase()}, ton taux d’erreur a baissé de ${improved.gain.toFixed(1)} points sur tes parties les plus récentes.`} />}
-        {!(improved && improved.gain >= 2) && <ChessCoach mood={tips.weaknesses.length ? 'teacher' : 'neutral'} title="Le conseil de Pio" text={tips.weaknesses[0] ? `${tips.weaknesses[0].title}. ${tips.weaknesses[0].detail}` : 'Analyse quelques parties de plus et je pourrai te dire quoi travailler.'} />}
+        {!(improved && improved.gain >= 2) && <ChessCoach mood={tips.weaknesses.length ? 'teacher' : 'neutral'} title="Le conseil de Neuille" text={tips.weaknesses[0] ? `${tips.weaknesses[0].title}. ${tips.weaknesses[0].detail}` : 'Analyse quelques parties de plus et je pourrai te dire quoi travailler.'} />}
         <div className="grid gap-4 md:grid-cols-2">
           <Card title="Résultats"><Donut center={fmt(r.winRate, '%', 0)} parts={[{ label: 'Victoires', value: r.win, color: '#22c55e' }, { label: 'Nulles', value: r.draw, color: '#94a3b8' }, { label: 'Défaites', value: r.loss, color: '#f43f5e' }]} /></Card>
           <Card title="Qualité des coups" info="Répartition de tes coups dans les parties analysées.">{noData || <Donut center={fmt(a.optimalRate, '%', 0)} parts={CATEGORIES.map((c) => ({ label: CAT[c].label, value: a.counts[c], color: CAT[c].color }))} />}</Card>
@@ -222,8 +198,8 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
       </>}
 
       {tab === 'progress' && <>
+        <ProgressCharts games={games} analyzed={analyzed} />
         <Goals username={username} games={allGames} analyzed={allAnalyzed} />
-        <Performance games={games} analyzed={analyzed} />
         {period !== 'all' && <p className="text-sm text-zinc-400">Précision sur la période : {fmt(accMean(analyzed), ' %')} · {delta(accMean(analyzed), accMean(previous), ' pt')}</p>}
         <div className="grid gap-4 md:grid-cols-2">
           {([['Occasions tactiques manquées', '#fbab3c', (x: Analyzed) => playerMoves(x).filter((m) => m.missedTactic).length, ''], ['Précision en finale', '#34d399', (x: Analyzed) => accuracy(playerMoves(x).filter((m) => m.phase === 'endgame')), ' %']] as const).map(([title, color, value, unit]) => (
@@ -324,4 +300,4 @@ export function Profile({ username, profile, stats, games: allGames, analyzed: a
       </>}
     </div>
   );
-}
+});

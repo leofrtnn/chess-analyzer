@@ -57,15 +57,17 @@ export function Donut({ parts, center }: { parts: { label: string; value: number
   );
 }
 
-export function Radar({ axes }: { axes: { label: string; value: number | null }[] }) {
+export function Radar({ axes, other }: { axes: { label: string; value: number | null }[]; other?: (number | null)[] }) {
   const n = axes.length, at = (i: number, r: number) => { const a = (i / n) * 2 * Math.PI - Math.PI / 2; return [180 + r * Math.cos(a), 135 + r * Math.sin(a)]; };
   const ring = (r: number) => axes.map((_, i) => at(i, r).join(',')).join(' ');
   const known = axes.map((a, i) => (a.value === null ? null : at(i, a.value))).filter((x): x is number[] => !!x);
+  const theirs = (other ?? []).map((v, i) => (v === null ? null : at(i, v))).filter((x): x is number[] => !!x);
   return (
     <svg viewBox="0 0 360 270" className="mx-auto w-full max-w-md" role="img" aria-label={axes.map((a) => `${a.label} ${a.value ?? 'inconnu'}`).join(', ')}>
       {[25, 50, 75, 100].map((r) => <polygon key={r} points={ring(r)} fill="none" stroke="#2c3044" />)}
       {axes.map((a, i) => { const [x, y] = at(i, 100), [lx, ly] = at(i, 116); return <g key={a.label}><line x1="180" y1="135" x2={x} y2={y} stroke="#2c3044" strokeDasharray={a.value === null ? '3 3' : undefined} /><text x={lx} y={ly} textAnchor={lx > 190 ? 'start' : lx < 170 ? 'end' : 'middle'} fontSize="11" fill={a.value === null ? '#71717a' : '#d4d4d8'}>{a.label.replace('Gestion de l’avantage', 'Avantage').replace('Précision tactique', 'Tactique')} {a.value ?? '?'}</text></g>; })}
       {known.length >= 3 && <polygon points={known.map((p) => p.join(',')).join(' ')} fill="#8b5cf6" fillOpacity=".3" stroke="#a78bfa" strokeWidth="2" />}
+      {theirs.length >= 3 && <polygon points={theirs.map((p) => p.join(',')).join(' ')} fill="#38bdf8" fillOpacity=".15" stroke="#38bdf8" strokeWidth="2" strokeDasharray="5 4" />}
       {known.map((p, i) => <circle key={i} cx={p[0]} cy={p[1]} r="3.5" fill="#c4b5fd" />)}
     </svg>
   );

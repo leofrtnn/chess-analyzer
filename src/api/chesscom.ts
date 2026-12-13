@@ -1,7 +1,7 @@
 /** Chess.com Published-Data API. Requests are serialised: parallel calls can trigger HTTP 429. */
 const BASE = 'https://api.chess.com/pub';
 
-export interface Profile { username: string; avatar?: string; url: string; title?: string; joined?: number; }
+export interface Profile { username: string; avatar?: string; url: string; title?: string; joined?: number; name?: string; }
 export interface Rating { last?: { rating: number }; best?: { rating: number }; record?: { win: number; loss: number; draw: number }; }
 export type Stats = Record<string, Rating | undefined>;
 export interface RawPlayer { username: string; rating: number; result: string; }

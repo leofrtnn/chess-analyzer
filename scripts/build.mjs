@@ -19,7 +19,7 @@ async function build() {
   await mkdir('dist', { recursive: true });
   await cp('public', 'dist', { recursive: true });
   await cp('index.html', 'dist/index.html');
-  await esbuild.build({ entryPoints: ['src/main.tsx'], bundle: true, minify: true, format: 'esm', target: 'es2022', jsx: 'automatic', outfile: 'dist/app.js', define: { 'process.env.NODE_ENV': '"production"' }, legalComments: 'none', nodePaths: process.env.NODE_PATH?.split(':') ?? [] });
+  await esbuild.build({ entryPoints: ['src/main.tsx'], bundle: true, minify: true, format: 'esm', target: 'es2022', jsx: 'automatic', outdir: 'dist', entryNames: 'app', chunkNames: 'chunks/[name]-[hash]', splitting: true, define: { 'process.env.NODE_ENV': '"production"' }, legalComments: 'none', nodePaths: process.env.NODE_PATH?.split(':') ?? [] });
   const root = dirname(require.resolve('tailwindcss/package.json'));
   const compiler = await compile(await readFile('src/styles.css', 'utf8'), {
     base: process.cwd(),

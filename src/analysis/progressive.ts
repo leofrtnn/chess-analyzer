@@ -1,7 +1,7 @@
 /** Two-phase analysis: a shallow pass that is usable at once, then a deeper one that refines it. */
 import type { ParsedGame } from '../chess/pgn';
 import { PRIORITY, type Priority, type Scheduler } from '../engine/scheduler';
-import { DEPTHS, buildMoves, positionsOf, terminal, toEvaluated, winChance, type Analysis, type DepthKey, type Evaluated, type Stage } from './analyze';
+import { DEPTHS, buildMoves, positionsOf, terminal, toEvaluated, winChance, type Analysis, type DepthKey, type Evaluated, type MoveMemo, type Stage } from './analyze';
 
 export interface Progress { phase: 'quick' | 'deep' | 'done'; done: number; total: number; depth: number; }
 
@@ -10,7 +10,9 @@ export async function analyzeProgressive(scheduler: Scheduler, game: ParsedGame,
   if (!game.moves.length) throw new Error('This game has no moves to analyze.');
   const fens = positionsOf(game), evals: (Evaluated | undefined)[] = fens.map(() => undefined);
   let engine = 'Stockfish';
-  const snapshot = (stage: Stage, depth: DepthKey): Analysis => ({ version: 1, engine, depth, stage, date: Date.now(), moves: buildMoves(game, evals), total: game.moves.length });
+  const memo: MoveMemo = [];
+  let shown = 0;
+  const snapshot = (stage: Stage, depth: DepthKey): Analysis => ({ version: 1, engine, depth, stage, date: Date.now(), moves: buildMoves(game, evals, memo), total: game.moves.length });
 
   const pass = async (depth: DepthKey, indexes: number[], emit: (done: number) => void) => {
     let done = 0;
@@ -28,6 +30,9 @@ export async function analyzeProgressive(scheduler: Scheduler, game: ParsedGame,
 
   const all = fens.map((_, i) => i);
   await pass('fast', all, (done) => {
+    // a few updates per second are enough to feel live
+    if (done < fens.length && done > 2 && Date.now() - shown < 250) return;
+    shown = Date.now();
     const a = snapshot('partial', 'fast');
     if (a.moves.length) onUpdate(a, { phase: 'quick', done, total: fens.length, depth: DEPTHS.fast.depth });
   });

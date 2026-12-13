@@ -3,6 +3,7 @@ import { DEPTHS, CATEGORIES, formatScore, toEvaluated, terminal, type DepthKey, 
 import type { CachedSearch } from '../analysis/position';
 import type { Progress as Job } from '../analysis/progressive';
 import { explain, frSan } from '../analysis/explain';
+import { KIND_FR, difficulty, kinds, why as whyText } from '../analysis/diagnose';
 import { keyMoments, type Moment } from '../analysis/moments';
 import { fromSan, fromUci, lineToSan, makeMove, parseFen, toFen, toSan, toUci, type Move } from '../chess/chess';
 import { BOARD_THEMES, Board, loadLook, type Arrow, type BoardTheme, type Look } from '../components/Board';
@@ -146,11 +147,11 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
   const peak = Math.max(0, ...moves.flatMap((m) => (m.after.cp !== undefined ? [Math.abs(m.after.cp) / 100] : [])));
   const limit = Math.min(10, Math.max(3, Math.ceil(peak)));
   const first = moves[0].before;
-  const curve = [{ label: 'Départ', value: pawns(first, limit), note: signed(+pawns(first, limit).toFixed(2)) }, ...moves.map((m, i) => ({ label: labels[i], value: pawns(m.after, limit), note: formatScore(m.after) }))];
-  const markers: Marker[] = [
+  const curve = useMemo(() => [{ label: 'Départ', value: pawns(first, limit), note: signed(+pawns(first, limit).toFixed(2)) }, ...moves.map((m, i) => ({ label: labels[i], value: pawns(m.after, limit), note: formatScore(m.after) }))], [moves, limit]);
+  const markers: Marker[] = useMemo(() => [
     ...errors.map((m): Marker => ({ index: m.ply, color: CAT[m.category].color, kind: 'error', title: `${CAT[m.category].label} : ${labels[m.ply - 1]}` })),
     ...moments.map((m): Marker => ({ index: m.ply, color: MOMENT_COLOR[m.kind], kind: 'moment', title: m.label })),
-  ];
+  ], [moves, moments, game]);
   const zones = PHASES.flatMap((p) => { const ms = moves.filter((m) => m.phase === p); return ms.length > 2 ? [{ label: PHASE_FR[p], from: ms[0].ply - 1, to: ms[ms.length - 1].ply }] : []; });
   const running = job && job.phase !== 'done';
 
@@ -174,7 +175,7 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
         <p className="text-xs text-zinc-500">{analysis.stage === 'quick' || analysis.stage === 'partial' ? 'Analyse provisoire (première passe). Relance l’analyse pour la terminer.' : `Analyse complète · ${moves.length} coups · profondeur ${DEPTHS[analysis.depth].depth}.`}</p>
       )}
       <div className="grid gap-4 lg:grid-cols-[minmax(0,540px)_minmax(0,1fr)] xl:grid-cols-[minmax(0,560px)_230px_minmax(0,1fr)]">
-        <div id="board" className="min-w-0 lg:row-span-2 xl:row-span-1">
+        <div id="board" className="min-w-0 lg:sticky lg:top-2 lg:row-span-2 lg:self-start xl:row-span-1">
           <div className="flex gap-1.5">
             <EvalBar score={score} flipped={flipped} />
             <div className="min-w-0 flex-1"><Board fen={fen} flipped={flipped} arrows={arrows} last={line ? step : move} badge={!line && move ? CAT[move.category] : undefined} marks={!line && info && why ? info.marks : []} look={look} onMove={explore} /></div>
@@ -258,6 +259,8 @@ export function Review({ data, job, username, startPly, onBack, onReanalyze, sea
                   {level !== 'simple' && info.strategic.map((t) => <p key={t} className="text-zinc-300">{t}</p>)}
                   {level === 'expert' && info.expert.map((t) => <p key={t} className="text-zinc-400">{t}</p>)}
                   {level === 'expert' && <p className="text-xs text-zinc-500">{analysis.engine}, profondeur {DEPTHS[analysis.depth].depth}.</p>}
+                  <p className="text-zinc-300"><b>Pourquoi « {CAT[move.category].label} » :</b> {whyText(move)} {difficulty(move)}</p>
+                  {kinds(move).length > 0 && <div className="flex flex-wrap gap-1">{kinds(move).map((k) => <span key={k} className="rounded-full bg-raised px-2 py-0.5 text-xs text-amber-200">{KIND_FR[k]}</span>)}</div>}
                   <p><b className="text-electric">La prochaine fois :</b> {info.advice}</p>
                 </div>
               </ChessCoach>

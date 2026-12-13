@@ -12,7 +12,7 @@ const game = { url: 'https://www.chess.com/game/live/1', pgn: '1. f3 e5 2. g4 Qh
     const body = u.endsWith('/archives') ? { archives: ['https://api.chess.com/pub/player/tester/games/2026/12'] } : /games\/\d{4}\/\d\d$/.test(u) ? { games: [game] } : u.endsWith('/stats') ? {} : { username: 'tester', url: 'https://www.chess.com/member/Tester' };
     return route.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
   });
-  await page.goto('http://localhost:5173/#/tester');
+  await page.goto('http://localhost:5173/#/tester/games');
   await page.click('li button:has-text("Analyser")', { timeout: 30000 });
   await page.waitForSelector('text=Analyse complète', { timeout: 180000 });
   await page.waitForSelector('text=Comment les coups sont classés', { state: 'attached', timeout: 120000 });

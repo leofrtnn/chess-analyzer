@@ -1,13 +1,14 @@
 import { useState } from 'react';
+import { ComparePlayers } from './ComparePlayers';
 import type { Game } from '../api/chesscom';
-import { Card, Empty, Select } from '../components/ui';
+import { Card, Empty, Select, Tabs } from '../components/ui';
 import { aggregate, fmt, openings, record, type Analyzed } from '../stats/stats';
 import { date } from './Games';
 
 type Mode = 'games' | 'periods' | 'colors';
 const iso = (daysAgo: number) => new Date(Date.now() - daysAgo * 86400000).toISOString().slice(0, 10);
 
-export function Compare({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }) {
+export function CompareOwn({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }) {
   const [mode, setMode] = useState<Mode>('periods');
   const sorted = [...analyzed].sort((a, b) => b.game.endTime - a.game.endTime);
   const [ga, setGa] = useState(''), [gb, setGb] = useState('');
@@ -66,6 +67,16 @@ export function Compare({ games, analyzed }: { games: Game[]; analyzed: Analyzed
       <Card title="Ouvertures (score · précision)">
         {!names.length ? <Empty>Aucune partie d’un côté ni de l’autre.</Empty> : <table className="w-full text-sm"><tbody>{names.map((n) => <tr key={n} className="border-t border-edge"><td className="py-1">{n}</td>{data.map((d, i) => { const o = d.ops.find((x) => x.name === n); return <td key={i} className="text-right tabular-nums">{o ? `${fmt(o.score, '%', 0)} · ${fmt(o.accuracy, '%', 0)}` : '—'}</td>; })}</tr>)}</tbody></table>}
       </Card>
+    </div>
+  );
+}
+
+export default function Compare(props: { username: string; games: Game[]; analyzed: Analyzed[]; busy: boolean; version: number; onAnalyze: (games: Game[], owner: string) => Promise<void> }) {
+  const [tab, setTab] = useState<'players' | 'mine'>('players');
+  return (
+    <div className="space-y-4">
+      <Tabs label="Type de comparaison" value={tab} onChange={setTab} options={[['players', 'Autres joueurs'], ['mine', 'Mes périodes et parties']]} />
+      {tab === 'players' ? <ComparePlayers {...props} /> : <CompareOwn games={props.games} analyzed={props.analyzed} />}
     </div>
   );
 }

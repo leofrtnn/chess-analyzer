@@ -1,10 +1,13 @@
 /** Filled, zoomable line chart used for the game's advantage curve and for the player's progress. No data dots. */
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { decimate } from '../stats/decimate';
 import { Empty } from './ui';
 
 export interface Point { label: string; value: number | null; note?: string; }
 export interface Marker { index: number; color: string; kind: 'error' | 'moment'; title: string; }
 export interface Zone { label: string; from: number; to: number; }
+/** A second curve on the same axes, one value per point. */
+export interface Second { values: (number | null)[]; name: string; color: string; }
 type Range = [number, number];
 
 const L = 36, R = 8, T = 10;
@@ -22,9 +25,9 @@ function smooth(p: [number, number][]): string {
 
 const niceStep = (span: number) => { const raw = span / 5, mag = 10 ** Math.floor(Math.log10(raw || 1)); return [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= raw)!; };
 
-export function TimeChart({ points, min, max, baseline, format = (v) => String(Math.round(v)), cursor, onSelect, markers = [], zones = [], trend, split, compact, height = 240, color = '#a78bfa', name }: {
+export function TimeChart({ points, min, max, baseline, format = (v) => String(Math.round(v)), cursor, onSelect, markers = [], zones = [], trend, split, compact, height = 240, color = '#a78bfa', name, second }: {
   points: Point[]; min?: number; max?: number; baseline?: number; format?: (v: number) => string; cursor?: number; onSelect?: (i: number) => void;
-  markers?: Marker[]; zones?: Zone[]; trend?: boolean; split?: boolean; compact?: boolean; height?: number; color?: string; name: string;
+  markers?: Marker[]; zones?: Zone[]; trend?: boolean; split?: boolean; compact?: boolean; height?: number; color?: string; name: string; second?: Second;
 }) {
   const id = useId().replace(/:/g, '');
   const last = Math.max(1, points.length - 1);
@@ -73,13 +76,18 @@ export function TimeChart({ points, min, max, baseline, format = (v) => String(M
     return () => el.removeEventListener('wheel', wheel);
   });
 
-  const values = points.map((p) => p.value).filter((v): v is number => v !== null);
-  if (values.length < 2) return compact ? null : <Empty>Pas encore assez de données pour ce graphique.</Empty>;
+  const domain = useMemo(() => {
+    const values = [...points.map((p) => p.value), ...(second?.values ?? [])].filter((v): v is number => v !== null);
+    if (points.filter((p) => p.value !== null).length < 2) return null;
+    const low = values.reduce((m, v) => Math.min(m, v), Infinity), high = values.reduce((m, v) => Math.max(m, v), -Infinity);
+    let lo = min ?? low, hi = max ?? high;
+    if (min === undefined) lo = Math.floor(lo - (hi - lo) * 0.1 - 1);
+    if (max === undefined) hi = Math.ceil(hi + (hi - lo) * 0.05 + 1);
+    if (lo < 0 && low >= 0 && min === undefined) lo = 0;
+    return [lo, hi] as const;
+  }, [points, second, min, max]);
+  const [lo, hi] = domain ?? [0, 1];
   const H = height, B = compact ? 4 : 22, left = compact ? 4 : L;
-  let lo = min ?? Math.min(...values), hi = max ?? Math.max(...values);
-  if (min === undefined) lo = Math.floor(lo - (hi - lo) * 0.1 - 1);
-  if (max === undefined) hi = Math.ceil(hi + (hi - lo) * 0.05 + 1);
-  if (lo < 0 && Math.min(...values) >= 0 && min === undefined) lo = 0;
   const x = (i: number) => left + ((i - a) / (b - a || 1)) * (W - left - R);
   const y = (v: number) => T + (1 - (Math.max(lo, Math.min(hi, v)) - lo) / (hi - lo || 1)) * (H - T - B);
   function indexAt(clientX: number) {
@@ -87,19 +95,65 @@ export function TimeChart({ points, min, max, baseline, format = (v) => String(M
     return a + ((((clientX - r.left) / r.width) * W - left) / (W - left - R)) * (b - a);
   }
   const nearest = (clientX: number) => Math.max(0, Math.min(points.length - 1, Math.round(indexAt(clientX))));
-
-  const all = points.map((p, i) => (p.value === null ? null : ([x(i), y(p.value)] as [number, number]))).filter((p): p is [number, number] => !!p);
-  const path = smooth(all);
   const base = y(baseline ?? lo);
-  const area = `${path} L${all[all.length - 1][0]},${base} L${all[0][0]},${base} Z`;
-  const step = niceStep(hi - lo);
-  const ticks: number[] = [];
-  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(4));
-  const xEvery = Math.max(1, Math.round((b - a) / Math.max(3, W / 110)));
+
+  // everything that does not follow the cursor is drawn once and reused while you move through a game or hover
+  const layer = useMemo(() => {
+    if (!domain) return null;
+    const from = Math.max(0, Math.floor(a) - 1), to = Math.min(points.length - 1, Math.ceil(b) + 1);
+    const place = (values: (number | null)[]) => {
+      const out: [number, number][] = [];
+      for (let i = from; i <= to; i++) { const v = values[i]; if (v !== null && v !== undefined) out.push([x(i), y(v)]); }
+      return decimate(out, Math.max(80, Math.round(W / 2)));
+    };
+    const all = place(points.map((p) => p.value));
+    const path = smooth(all);
+    const pieces = path.match(/C[^C]+/g) ?? [];
+    const area = all.length > 1 ? `${path} L${all[all.length - 1][0]},${base} L${all[0][0]},${base} Z` : '';
+    const step = niceStep(hi - lo);
+    const ticks: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) ticks.push(+v.toFixed(4));
+    const xEvery = Math.max(1, Math.round((b - a) / Math.max(3, W / 110)));
+    const labels: number[] = [];
+    for (let i = Math.ceil(a / xEvery) * xEvery; i <= b; i += xEvery) if (x(i) < W - 30) labels.push(i);
+    // rising and falling stretches: two paths, however long the series
+    let up = '', down = '';
+    if (trend) for (let i = 1; i < all.length; i++) {
+      const seg = `M${all[i - 1][0]},${all[i - 1][1]} ${pieces[i - 1]}`;
+      if (all[i][1] < all[i - 1][1] - 0.3) up += seg; else if (all[i][1] > all[i - 1][1] + 0.3) down += seg;
+    }
+    return (
+      <>
+        <defs>
+          <clipPath id={`${id}p`}><rect x={left} y="0" width={Math.max(0, W - left - R)} height={H - B} /></clipPath>
+          <clipPath id={`${id}u`}><rect x={left} y="0" width={Math.max(0, W - left - R)} height={Math.max(0, base)} /></clipPath>
+          <clipPath id={`${id}d`}><rect x={left} y={base} width={Math.max(0, W - left - R)} height={Math.max(0, H - B - base)} /></clipPath>
+          <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity=".55" /><stop offset="1" stopColor={color} stopOpacity=".05" /></linearGradient>
+        </defs>
+        {split && [[3, 0.04], [6, 0.05]].map(([v, o]) => <g key={v} fill="#fff" opacity={o}>{hi > v && <rect x={left} y={y(hi)} width={W - left - R} height={y(v) - y(hi)} />}{lo < -v && <rect x={left} y={y(-v)} width={W - left - R} height={y(lo) - y(-v)} />}</g>)}
+        {!compact && ticks.map((v) => <g key={v}><line x1={left} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === baseline ? '#71717a' : '#262a3a'} strokeWidth={v === baseline ? 1.5 : 1} /><text x={left - 5} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#8b8fa8">{format(v)}</text></g>)}
+        {!compact && labels.map((i) => points[i] && <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10.5" fill="#71717a">{/^\d+\./.test(points[i].label) ? points[i].label.split(' ')[0] : points[i].label.split(' ').slice(0, 2).join(' ')}</text>)}
+        <g clipPath={`url(#${id}p)`}>
+          {split ? <>
+            <path d={area} fill="#eef0f8" fillOpacity=".55" clipPath={`url(#${id}u)`} />
+            <path d={area} fill="#7c3aed" fillOpacity=".55" clipPath={`url(#${id}d)`} />
+          </> : <path d={area} fill={`url(#${id}g)`} />}
+          {compact && split && <line x1={left} x2={W - R} y1={base} y2={base} stroke="#71717a" />}
+          <path d={path} fill="none" stroke={split ? '#c4b5fd' : color} strokeWidth={compact ? 2 : 2.2} strokeLinejoin="round" />
+          {up && <path d={up} stroke="#34d399" strokeWidth="3" fill="none" />}
+          {down && <path d={down} stroke="#fb7185" strokeWidth="3" fill="none" />}
+          {second && <path d={smooth(place(second.values))} fill="none" stroke={second.color} strokeWidth="2.2" strokeDasharray="6 4" />}
+          {!compact && markers.map((m, k) => m.index >= a && m.index <= b && (m.kind === 'moment'
+            ? <line key={k} x1={x(m.index)} x2={x(m.index)} y1={T} y2={H - B} stroke={m.color} strokeWidth="1.5" strokeDasharray="2 5"><title>{m.title}</title></line>
+            : <rect key={k} x={x(m.index) - 2} y={H - B - 9} width="4" height="9" rx="1" fill={m.color}><title>{m.title}</title></rect>))}
+        </g>
+      </>
+    );
+  }, [points, second, markers, domain, a, b, W, H]);
+
+  if (!domain) return compact ? null : <Empty>Pas encore assez de données pour ce graphique.</Empty>;
   const at = hover ?? cursor;
   const shown = at !== undefined && at !== null ? points[at] : undefined;
-  // rising and falling stretches, for the trend colouring
-  const segments = trend && all.length > 2 ? all.slice(1).map((p, i) => ({ d: `M${all[i][0]},${all[i][1]} L${p[0]},${p[1]}`, up: p[1] < all[i][1] - 0.3, down: p[1] > all[i][1] + 0.3 })) : null;
 
   const down = (e: React.PointerEvent) => {
     if (compact) return;
@@ -158,37 +212,14 @@ export function TimeChart({ points, min, max, baseline, format = (v) => String(M
       <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className={`w-full cursor-crosshair select-none ${selecting || zoomed ? 'touch-none' : 'touch-pan-y'}`} role="img" aria-label={name}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; pointers.current.clear(); setBox(null); }} onPointerLeave={() => setHover(null)}
         onClick={compact ? (e) => { if (e.detail === 0) onSelect?.(nearest(e.clientX)); } : undefined}>
-        <defs>
-          <clipPath id={`${id}p`}><rect x={left} y="0" width={W - left - R} height={H - B} /></clipPath>
-          <clipPath id={`${id}u`}><rect x={left} y="0" width={W - left - R} height={base} /></clipPath>
-          <clipPath id={`${id}d`}><rect x={left} y={base} width={W - left - R} height={Math.max(0, H - B - base)} /></clipPath>
-          <linearGradient id={`${id}g`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={color} stopOpacity=".55" /><stop offset="1" stopColor={color} stopOpacity=".05" /></linearGradient>
-        </defs>
-        {split && <>
-          {/* clearer and clearer bands as one side's lead grows */}
-          {[[3, 0.04], [6, 0.05]].map(([v, o]) => <g key={v} fill="#fff" opacity={o}>{hi > v && <rect x={left} y={y(hi)} width={W - left - R} height={y(v) - y(hi)} />}{lo < -v && <rect x={left} y={y(-v)} width={W - left - R} height={y(lo) - y(-v)} />}</g>)}
-        </>}
-        {!compact && ticks.map((v) => <g key={v}><line x1={left} x2={W - R} y1={y(v)} y2={y(v)} stroke={v === baseline ? '#71717a' : '#262a3a'} strokeWidth={v === baseline ? 1.5 : 1} /><text x={left - 5} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#8b8fa8">{format(v)}</text></g>)}
-        {!compact && points.map((p, i) => i >= a && i <= b && i % xEvery === 0 && x(i) < W - 30 && <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10.5" fill="#71717a">{/^\d+\./.test(p.label) ? p.label.split(' ')[0] : p.label.split(' ').slice(0, 2).join(' ')}</text>)}
-        <g clipPath={`url(#${id}p)`}>
-          {split ? <>
-            <path d={area} fill="#eef0f8" fillOpacity=".55" clipPath={`url(#${id}u)`} />
-            <path d={area} fill="#7c3aed" fillOpacity=".55" clipPath={`url(#${id}d)`} />
-          </> : <path d={area} fill={`url(#${id}g)`} />}
-          {compact && split && <line x1={left} x2={W - R} y1={base} y2={base} stroke="#71717a" />}
-          <path d={path} fill="none" stroke={split ? '#c4b5fd' : color} strokeWidth={compact ? 2 : 2.2} strokeLinejoin="round" />
-          {segments?.map((s, i) => (s.up || s.down) && <path key={i} d={s.d} stroke={s.up ? '#34d399' : '#fb7185'} strokeWidth="3" fill="none" />)}
-          {!compact && markers.map((m, k) => m.index >= a && m.index <= b && (m.kind === 'moment'
-            ? <line key={k} x1={x(m.index)} x2={x(m.index)} y1={T} y2={H - B} stroke={m.color} strokeWidth="1.5" strokeDasharray="2 5"><title>{m.title}</title></line>
-            : <rect key={k} x={x(m.index) - 2} y={H - B - 9} width="4" height="9" rx="1" fill={m.color}><title>{m.title}</title></rect>))}
-        </g>
+        {layer}
         {box && <rect x={x(Math.min(...box))} y={T} width={Math.abs(x(box[1]) - x(box[0]))} height={H - T - B} fill="#8b5cf6" fillOpacity=".22" stroke="#8b5cf6" />}
         {at !== undefined && at !== null && at >= a && at <= b && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} stroke="#fde68a" strokeWidth={compact ? 2.5 : 1.8} />}
       </svg>
       {!compact && (
         <div className="flex justify-between gap-2 text-xs text-zinc-400">
           <span>{shown ? shown.label : 'Touche la courbe pour lire une valeur'}</span>
-          <b className="text-zinc-100">{shown?.note ?? (shown && shown.value !== null ? format(shown.value) : '')}</b>
+          <b className="text-zinc-100">{shown?.note ?? (shown && shown.value !== null ? format(shown.value) : '')}{second && at !== undefined && at !== null && second.values[at] !== null && second.values[at] !== undefined && <span style={{ color: second.color }}> · {second.name} : {format(second.values[at]!)}</span>}</b>
         </div>
       )}
       {zoomed && (

@@ -15,6 +15,8 @@ export interface AnalyzedMove extends PgnMove {
   cpLoss: number; accuracy: number; category: Category; phase: Phase;
   bestUci: string; bestSan: string; pv: string[]; altSan?: string; altPv: string[]; replyPv?: string[];
   missedMate: boolean; missedTactic: boolean;
+  /** Win-chance points between the best and second-best moves (absent in older analyses). */
+  gap?: number;
 }
 /** 'partial': first pass still running. 'quick': first pass done (provisional). 'final': target depth reached. */
 export type Stage = 'partial' | 'quick' | 'final';
@@ -87,10 +89,20 @@ export function toEvaluated(fen: string, result: SearchResult): Evaluated {
 export const positionsOf = (game: ParsedGame) => (game.moves.length ? [game.moves[0].fenBefore, ...game.moves.map((m) => m.fenAfter)] : []);
 
 /** Builds move reports for the leading moves whose two positions are both evaluated. */
-export function buildMoves(game: ParsedGame, evals: (Evaluated | undefined)[]): AnalyzedMove[] {
+export type MoveMemo = { a: Evaluated; b: Evaluated; move: AnalyzedMove }[];
+export function buildMoves(game: ParsedGame, evals: (Evaluated | undefined)[], memo: MoveMemo = []): AnalyzedMove[] {
   let ready = 0;
   while (ready < game.moves.length && evals[ready] && evals[ready + 1]) ready++;
   return game.moves.slice(0, ready).map((m, i): AnalyzedMove => {
+    const known = memo[i];
+    if (known && known.a === evals[i] && known.b === evals[i + 1]) return known.move;
+    const move = report(game, evals, m, i);
+    memo[i] = { a: evals[i]!, b: evals[i + 1]!, move };
+    return move;
+  });
+}
+
+function report(game: ParsedGame, evals: (Evaluated | undefined)[], m: PgnMove, i: number): AnalyzedMove {
     const pos = parseFen(m.fenBefore), color = pos.turn, { scores, result } = evals[i]!;
     const pov = (s: Score) => (color === 'w' ? winChance(s) : 100 - winChance(s));
     const before = scores[0], after = evals[i + 1]!.scores[0];
@@ -119,10 +131,10 @@ export function buildMoves(game: ParsedGame, evals: (Evaluated | undefined)[]): 
       bestUci, bestSan: lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '—', pv: lineToSan(m.fenBefore, lines[0]?.pv ?? []),
       altSan: alt ? lineToSan(m.fenBefore, alt.pv, 1)[0] : undefined, altPv: alt ? lineToSan(m.fenBefore, alt.pv) : [],
       replyPv: lineToSan(m.fenAfter, evals[i + 1]!.result?.lines[0]?.pv ?? []),
+      gap: scores[1] ? Math.max(0, winBest - pov(scores[1])) : undefined,
       missedMate: mateFor(before) && !mateFor(after) && after.winner !== color,
       missedTactic: !isBest && loss > 10 && !!bestMove && (!!bestMove.captured || /[+#]/.test(lineToSan(m.fenBefore, [bestUci], 1)[0] ?? '')),
     };
-  });
 }
 
 export async function analyzeGame(engine: Engine, game: ParsedGame, depth: DepthKey, onProgress: (done: number, total: number) => void, signal?: AbortSignal): Promise<Analysis> {
