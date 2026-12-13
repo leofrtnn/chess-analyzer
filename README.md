@@ -48,7 +48,7 @@ learns from example sentences when the page opens. `offline.ts` then computes th
 (`look.ts`), the player's games and the lessons in `knowledge.ts`. No language model, no key, no quota, nothing to pay.
 It only talks about chess, and says so when it does not understand.
 `text.ts` fixes shorthand and typos, the answer keeps a memory of the subject (`Ctx`), `knowledge.ts` and `openings.ts`
-hold the lessons. It is not a language model: unusual wordings can still be misread (`tests/dialog.test.ts`). The optional Cloudflare Worker above only adds a
+hold the lessons. It is not a language model: unusual wordings can still be misread (measures in `tests/validation/RESULTS.md`). The optional Cloudflare Worker above only adds a
 personal sync code for settings and conversations.
 
 ## Optional server (shared database, background workers, global statistics)

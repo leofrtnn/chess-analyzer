@@ -1,0 +1,61 @@
+# written after the code was frozen
+typo|best|quell coup aurais été plus fort
+typo|threats|est ce que je suis menassé
+typo|why blunder|pourquoi mon coups est mauvai
+typo|summary|resumé de ma partie stpl
+typo|colorloss|je perd tout le temp avec les noirs
+typo|learn lesson|comment fontionne le roque
+familier|best|vas-y dis moi quoi bouger
+familier|why blunder|j'ai fait n'importe quoi là non
+familier|threats|il cherche à m'avoir comment
+familier|win|je suis large devant, comment je l'achève
+familier|stagnate|ça monte pas, je sature
+familier|simpler|tu parles trop compliqué
+sms|best|jdois joué koi
+sms|why blunder|c koi le blem avc mon coup
+sms|weak|jsuis nul en koi
+sms|summary|ptit recap de la partie
+sms|mate|g un mat la ?
+sms|players|mon advers c ki
+courte|best|conseil ?
+courte|threats|un piège ?
+courte|plan|et maintenant ?
+courte|compare|des progrès ?
+courte|king|et mon roi ?
+courte|more|encore
+longue|best|si tu devais jouer à ma place dans cette position quel serait ton choix
+longue|threats|est-ce qu'il y a quelque chose que mon adversaire pourrait faire de dangereux au tour d'après
+longue|weak|d'après ce que tu as vu de mes parties quel est le domaine où je dois le plus m'entraîner
+longue|save|j'ai l'impression d'avoir laissé filer une partie que je devais gagner tu confirmes
+longue|chooseopening|j'aimerais apprendre une défense pour répondre quand les blancs avancent le pion roi
+longue|learn lesson|peux-tu m'expliquer ce que veut dire avoir l'opposition dans une finale
+tactique|hanging|une pièce adverse est-elle mal défendue
+tactique|mate|y a-t-il une façon de faire mat tout de suite
+tactique|learn lesson|c'est quoi une attaque double
+tactique|whatif|et si je capture avec la dame
+tactique|whybest why|quel est l'intérêt de la prise proposée
+tactique|learn lesson|qu'appelle-t-on un coup intermédiaire
+strategie|plan|quel camp est le mieux en ce moment
+strategie|plan best|où placer mes pièces maintenant
+strategie|pawns|que valent mes pions
+strategie|badpiece|une de mes pièces dort, laquelle
+strategie|material|sommes-nous à égalité de matériel
+strategie|learn lesson|pourquoi contrôler le centre
+horssujet|offtopic|tu peux m'aider à réviser l'allemand
+horssujet|offtopic|quel est le meilleur téléphone
+horssujet|offtopic|comment faire pousser des tomates
+horssujet|offtopic|qui a peint la joconde
+horssujet|offtopic|donne-moi une idée de cadeau
+horssujet|offtopic|mon chat est malade
+contexte|more|pourquoi ce coup >> dis-moi en plus là-dessus
+contexte|simpler|quel est le plan >> j'ai pas tout suivi
+contexte|show best|quel est le meilleur coup >> fais-le apparaître
+contexte|whybest why more|quel est le meilleur coup >> qu'est-ce que ça change
+contexte|whatif|pourquoi ce coup >> et si c'était le fou à la place
+contexte|matein mate|j'avais un mat >> ça prenait combien de temps
+contexte|avoid|c'est quoi une fourchette >> comment ne plus tomber dedans
+contexte|example|c'est quoi le pat >> une position pour voir ?
+contexte|next why best|quel est le meilleur coup >> puis il répond quoi
+contexte|colorloss opening|je perds avec les noirs >> c'est à cause de quelle ouverture
+contexte|recent|je perds avec les noirs >> je veux les voir
+contexte|hint|un indice >> je sèche encore
