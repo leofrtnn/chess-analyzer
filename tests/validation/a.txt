@@ -1,0 +1,97 @@
+# category | accepted readings | sentence  (context items: earlier messages separated by " >> ")
+typo|best|quel etait le milleur choix
+typo|threats|qu es ce que l adversere veut me faire
+typo|why blunder|porquoi c etait une erruer
+typo|king|mon roi est t il protégé corectement
+typo|summary|fait moi un resmé de la partei
+typo|weak|quels sont mes pionts faibles dans mon jeu en general
+typo|hanging|est ce que ma tour est attaqée
+typo|plan|quelle stratejie maintenent
+typo|mate|il y avé un matt ?
+typo|compare|es que je m amélliore
+familier|why blunder|c est quoi ce coup tout pourri que j ai fait
+familier|blunder why|j ai craqué ou pas là
+familier|threats|il me veut quoi lui
+familier|plan best|je fais quoi moi maintenant
+familier|win|comment je le termine ce mec
+familier|colorloss|avec les noirs je me fais démonter
+familier|stagnate|j en ai marre je reste à 900
+familier|save|c était mort ou y avait encore un truc à faire
+familier|summary|balance moi les grandes lignes de la game
+familier|simpler|j ai que dalle compris
+sms|best|g koi com meilleur cou
+sms|why blunder|pk c naze se ke g joué
+sms|threats|il fé koi mtn
+sms|mate|g raté un mat ou koi
+sms|recent|montr mé dernièr parti
+sms|opening|c koi louverture
+sms|king|mon roi est ok ou pa
+sms|more|dvlp stp
+sms|weak|koi travailé en prio
+sms|stats|g gagné combien 2 fois
+courte|best|une idée ?
+courte|plan|et la position ?
+courte|threats|des dangers ?
+courte|mate|mat possible ?
+courte|why blunder|erreur ?
+courte|material|matériel ?
+courte|stats|mes stats
+courte|hint|indice
+courte|opening|ouverture ?
+courte|week|récap hebdo
+longue|best|je regarde la position depuis un moment et je ne vois vraiment pas quel coup il aurait fallu choisir
+longue|why blunder|honnêtement je pensais avoir bien joué alors pourquoi le moteur dit que ce coup est mauvais
+longue|threats|avant de jouer je voudrais savoir si mon adversaire prépare quelque chose contre moi
+longue|stagnate|ça fait trois mois que je joue tous les jours et mon classement ne bouge absolument pas
+longue|weak|à ton avis en regardant toutes mes parties qu est ce que je devrais améliorer en premier
+longue|chooseopening|je débute et je voudrais savoir quelle ouverture apprendre pour jouer avec les blancs
+longue|summary|la partie est finie est ce que tu peux me dire les choses importantes à retenir
+longue|save|à un moment j avais l impression d être bien est ce que j aurais pu gagner cette partie
+longue|win|j ai une pièce de plus mais je ne sais jamais comment faire pour conclure dans ces situations
+longue|colorloss|je ne comprends pas pourquoi mes résultats avec les noirs sont aussi mauvais
+tactique|hanging|il y a un truc à gagner gratuitement ?
+tactique|mate|je peux le mater en quelques coups ?
+tactique|learn lesson|comment on fait une fourchette
+tactique|learn lesson|le clouage ça marche comment
+tactique|hanging|mes pièces sont toutes défendues ?
+tactique|whybest|pourquoi échanger les dames c est ce que veut l ordi
+tactique|threats|est ce qu il a une menace de mat
+tactique|whatif|et en prenant le pion avec le fou
+strategie|plan|quelles sont les idées dans cette position
+strategie|pawns|ma structure elle est bonne ?
+strategie|badpiece|mon fou il sert à rien non ?
+strategie|king|c est le moment de roquer ?
+strategie|learn lesson|à quoi servent les colonnes ouvertes
+strategie|plan|de quel côté je dois attaquer
+strategie|material|j ai donné du matériel je suis à combien de retard
+strategie|theory|à partir de quel coup on n est plus dans les livres
+horssujet|offtopic|tu connais une bonne recette de lasagnes
+horssujet|offtopic|c est quoi la météo demain
+horssujet|offtopic|qui a gagné le match de foot hier
+horssujet|offtopic|aide moi pour mon devoir de physique
+horssujet|offtopic|raconte moi une histoire drôle
+horssujet|offtopic|comment réparer mon vélo
+horssujet|offtopic|quel film regarder ce soir
+horssujet|offtopic|traduis bonjour en anglais
+horssujet|offtopic|combien coûte un iphone
+horssujet|offtopic|je me sens fatigué aujourd hui
+contexte|more|pourquoi ce coup >> je veux en savoir davantage
+contexte|simpler|pourquoi ce coup >> c est du chinois pour moi
+contexte|show best|quel est le meilleur coup >> vas y montre le moi
+contexte|whybest more why|quel est le meilleur coup >> et il apporte quoi ce coup
+contexte|whatif|pourquoi ce coup >> et avec la dame alors
+contexte|whatif|quel est le meilleur coup >> non plutôt le cavalier
+contexte|mate matein|il y avait un mat >> il fallait combien de coups
+contexte|forcemate show|j avais un mat >> montre comment
+contexte|avoid|c est quoi un clouage >> et pour ne pas me faire avoir
+contexte|example|c est quoi une enfilade >> t as un schéma
+contexte|prev|pourquoi ce coup >> et le précédent il valait quoi
+contexte|next|pourquoi ce coup >> et celui qui vient après
+contexte|otherside|quel est le plan >> et de son côté
+contexte|more why|pourquoi ce coup >> mais pourquoi
+contexte|colorloss opening|je perds avec les noirs >> dans quels débuts surtout
+contexte|recent|je perds avec les noirs >> fais voir ces parties
+contexte|hint|un indice >> encore un peu d aide
+contexte|whatif next why|et si je joue e4 >> et après il répond quoi
+contexte|show best|montre les menaces >> affiche ça sur l échiquier
+contexte|summary why more|résume la partie >> détaille la première

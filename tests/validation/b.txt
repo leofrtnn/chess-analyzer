@@ -1,0 +1,96 @@
+typo|best|quel coup etait preferable
+typo|threats|mon adveraire me menasse t il
+typo|why blunder|explik moi mon ereur
+typo|material|combien de piece jai de moin
+typo|opening|quel est cette ouvertur
+typo|pawns|mes pion sont il isolé
+typo|stats|ma precison moyene
+typo|mate|echec et mat posible ici
+typo|chooseopening|quel ouverure aprendre contre d4
+typo|whatif|et si javance le pion
+familier|best|tu ferais quoi toi à ma place
+familier|why blunder|sérieux il est si nul que ça mon coup
+familier|threats|je sens l embrouille il prépare quoi
+familier|hanging|je peux lui piquer une pièce
+familier|win|allez comment je le finis
+familier|stagnate|je suis scotché au même elo c relou
+familier|weak|c est quoi mon gros point noir
+familier|save|j ai tout gâché à quel moment
+familier|thanks|t es trop forte merci
+familier|more|raconte m en plus
+sms|best|koi jouer svp
+sms|why blunder|pk c pa bon
+sms|plan|on fé koi ensuite
+sms|mate|ya mat ou pa
+sms|king|mon roi i risk koi
+sms|summary|res de la parti
+sms|compare|jmameliore ou pa
+sms|simpler|jcomprends rien
+sms|show|montr stp
+sms|players|c ki en face
+courte|best|alors ?
+courte|plan|plan ?
+courte|hanging|pièce gratuite ?
+courte|king|roi en danger ?
+courte|whybest more|pourquoi ?
+courte|opening|son nom ?
+courte|stats|mon elo
+courte|recent|mes défaites
+courte|help|aide
+courte|greet|coucou
+longue|whatif|je me demandais si au lieu de ça je ne pourrais pas plutôt sortir mon cavalier
+longue|why blunder lostpiece|je ne vois pas à quel endroit mon dernier coup pose un problème
+longue|threats|j ai peur qu il me fasse un coup tordu au prochain tour
+longue|colorloss|dès que je joue en deuxième avec les pièces noires je perds presque toujours
+longue|compare|est ce que tu trouves que mon niveau est meilleur que le mois dernier
+longue|learn lesson|je n ai jamais compris la différence entre le pat et le mat tu peux m expliquer
+longue|learn lesson|quand est ce qu on a le droit de prendre en passant
+longue|weak stagnate|pour passer un cap qu est ce que je dois changer dans ma façon de jouer
+longue|similar|j ai l impression d avoir déjà vécu cette situation dans une autre partie
+longue|drawings|j ai tracé une flèche tu en dis quoi
+tactique|mate|je rate pas un mat là
+tactique|hanging|il a laissé quelque chose sans protection
+tactique|learn lesson|explique la découverte
+tactique|learn lesson|c est quoi un sacrifice de qualité
+tactique|whatif|et si je sacrifie le cavalier
+tactique|threats|il peut me fourchetter ?
+tactique|forcemate mate|comment on mate avec ce qu il me reste ici
+tactique|lostpiece|comment il a pu me prendre la tour
+strategie|plan|comment améliorer ma position
+strategie|badpiece|quelle pièce est la moins utile chez moi
+strategie|pawns|où sont les faiblesses de pions
+strategie|plan material|qui a la meilleure position
+strategie|learn lesson|c est quoi un avant poste
+strategie|learn lesson|quand faut il échanger les pièces
+strategie|king|son roque est fragile ?
+strategie|plan|je dois attaquer ou défendre
+horssujet|offtopic|donne moi la recette de la pâte à crêpes
+horssujet|offtopic|quelle est la capitale du japon
+horssujet|offtopic|tu peux écrire un poème sur la mer
+horssujet|offtopic|comment installer windows
+horssujet|offtopic|quelle heure est il
+horssujet|offtopic|conseille moi un restaurant
+horssujet|offtopic|c est quand les vacances
+horssujet|offtopic|résous cette équation
+horssujet|offtopic|tu préfères les chats ou les chiens
+horssujet|offtopic|envoie un mail à mon patron
+contexte|more|quel est le plan >> pousse un peu l analyse
+contexte|simpler|quel est le meilleur coup >> je capte pas
+contexte|show|quel est le meilleur coup >> ça donne quoi sur le plateau
+contexte|whybest more why|quel est le meilleur coup >> à quoi il sert
+contexte|whatif|pourquoi ce coup >> je préfère prendre avec la tour
+contexte|whatif|et si je joue le fou >> et la dame plutôt
+contexte|mate matein forcemate|j avais un mat >> il commençait comment
+contexte|avoid|c est quoi le mat du berger >> comment je le bloque
+contexte|example|c est quoi un clouage >> donne un exemple concret
+contexte|prev|quel est le plan >> reviens au coup d avant
+contexte|otherside|des pièces en prise >> et pour lui
+contexte|more why|pourquoi ce coup >> je ne vois toujours pas le problème
+contexte|colorloss opening|je perds avec les blancs >> quelle ouverture me pose souci
+contexte|recent|mes faiblesses >> montre moi des parties
+contexte|hint|un indice >> j ai toujours pas trouvé
+contexte|next why best|quel est le meilleur coup >> et ensuite il se passe quoi
+contexte|more simpler|c est quoi l opposition >> redis le autrement
+contexte|best show|pourquoi ce coup >> alors il fallait jouer quoi
+contexte|more|résume la partie >> continue
+contexte|whatif|quel est le meilleur coup >> et l autre cavalier

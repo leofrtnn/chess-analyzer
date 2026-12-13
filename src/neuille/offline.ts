@@ -37,7 +37,7 @@ export interface Ctx {
   /** Last explanation, kept to repeat it another way. */
   said?: string;
 }
-export interface Facts { text: string; actions: Action[]; known: boolean; ctx: Ctx; diagram?: Demo; chips?: string[]; auto?: Command; }
+export interface Facts { text: string; actions: Action[]; known: boolean; ctx: Ctx; diagram?: Demo; chips?: string[]; auto?: Command; /** How the question was read, for the measures. */ read?: string; }
 export interface Turn { role: 'user' | 'assistant'; text: string; ctx?: Ctx; }
 
 const PIECES: Record<string, PieceType> = { pion: 'p', cavalier: 'n', fou: 'b', tour: 'r', dame: 'q', reine: 'q', roi: 'k' };
@@ -64,6 +64,7 @@ export async function compute(question: string, views: Views, level: Level, sign
   const first = intent, confidence = score;
   const games = app?.games ?? [], analyzed = app?.analyzed ?? [];
   const actions: Action[] = [];
+  let via: string | undefined;
   // the memory is passed on; what only described the previous answer is dropped
   const ctx: Ctx = { ...past, more: undefined, simple: undefined, offer: undefined, said: undefined };
   const add = async (name: string, args: Record<string, unknown>) => { const r = await runTool({ name, args }, { views, signal }); if (r.action) actions.push(r.action); return r.result as any; };
@@ -74,9 +75,9 @@ export async function compute(question: string, views: Views, level: Level, sign
     const chips = rest.chips ?? [more ? 'Explique davantage' : '', simple ? 'Plus simplement' : '', offer ? 'Montre-moi' : ''].filter(Boolean);
     // when the reading of the question is shaky, the other likely meanings are one tap away
     if (confidence < 0.5 && review) for (const other of [first, second]) { const label = other && other !== intent ? MEANT[other] : undefined; if (label && !chips.includes(label)) chips.push(label); }
-    return { text, actions, known: true, ctx, ...rest, chips: chips.length ? chips : undefined };
+    return { text, actions, known: true, ctx, read: via ?? (score >= 0.3 ? intent : 'unclear'), ...rest, chips: chips.length ? chips : undefined };
   };
-  const unsure = (text: string): Facts => ({ text, actions, known: false, ctx: { ...past } });
+  const unsure = (text: string): Facts => ({ text, actions, known: false, ctx: { ...past }, read: /spécialisée/.test(text) ? 'offtopic' : 'unclear' });
   const show = (ply: number, arrows: string[], squares?: string[]): Command => ({ kind: 'show', ply, arrows, squares });
 
   const word = q.match(/\b(pion|cavalier|fou|tour|dame|reine|roi)\b/)?.[1];
@@ -86,7 +87,7 @@ export async function compute(question: string, views: Views, level: Level, sign
 
   // ---- outside chess
   const off = OFF.find(([r]) => r.test(q));
-  if (off && !/\b(echecs?|partie|coup|position|pion|cavalier|roi|dame|fou|ouverture|finale|variante|piece|prendre|gratuit)/.test(q)) { ctx.intent = 'offtopic'; return { text: off[1], actions, known: false, ctx }; }
+  if (off && !/\b(echecs?|partie|coup|position|pion|cavalier|roi|dame|fou|ouverture|finale|variante|piece|prendre|gratuit)/.test(q)) { ctx.intent = 'offtopic'; return { text: off[1], actions, known: false, ctx, read: 'offtopic' }; }
 
   // ---- short follow-ups take their subject from the conversation
   const words = q.split(' ').length;
@@ -111,6 +112,7 @@ export async function compute(question: string, views: Views, level: Level, sign
   const mine = /\b(mes|mon|ma|je|j ai)\b/.test(q) && !/comment (je |me )?(travaill|progress|gere|analys|reduire|mieux|sortir|choisir|eviter|mater|defendre|fais)|combien de temps|je (devrais|dois)|peut on/.test(q);
   const aboutScreen = /ce coup|cette partie|cette position|ici|la position|mon dernier/.test(q);
   const teach = (l: Lesson) => {
+    via = 'learn';
     Object.assign(ctx, { intent: 'lesson', lesson: l.id });
     const full = `${l.title}. ${l.short}`;
     return say(level === 'expert' ? `${full} ${l.more}` : `${full}\n${l.more}`, {
@@ -177,7 +179,7 @@ export async function compute(question: string, views: Views, level: Level, sign
   }
 
   if (exercise && !exercise.solved && (is('hint', 'why', 'best', 'whatif', 'more', 'mate', 'show', 'win', 'forcemate') || /indice|exercice|solution|marche/.test(q) || (past.intent === 'hint' && words <= 4))) {
-    ctx.intent = 'hint';
+    via = ctx.intent = 'hint';
     const first = `Thème : ${exercise.theme}. Regarde d’abord les échecs, les captures et les menaces.`;
     if (/solution|reponse/.test(q)) return say('Le bouton « Voir la solution » te la montre quand tu veux. Avant, je te propose un indice : ' + first);
     const again = exercise.wrong || exercise.hints || past.intent === 'hint';
@@ -359,6 +361,7 @@ export async function compute(question: string, views: Views, level: Level, sign
       const best = lineToSan(from, r.here.lines[0]?.pv ?? [], 1)[0], isBest = uci === r.here.lines[0]?.pv[0];
       const offer = show(plyOf(from), [uci]);
       actions.push({ label: `Voir ${san} sur l’échiquier`, command: offer });
+      via = 'whatif';
       Object.assign(ctx, { intent: 'whatif', fen: from, uci });
       return say([`${san} : ${verdict(Math.max(0, r.top - x.win), isBest, x.mates)} Évaluation après : ${formatScore(x.s)}.`, x.reply.length ? `Réponse attendue : ${x.reply.map(frSan).join(' ')}.` : '', best && !isBest ? `Stockfish préfère ${frSan(best)}.` : ''].filter(Boolean).join('\n'), { offer });
     }
@@ -371,6 +374,7 @@ export async function compute(question: string, views: Views, level: Level, sign
       const isBest = uci === r.here.lines[0]?.pv[0], best = lineToSan(from, r.here.lines[0]?.pv ?? [], 1)[0];
       const offer = show(plyOf(from), isBest || !best ? [uci] : [uci, r.here.lines[0].pv[0]]);
       actions.push({ label: `Voir ${san} sur l’échiquier`, command: offer });
+      via = 'whatif';
       Object.assign(ctx, { intent: 'whatif', fen: from, uci });
       return say(`Le meilleur coup de ${PIECE_FR[piece]} est ${san}. ${verdict(Math.max(0, r.top - x.win), isBest, x.mates)}${x.reply.length ? `\nRéponse attendue : ${x.reply.map(frSan).join(' ')}.` : ''}${best && !isBest ? `\nStockfish préfère ${frSan(best)}.` : ''}`, { offer });
     }
