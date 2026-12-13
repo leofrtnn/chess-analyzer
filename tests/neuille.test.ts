@@ -1,16 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { compute } from '../src/neuille/offline';
-import { unverifiedMoves } from '../src/neuille/prompt';
 import { merge } from '../src/neuille/chats';
 import { combine } from '../src/neuille/sync';
 import { parseReply, runTool, safe } from '../src/neuille/tools';
 import { clean, DEFAULTS } from '../src/prefs';
 import { cloud } from './cloud';
-
-test('a move the model made up is flagged, a given one is not', () => {
-  assert.deepEqual(unverifiedMoves('Joue Cf3 puis Dxh7, la case e4 est faible.', 'meilleur : Cf3'), ['Dxh7']);
-});
 
 test('without any model, the answer comes from the games and never from nowhere', async () => {
   const signal = new AbortController().signal;

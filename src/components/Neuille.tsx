@@ -1,7 +1,6 @@
 /** Neuille's chat, available on every page: a side panel on wide screens, a bottom sheet on phones. */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { answer, type Message } from '../neuille/agent';
-import { MODELS, adapter, choose, chosen, type ModelKey } from '../neuille/local';
 import { send, views, watch } from '../neuille/bus';
 import { loadChats, remove, upsert, type Store } from '../neuille/chats';
 import { syncNow } from '../neuille/sync';
@@ -21,7 +20,7 @@ function Reply({ text }: { text: string }) {
 
 function suggestions() {
   if (views.exercise) return views.exercise.solved ? ['Décompose cette combinaison.', 'Quel thème travailler ensuite ?', 'Fais-moi un bilan de mes exercices.'] : ['Explique-moi cet exercice.', 'Un indice, sans la solution.', 'Pourquoi mon coup ne marche pas ?'];
-  if (views.review) return ['Pourquoi ce coup est-il mauvais ?', 'Montre-moi les menaces adverses.', 'Qu’est-ce que je dois retenir de cette partie ?', 'Ai-je déjà eu une position proche ?'];
+  if (views.review) return ['Pourquoi ce coup est-il mauvais ?', 'Quel plan adopter ?', 'Montre-moi les menaces adverses.', 'Des pièces en prise ?', 'Qu’est-ce que je dois retenir de cette partie ?', 'Ai-je déjà eu une position proche ?'];
   if (views.app?.games.length) return ['Compare mes 30 dernières parties aux 30 précédentes.', 'Quelles sont mes faiblesses ?', 'Fais mon rapport de la semaine.', 'Propose-moi un objectif.'];
   return ['Comment progresser en finale ?', 'Explique-moi la fourchette.'];
 }
@@ -65,21 +64,15 @@ export function Neuille() {
   const [chatId, setChatId] = useState('');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState('');
-  const [gpu, setGpu] = useState<boolean | null>(null);
-  const [model, setModel] = useState<ModelKey | ''>(chosen);
-  const [partial, setPartial] = useState('');
   const [, redraw] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
-  // phones run out of memory on the larger models: only the light one is offered there
-  const offered = (Object.keys(MODELS) as ModelKey[]).filter((k) => k === 'light' || !matchMedia('(pointer: coarse)').matches);
   const chat = store.chats.find((c) => c.id === chatId);
   const messages = chat?.messages ?? [];
 
   useEffect(() => (open ? watch(() => redraw((n) => n + 1)) : undefined), [open]);
-  useEffect(() => { if (open && gpu === null) void adapter().then((a) => setGpu(!!a)); }, [open]);
   useEffect(() => { document.documentElement.classList.toggle('neuille-open', open); return () => document.documentElement.classList.remove('neuille-open'); }, [open]);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, busy, partial, open]);
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, busy, open]);
   useEffect(() => {
     void syncNow();
     const synced = () => setStore(loadChats());
@@ -100,12 +93,12 @@ export function Neuille() {
     abort.current = controller;
     setBusy('Neuille réfléchit…');
     try {
-      keep([...history, await answer(messages, q, prefs.level, controller.signal, setBusy, setPartial)]);
+      keep([...history, await answer(messages, q, prefs.level, controller.signal)]);
       void syncNow();
     } catch (e) {
       const stopped = (e as Error).name === 'AbortError';
       keep([...history, { role: 'assistant', text: stopped ? 'Réponse interrompue.' : (e as Error).message, error: true }]);
-    } finally { setBusy(''); setPartial(''); }
+    } finally { setBusy(''); }
   };
 
   if (!open) return <button className="neuille-fab" aria-label="Parler à Neuille" onClick={() => setOpen(true)}><Mascot mood="logo" size={44} /></button>;
@@ -134,22 +127,13 @@ export function Neuille() {
       ) : (
         <>
           <div className="flex-1 space-y-2 overflow-y-auto p-2 text-sm" aria-live="polite">
-            {!model && gpu !== null && (
-              <div className="rounded-xl border border-edge p-2 text-xs text-zinc-300">
-                {gpu ? <>Je réponds en mode calculé : sûr et instantané. Pour discuter librement, active l’IA sur cet appareil (gratuite, sans limite). Le premier téléchargement est lourd, préfère le Wi-Fi.
-                  <span className="mt-1.5 flex flex-wrap gap-1">{offered.map((k) => <button key={k} className="btn !py-1 !text-xs" onClick={() => { choose(k); setModel(k); }}>{MODELS[k].label} · {MODELS[k].size}</button>)}</span></>
-                  : !isSecureContext ? <>L’IA libre demande une adresse sécurisée. <a className="text-electric underline" href={`https://${location.host}/${location.hash}`}>Ouvrir en https</a>. En attendant, je réponds à partir de Stockfish et de tes parties.</>
-                  : 'Cet appareil ne peut pas faire tourner l’IA : je réponds à partir de Stockfish et de tes parties.'}
-              </div>
-            )}
-            {!messages.length && <p className="text-zinc-400">Salut ! Pose-moi une question sur ce que tu regardes. {model ? 'L’IA tourne sur ton appareil et peut se tromper : Stockfish fait foi. Elle se charge à ta première question.' : 'Tes questions restent sur ton appareil.'}</p>}
+            {!messages.length && <p className="text-zinc-400">Salut ! Je suis l’IA d’échecs de NeuilleChess : rien à installer, aucune limite. Tes questions restent sur ton appareil.</p>}
             {messages.map((m, i) => (
               <div key={i} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'ml-auto bg-violet text-white' : m.error ? 'border border-rose-500/60' : 'bg-raised'}`}>
                 {m.role === 'assistant' ? <Reply text={m.text} /> : m.text}
                 {m.actions && <div className="mt-2 flex flex-wrap gap-1">{m.actions.map((a, j) => <button key={j} className="btn !py-1 !text-xs" onClick={() => { if ('hash' in a) location.hash = a.hash.slice(1); else send(a.command); if (innerWidth < 1024 && !('hash' in a)) document.getElementById('board')?.scrollIntoView({ block: 'start' }); }}>▶ {a.label}</button>)}</div>}
               </div>
             ))}
-            {partial && <div className="max-w-[92%] whitespace-pre-wrap rounded-2xl bg-raised px-3 py-2">{partial}</div>}
             {busy && <p className="animate-pulse text-zinc-400" role="status">{busy}</p>}
             <div ref={bottom} />
           </div>
@@ -161,7 +145,6 @@ export function Neuille() {
             </form>
             <label className="mt-1 flex items-center gap-1 text-xs text-zinc-500">Niveau
               <select className="field !py-0.5 !text-xs" value={prefs.level} onChange={(e) => setPrefs({ level: e.target.value as Level })}><option value="simple">Débutant</option><option value="strategic">Intermédiaire</option><option value="expert">Expert</option></select>
-              {(model || gpu) && <><span className="ml-2">IA</span><select aria-label="Modèle d’IA" className="field !py-0.5 !text-xs" value={model} onChange={(e) => { const v = e.target.value as ModelKey | ''; choose(v); setModel(v); }}><option value="">Désactivée</option>{offered.map((k) => <option key={k} value={k}>{MODELS[k].label}</option>)}</select></>}
             </label>
           </div>
         </>

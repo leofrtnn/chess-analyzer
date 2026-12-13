@@ -1,4 +1,4 @@
-// Neuille chat (computed answers, then a stand-in for the in-browser model), its actions on the board, board appearance, and the sync code across two devices.
+// Neuille chat (her own AI, with nothing to download), its actions on the board, board appearance, and the sync code across two devices.
 // Needs dist on :5173 (with the fake engine) and tests/e2e/cloud-server.ts on :8787.
 const { chromium } = require('playwright');
 const now = Math.floor(Date.now() / 1000);
@@ -36,7 +36,7 @@ const send = async (page, text) => { await page.fill('input[aria-label="Message 
     await page.click('button:has-text("Analyser") >> nth=-1');
     await page.waitForSelector('text=Demander à Neuille', { timeout: 30000 });
     await page.click('button:has-text("Demander à Neuille")');
-    await page.waitForSelector('text=Pose-moi une question');
+    await page.waitForSelector('text=rien à installer');
     await send(page, 'Montre-moi la menace');
     await page.click('button:has-text("Dessiner les flèches")');
     must(await page.locator('#board [data-arrow]').count() >= 1, name + ' arrow drawn by Neuille');
@@ -87,18 +87,24 @@ const send = async (page, text) => { await page.fill('input[aria-label="Message 
       await other.waitForSelector('button[aria-pressed="true"]:has-text("Violet NeuilleChess")');
     }
   }
-  // the in-browser model, stood in by a fake library and a fake graphics card
+  // her own AI in the page: typed freely, a named move, a follow-up, and nothing fetched from outside
   const ai = await device(browser, { width: 390, height: 844 });
-  await ai.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => ({ features: new Set() }) } }));
-  await ai.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' },
-    body: `export async function CreateMLCEngine(id){ return { interruptGenerate(){}, chat:{completions:{ async create(){ return (async function*(){ for (const c of ['<think>x</think>', 'Réponse du modèle ' + id, ' puis Dxa8.']) yield { choices:[{delta:{content:c}}] }; })(); } } } }; }` }));
+  const outside = [];
+  ai.on('request', (r) => { if (/jsdelivr|huggingface|mlc-ai/.test(r.url())) outside.push(r.url()); });
   await ai.goto('http://localhost:5173/#/tester/games');
-  await ai.click('button[aria-label="Parler à Neuille"]');
-  await ai.click('aside button:has-text("Standard (conseillé)")');
-  await send(ai, 'Explique la fourchette');
-  await ai.waitForSelector('text=Réponse du modèle Qwen3.5-2B-q4f32_1-MLC');
-  await ai.waitForSelector('text=Non vérifié par Stockfish : Dxa8');
+  await ai.click('li.game-card button:has-text("Analyser") >> nth=-1');
+  await ai.waitForSelector('text=Demander à Neuille', { timeout: 30000 });
+  await ai.click('button:has-text("Demander à Neuille")');
+  await send(ai, 'et si je joue e4 ?');
+  await ai.waitForSelector('button:has-text("Voir e4 sur l’échiquier")');
+  await send(ai, 'quel plan ici stp');
+  await ai.waitForSelector('text=Idées pour toi');
+  await send(ai, 'c’est quoi un clouage');
+  await ai.waitForSelector('aside >> text=Un clouage immobilise');
+  await send(ai, 'des pièces en prise ?');
+  await ai.waitForSelector('aside >> text=Chez l’adversaire');
   await ai.screenshot({ path: '/tmp/shots/mobile-v6-ai.png' });
+  must(!outside.length, 'no model download: ' + outside[0]);
   console.log('V6', errors.length ? errors : 'OK');
   await browser.close();
 })().catch((e) => { console.error(e.message.slice(0, 600), errors); process.exit(1); });

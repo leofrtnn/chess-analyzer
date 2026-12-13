@@ -42,13 +42,12 @@ Limits: analyses are computed in visitors' browsers, so the server can check tha
 that its scores are genuine. PGN imports are never sent. Without the secrets, analyses stay in the browser; the
 *Importer* page can save them to a file and restore them.
 
-## Neuille, the coach (free, no server, no quota)
-Neuille first computes the certain facts in the browser (Stockfish, the player's games) and answers from them on any
-device. On a device with WebGPU the player can also turn on a language model that runs locally
-([WebLLM](https://github.com/mlc-ai/web-llm), loaded from jsDelivr; model files from Hugging Face, about 1 to 4 GB, then
-cached): it words those facts and keeps the conversation. No key, no message limit, nothing to pay. Small models make
-mistakes: piece moves they write that were not given to them are flagged. The optional Cloudflare Worker above only
-adds a personal sync code for settings and conversations.
+## Neuille, the coach (her own AI, no model to download, no limit)
+Everything is written in this repository and runs in the page. `src/neuille/brain.ts` is a small text classifier that
+learns from example sentences when the page opens. `offline.ts` then computes the answer from Stockfish, the board
+(`look.ts`), the player's games and the lessons in `knowledge.ts`. No language model, no key, no quota, nothing to pay.
+It only talks about chess, and says so when it does not understand. The optional Cloudflare Worker above only adds a
+personal sync code for settings and conversations.
 
 ## Optional server (shared database, background workers, global statistics)
 GitHub Pages only serves static files, so the server needs its own host (a small VPS or any container host)
