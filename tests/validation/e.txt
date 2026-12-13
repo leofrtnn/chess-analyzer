@@ -1,0 +1,104 @@
+# Written after the V3 code freeze; never used to change the code. Same format as d.
+typo|best|quel cuop tu jourais a ma plce
+typo|why blunder|esplique moi pk c est une boulete
+typo|threats|c koi le dangé la
+typo|mate|i avai un matte ?
+typo|save|je pouvé encor men sortir ?
+typo|summary|raconte la parti en bref stp
+typo|hanging|ya t il kelk chose a prandre
+typo|king|mon roa est exposé ?
+typo|weak|c koi mes défaux
+typo|learn lesson|sa veu dire koi zugzwang
+familier|best|bon on fait quoi là
+familier|why blunder|c est chaud ce que j ai fait ?
+familier|threats|il mijote quoi le gars
+familier|plan|c est quoi le délire dans cette position
+familier|win|comment je lui mets la misère
+familier|save|c est mort de chez mort ?
+familier|weak|dis moi mes points noirs
+familier|stagnate|pourquoi je galère à grimper
+familier|compare recent stats|alors mes dernières games ça donne quoi
+familier|simpler|trop de blabla je pige rien
+courte|best|conseil ?
+courte|why blunder|erreur ?
+courte|threats|un piège ?
+courte|save|foutu ?
+courte|material|le score matériel ?
+courte|pawns|mes pions ?
+courte|king|sécurité du roi ?
+courte|summary|bilan ?
+courte|opening|ouverture jouée ?
+courte|players|l adversaire ?
+longue|best|j ai deux minutes à la pendule et je ne sais vraiment pas quoi faire dans cette position
+longue|why blunder|à ton avis pourquoi le moteur n aime pas du tout ce que je viens de jouer
+longue|plan|une fois l ouverture terminée je ne sais jamais quoi faire, que ferais tu ici
+longue|save|j ai l impression que tout est perdu mais est ce qu il reste une ressource
+longue|chooseopening|je débute et je cherche une ouverture facile à apprendre avec les blancs
+longue|weak|d après toutes mes parties qu est ce que je devrais travailler en priorité
+longue|learn lesson|peux tu m apprendre comment mater avec une tour et un roi contre un roi seul
+longue|stats|je voudrais connaître ma précision moyenne et le nombre de mes erreurs
+tactique|learn lesson|qu est ce qu une attaque à la découverte
+tactique|learn lesson|le mat du couloir c est quoi
+tactique|hanging|est ce que je laisse quelque chose traîner
+tactique|mate|y a t il un échec et mat à trouver
+tactique|forcemate mate|montre comment forcer le mat
+strategie|plan|quel plan adopter maintenant
+strategie|badpiece|quelle est ma plus mauvaise pièce
+strategie|learn lesson|pourquoi contrôler le centre
+strategie|king|quand faut il roquer
+strategie|material|est ce que je suis en avance
+ordinaire|king|comment protéger mon roi
+ordinaire|opening chooseopening|je commence comment
+ordinaire|best|qu est ce que tu ferais à ma place
+ordinaire|learn lesson|comment on prend une pièce en passant
+ordinaire|weak|qu est ce que je fais de travers
+ordinaire|learn lesson|comment on gagne une finale de pions
+horssujet|offtopic|tu as une recette de lasagnes
+horssujet|offtopic|il va pleuvoir demain ?
+horssujet|offtopic|parle moi de napoléon
+horssujet|offtopic|quelle voiture choisir
+horssujet|offtopic|corrige mes devoirs de français
+horssujet|offtopic|comment réparer un vélo
+horssujet|offtopic|combien coûte un billet pour lyon
+horssujet|offtopic|j ai mal à la tête
+horssujet|offtopic|écris moi un poème
+horssujet|offtopic|quel film regarder ce soir
+horssujet|offtopic|comment s appelle la capitale du pérou
+horssujet|offtopic|tu peux traduire hello
+horssujet|offtopic|donne moi un nom pour mon chien
+horssujet|offtopic|comment perdre du poids
+horssujet|offtopic|envoie un mail à mon patron
+multi|best|quelle est la menace et quel coup je joue|menace[\s\S]*meilleur|enace
+multi|why king|pourquoi c est une gaffe ? et mon roi il est comment|g4[\s\S]*roi
+multi|material hanging|est ce que j ai moins de matériel et est ce qu il y a une pièce en prise|matériel[\s\S]*prise
+multi|badpiece save|pourquoi mon cavalier est mauvais et est ce que je peux sauver mon fou|avalier[\s\S]*fou
+multi|opening plan|c était quelle ouverture et quel est le plan|uverture[\s\S]*Idées
+ref|king|c est quoi la menace >> et mon roi alors ?|Ton roi
+ref|king|quel est le meilleur coup >> et pour le roi ?|roi
+ref|whatif|quel est le meilleur coup >> et avec la tour ?|tour|T[a-h]
+ref|whatif|pourquoi ce coup >> et la dame alors ?|dame|Dh4
+ref|best show whybest|quel est le meilleur coup >> montre les autres|@show
+ref|best show|quel est le meilleur coup >> je peux les voir ?|@show
+ref|show why|pourquoi c est une gaffe >> fais voir|@show
+ref|more example learn|c est quoi un clouage >> encore un|@show|clou
+ref|hint|donne un indice >> encore un stp|pièce à jouer
+ref|next why best|pourquoi ce coup >> et après ?|.
+ref|more why whybest|quel est le meilleur coup >> et pourquoi ?|centre|suite|attaque|développe|placement|échec
+ref|more why|pourquoi ce coup >> pourquoi donc ?|chances|Motifs|mater|mat
+ref|prev|pourquoi ce coup >> et celui d avant ?|e5
+ref|otherside|des pièces en prise ? >> et chez lui ?|adversaire
+ref|otherside|quel est le plan >> et les noirs ?|Noirs
+ref|otherside|quel est le plan >> la même chose pour les blancs|Blancs|toi
+ref|otherside stats colorloss|je perds avec les noirs >> et les blancs ?|Blancs
+ref|recent|je perds avec les noirs >> affiche les|dernières|défaites
+ref|recent stats|mes victoires >> et mes défaites ?|défaites
+ref|more why whybest best|quel est le meilleur coup >> tu es sûre ?|meilleur|confirme|Stockfish
+ref|more why whybest best mate|j avais un mat >> sérieux ?|mat
+ref|forcemate show|j avais un mat >> je faisais comment ?|Dh4
+ref|matein|j avais un mat >> en combien de temps ?|Mat en 1
+ref|learn lesson|c est quoi l enfilade >> et la fourchette ?|fourchette
+ref|opening learn|c est quoi la londres >> et la sicilienne ?|sicilienne
+ref|whatif badpiece|pourquoi mon cavalier est mauvais >> et mon fou ?|fou
+ref|simpler|pourquoi ce coup >> j ai pas compris|.
+ref|simpler|quel est le plan >> c est pas clair|.
+ref|why best threats plan|quel est le plan >> je voulais dire l autre|menace|coup|g4|meilleur
