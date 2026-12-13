@@ -1,39 +1,34 @@
-/** One question: ask the model, run the reading tools it requests (twice at most), collect its actions. */
-import { apiUrl } from '../library/server';
+/**
+ * One question: the certain facts are computed first; the model in the browser, when the player turned it on,
+ * words them and keeps the conversation. Without it, the facts are the answer.
+ */
 import type { Level } from '../prefs';
 import { views } from './bus';
-import { contextOf, parseReply, runTool, type Action } from './tools';
+import { chosen, generate, isReady, load, type Chat } from './local';
+import { compute } from './offline';
+import { systemPrompt, unverifiedMoves } from './prompt';
+import { contextOf, type Action } from './tools';
 
-export interface Turn { role: 'user' | 'assistant' | 'tool'; text: string; }
 export interface Message { role: 'user' | 'assistant'; text: string; actions?: Action[]; error?: boolean; }
 
-export async function aiAvailable(): Promise<boolean> {
-  const url = await apiUrl();
-  if (!url) return false;
-  try { return !!((await (await fetch(`${url}/api/health`)).json()) as { ai?: boolean }).ai; } catch { return false; }
-}
-
-async function model(turns: Turn[], level: Level, context: unknown, signal: AbortSignal): Promise<string> {
-  const res = await fetch(`${await apiUrl()}/api/coach`, { method: 'POST', signal, headers: { 'content-type': 'application/json' }, body: JSON.stringify({ level, context, turns }) });
-  const body = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
-  if (!res.ok || !body.text) throw new Error(body.error ?? 'Neuille ne répond pas, réessaie dans un instant.');
-  return body.text;
-}
-
-export async function answer(history: Message[], question: string, level: Level, signal: AbortSignal, onStep: (label: string) => void): Promise<Message> {
-  const turns: Turn[] = [...history.filter((m) => !m.error).slice(-8).map((m): Turn => ({ role: m.role, text: m.text.slice(0, 1200) })), { role: 'user', text: question.slice(0, 1000) }];
-  const context = contextOf(views), actions: Action[] = [];
-  for (let round = 0; ; round++) {
-    onStep(round ? 'Neuille vérifie tes données…' : 'Neuille réfléchit…');
-    const reply = await model(turns, level, context, signal);
-    const { text, calls } = parseReply(reply);
-    const results: string[] = [];
-    for (const call of calls) {
-      const out = await runTool(call, { views, signal });
-      if (out.action) actions.push(out.action);
-      else results.push(`${call.name} : ${out.refused ?? JSON.stringify(out.result)}`);
-    }
-    if (!results.length || round === 2) return { role: 'assistant', text: text || (actions.length ? 'Voilà ce que je peux te montrer :' : 'Je n’ai pas réussi à répondre avec les données disponibles.'), actions: actions.length ? actions.slice(0, 5) : undefined };
-    turns.push({ role: 'assistant', text: reply.slice(0, 1500) }, { role: 'tool', text: results.join('\n') });
+export async function answer(history: Message[], question: string, level: Level, signal: AbortSignal, onStep: (label: string) => void, onText: (sofar: string) => void): Promise<Message> {
+  onStep('Neuille vérifie tes données…');
+  const facts = await compute(question, views, level, signal);
+  const computed: Message = { role: 'assistant', text: facts.text, actions: facts.actions.length ? facts.actions.slice(0, 5) : undefined };
+  const model = chosen();
+  if (!model) return computed;
+  try {
+    if (!isReady(model)) await load(model, onStep);
+    onStep('Neuille réfléchit…');
+    const data = `DONNÉES :\n${JSON.stringify(contextOf(views)).slice(0, 3500)}\n\nFAITS VÉRIFIÉS :\n${facts.known ? facts.text : 'aucun calcul spécifique pour cette question'}`;
+    const past = history.filter((m) => !m.error).slice(-6).map((m) => ({ role: m.role, content: m.text.slice(0, 600) }));
+    const messages: Chat = [{ role: 'system', content: `${systemPrompt(level)}\n\n${data}` }, ...past, { role: 'user', content: question.slice(0, 1000) }];
+    const text = await generate(messages, signal, onText);
+    if (!text) return computed;
+    const unsure = unverifiedMoves(text, data + question);
+    return { ...computed, text: unsure.length ? `${text}\n\n⚠ Non vérifié par Stockfish : ${unsure.join(', ')}. Fie-toi aux faits calculés :\n${facts.text}` : text };
+  } catch (e) {
+    if ((e as Error).name === 'AbortError') throw e;
+    return { ...computed, text: `${facts.text}\n\n(L’IA locale n’a pas pu démarrer : ${(e as Error).message.slice(0, 160)} Je réponds en mode calculé.)` };
   }
 }

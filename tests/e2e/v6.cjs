@@ -1,4 +1,4 @@
-// Neuille chat (with a stand-in model), its actions on the board, board appearance, and the sync code across two devices.
+// Neuille chat (computed answers, then a stand-in for the in-browser model), its actions on the board, board appearance, and the sync code across two devices.
 // Needs dist on :5173 (with the fake engine) and tests/e2e/cloud-server.ts on :8787.
 const { chromium } = require('playwright');
 const now = Math.floor(Date.now() / 1000);
@@ -40,10 +40,10 @@ const send = async (page, text) => { await page.fill('input[aria-label="Message 
     await send(page, 'Montre-moi la menace');
     await page.click('button:has-text("Dessiner les flèches")');
     must(await page.locator('#board [data-arrow]').count() >= 1, name + ' arrow drawn by Neuille');
-    await send(page, 'va au coup trois');
+    await send(page, 'Qu’est-ce que je dois retenir de cette partie ?');
     await page.click('button:has-text("Aller au coup 2. g4")');
     await send(page, 'Compare mes parties');
-    await page.waitForSelector('text=D\'après tes données', { timeout: 10000 });
+    await page.waitForSelector('aside >> text=dernières parties contre', { timeout: 10000 });
     await page.screenshot({ path: `/tmp/shots/${name}-v6-chat.png` });
     if (name === 'mobile') {
       const board = await page.locator('#board svg[aria-label^="Échiquier"]').boundingBox(), panel = await page.locator('aside[aria-label="Discussion avec Neuille"]').boundingBox();
@@ -57,7 +57,7 @@ const send = async (page, text) => { await page.fill('input[aria-label="Message 
     await page.click('button[aria-label="Parler à Neuille"]');
     await page.click('aside button:has-text("Historique")');
     await page.click('aside button:has-text("Montre-moi la menace")');
-    await page.waitForSelector('aside >> text=Voici la menace.');
+    await page.waitForSelector('aside >> text=Montre-moi la menace');
     await page.click('button[aria-label="Fermer Neuille"]');
 
     // appearance: instant, then remembered
@@ -87,6 +87,18 @@ const send = async (page, text) => { await page.fill('input[aria-label="Message 
       await other.waitForSelector('button[aria-pressed="true"]:has-text("Violet NeuilleChess")');
     }
   }
+  // the in-browser model, stood in by a fake library and a fake graphics card
+  const ai = await device(browser, { width: 390, height: 844 });
+  await ai.addInitScript(() => Object.defineProperty(navigator, 'gpu', { value: { requestAdapter: async () => ({ features: new Set() }) } }));
+  await ai.route('https://cdn.jsdelivr.net/**', (r) => r.fulfill({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' },
+    body: `export async function CreateMLCEngine(id){ return { interruptGenerate(){}, chat:{completions:{ async create(){ return (async function*(){ for (const c of ['<think>x</think>', 'Réponse du modèle ' + id, ' puis Dxa8.']) yield { choices:[{delta:{content:c}}] }; })(); } } } }; }` }));
+  await ai.goto('http://localhost:5173/#/tester/games');
+  await ai.click('button[aria-label="Parler à Neuille"]');
+  await ai.click('aside button:has-text("Standard (conseillé)")');
+  await send(ai, 'Explique la fourchette');
+  await ai.waitForSelector('text=Réponse du modèle Qwen3.5-2B-q4f32_1-MLC');
+  await ai.waitForSelector('text=Non vérifié par Stockfish : Dxa8');
+  await ai.screenshot({ path: '/tmp/shots/mobile-v6-ai.png' });
   console.log('V6', errors.length ? errors : 'OK');
   await browser.close();
 })().catch((e) => { console.error(e.message.slice(0, 600), errors); process.exit(1); });

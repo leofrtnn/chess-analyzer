@@ -26,7 +26,7 @@ After deploying, analyze one game and check the engine name under "How moves are
 available to every visitor and every device. To switch it on:
 
 1. Create a free account on cloudflare.com and open **Workers & Pages** once (this registers your `workers.dev` name).
-2. Create an API token (My Profile → API Tokens → template **Edit Cloudflare Workers**, then add the permissions **Account · D1 · Edit** and **Account · Workers AI · Read**).
+2. Create an API token (My Profile → API Tokens → template **Edit Cloudflare Workers**, then add the permission **Account · D1 · Edit**).
 3. In the GitHub repository: Settings → Secrets and variables → Actions, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 4. Actions → *Deploy to GitHub Pages* → Run workflow.
 
@@ -34,13 +34,13 @@ Limits: analyses are computed in visitors' browsers, so the server can check tha
 that its scores are genuine. PGN imports are never sent. Without the secrets, analyses stay in the browser; the
 *Importer* page can save them to a file and restore them.
 
-## Neuille, the conversational coach
-The same Worker runs `server-cf/coach.ts`: Workers AI (Llama 4 Scout by default, `COACH_MODEL` to change it) on the
-free daily allowance, limited to 40 questions per visitor and 250 per day for the whole site. No key reaches the
-browser; the instructions are written on the server; game data is sent as data, and the model can only use the tools
-listed there, whose arguments the app checks. Questions and the game data they need go to Cloudflare. Without the
-setup above the chat says it is off, and the weekly summary (computed in the browser) still works. A personal sync
-code carries settings and conversations between devices; only its hash is stored, next to the unencrypted data.
+## Neuille, the coach (free, no server, no quota)
+Neuille first computes the certain facts in the browser (Stockfish, the player's games) and answers from them on any
+device. On a device with WebGPU the player can also turn on a language model that runs locally
+([WebLLM](https://github.com/mlc-ai/web-llm), loaded from jsDelivr; model files from Hugging Face, about 1 to 4 GB, then
+cached): it words those facts and keeps the conversation. No key, no message limit, nothing to pay. Small models make
+mistakes: piece moves they write that were not given to them are flagged. The optional Cloudflare Worker above only
+adds a personal sync code for settings and conversations.
 
 ## Optional server (shared database, background workers, global statistics)
 GitHub Pages only serves static files, so the server needs its own host (a small VPS or any container host)

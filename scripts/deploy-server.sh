@@ -7,7 +7,7 @@ id_of() { $wrangler d1 list --json | node -e 'let s="";process.stdin.on("data",d
 id=$(id_of)
 if [ -z "$id" ]; then $wrangler d1 create neuillechess; id=$(id_of); fi
 cat > wrangler.json <<EOF
-{ "name": "neuillechess-api", "main": "server-cf/worker.ts", "compatibility_date": "2026-01-01", "workers_dev": true, "ai": { "binding": "AI" },
+{ "name": "neuillechess-api", "main": "server-cf/worker.ts", "compatibility_date": "2026-01-01", "workers_dev": true,
   "d1_databases": [{ "binding": "DB", "database_name": "neuillechess", "database_id": "$id" }] }
 EOF
 $wrangler deploy

@@ -1,6 +1,7 @@
 /** Neuille's chat, available on every page: a side panel on wide screens, a bottom sheet on phones. */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { aiAvailable, answer, type Message } from '../neuille/agent';
+import { answer, type Message } from '../neuille/agent';
+import { MODELS, adapter, choose, chosen, type ModelKey } from '../neuille/local';
 import { send, views, watch } from '../neuille/bus';
 import { loadChats, remove, upsert, type Store } from '../neuille/chats';
 import { syncNow } from '../neuille/sync';
@@ -56,7 +57,9 @@ export function Neuille() {
   const [chatId, setChatId] = useState('');
   const [draft, setDraft] = useState('');
   const [busy, setBusy] = useState('');
-  const [ai, setAi] = useState<boolean | null>(null);
+  const [gpu, setGpu] = useState<boolean | null>(null);
+  const [model, setModel] = useState<ModelKey | ''>(chosen);
+  const [partial, setPartial] = useState('');
   const [, redraw] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
@@ -64,9 +67,9 @@ export function Neuille() {
   const messages = chat?.messages ?? [];
 
   useEffect(() => (open ? watch(() => redraw((n) => n + 1)) : undefined), [open]);
-  useEffect(() => { if (open && ai === null) void aiAvailable().then(setAi); }, [open]);
+  useEffect(() => { if (open && gpu === null) void adapter().then((a) => setGpu(!!a)); }, [open]);
   useEffect(() => { document.documentElement.classList.toggle('neuille-open', open); return () => document.documentElement.classList.remove('neuille-open'); }, [open]);
-  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, busy, open]);
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }); }, [messages.length, busy, partial, open]);
   useEffect(() => {
     void syncNow();
     const synced = () => setStore(loadChats());
@@ -77,7 +80,7 @@ export function Neuille() {
 
   const ask = async (question: string) => {
     const q = question.trim();
-    if (!q || busy || !ai) return;
+    if (!q || busy) return;
     setDraft('');
     const id = chat?.id ?? `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
     const history: Message[] = [...messages, { role: 'user', text: q }];
@@ -87,12 +90,12 @@ export function Neuille() {
     abort.current = controller;
     setBusy('Neuille réfléchit…');
     try {
-      keep([...history, await answer(messages, q, prefs.level, controller.signal, setBusy)]);
+      keep([...history, await answer(messages, q, prefs.level, controller.signal, setBusy, setPartial)]);
       void syncNow();
     } catch (e) {
       const stopped = (e as Error).name === 'AbortError';
       keep([...history, { role: 'assistant', text: stopped ? 'Réponse interrompue.' : (e as Error).message, error: true }]);
-    } finally { setBusy(''); }
+    } finally { setBusy(''); setPartial(''); }
   };
 
   if (!open) return <button className="neuille-fab" aria-label="Parler à Neuille" onClick={() => setOpen(true)}><Mascot mood="logo" size={44} /></button>;
@@ -118,25 +121,33 @@ export function Neuille() {
       ) : (
         <>
           <div className="flex-1 space-y-2 overflow-y-auto p-2 text-sm" aria-live="polite">
-            {ai === false && <div className="rounded-xl border border-amber-400/60 p-2 text-amber-100">L’IA de Neuille n’est pas encore activée sur ce site (voir « Shared analyses (Cloudflare, free) » dans le README). Le bilan calculé à partir de tes parties reste disponible dans l’onglet « Bilan ».</div>}
-            {!messages.length && ai !== false && <p className="text-zinc-400">Salut ! Pose-moi une question sur ce que tu regardes. Je ne cite que tes vraies données, et je peux me tromper dans mes explications : Stockfish fait foi. Tes questions et les données de la partie passent par Cloudflare.</p>}
+            {!model && gpu !== null && (
+              <div className="rounded-xl border border-edge p-2 text-xs text-zinc-300">
+                {gpu ? <>Je réponds en mode calculé : sûr et instantané. Pour discuter librement, active l’IA sur cet appareil (gratuite, sans limite). Le premier téléchargement est lourd, préfère le Wi-Fi.
+                  <span className="mt-1.5 flex flex-wrap gap-1">{(Object.keys(MODELS) as ModelKey[]).map((k) => <button key={k} className="btn !py-1 !text-xs" onClick={() => { choose(k); setModel(k); }}>{MODELS[k].label} · {MODELS[k].size}</button>)}</span></>
+                  : 'Cet appareil ne peut pas faire tourner l’IA : je réponds à partir de Stockfish et de tes parties.'}
+              </div>
+            )}
+            {!messages.length && <p className="text-zinc-400">Salut ! Pose-moi une question sur ce que tu regardes. {model ? 'L’IA tourne sur ton appareil et peut se tromper : Stockfish fait foi. Elle se charge à ta première question.' : 'Tes questions restent sur ton appareil.'}</p>}
             {messages.map((m, i) => (
               <div key={i} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'ml-auto bg-violet text-white' : m.error ? 'border border-rose-500/60' : 'bg-raised'}`}>
                 {m.text}
                 {m.actions && <div className="mt-2 flex flex-wrap gap-1">{m.actions.map((a, j) => <button key={j} className="btn !py-1 !text-xs" onClick={() => { if ('hash' in a) location.hash = a.hash.slice(1); else send(a.command); if (innerWidth < 1024 && !('hash' in a)) document.getElementById('board')?.scrollIntoView({ block: 'start' }); }}>▶ {a.label}</button>)}</div>}
               </div>
             ))}
+            {partial && <div className="max-w-[92%] whitespace-pre-wrap rounded-2xl bg-raised px-3 py-2">{partial}</div>}
             {busy && <p className="animate-pulse text-zinc-400" role="status">{busy}</p>}
             <div ref={bottom} />
           </div>
           <div className="border-t border-edge p-2">
-            {!busy && ai && <div className="mb-1.5 flex gap-1 overflow-x-auto">{[...suggestions(), ...(messages.length ? ['Explique davantage.'] : [])].map((s) => <button key={s} className="btn shrink-0 !py-1 !text-xs" onClick={() => ask(s)}>{s}</button>)}</div>}
+            {!busy && <div className="mb-1.5 flex gap-1 overflow-x-auto">{[...suggestions(), ...(messages.length ? ['Explique davantage.'] : [])].map((s) => <button key={s} className="btn shrink-0 !py-1 !text-xs" onClick={() => ask(s)}>{s}</button>)}</div>}
             <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); void ask(draft); }}>
               <input className="field min-w-0 flex-1" aria-label="Message pour Neuille" placeholder="Écris à Neuille…" value={draft} maxLength={1000} onChange={(e) => setDraft(e.target.value)} />
-              {busy ? <button type="button" className="btn" onClick={() => abort.current?.abort()}>Arrêter</button> : <button className="btn btn-primary" disabled={!draft.trim() || !ai}>Envoyer</button>}
+              {busy ? <button type="button" className="btn" onClick={() => abort.current?.abort()}>Arrêter</button> : <button className="btn btn-primary" disabled={!draft.trim()}>Envoyer</button>}
             </form>
             <label className="mt-1 flex items-center gap-1 text-xs text-zinc-500">Niveau
               <select className="field !py-0.5 !text-xs" value={prefs.level} onChange={(e) => setPrefs({ level: e.target.value as Level })}><option value="simple">Débutant</option><option value="strategic">Intermédiaire</option><option value="expert">Expert</option></select>
+              {(model || gpu) && <><span className="ml-2">IA</span><select aria-label="Modèle d’IA" className="field !py-0.5 !text-xs" value={model} onChange={(e) => { const v = e.target.value as ModelKey | ''; choose(v); setModel(v); }}><option value="">Désactivée</option>{(Object.keys(MODELS) as ModelKey[]).map((k) => <option key={k} value={k}>{MODELS[k].label}</option>)}</select></>}
             </label>
           </div>
         </>
