@@ -138,3 +138,9 @@ export async function recentRows(limit = 5): Promise<Row[]> {
 
 export const readList = (name: string): string[] => { try { return JSON.parse(localStorage.getItem(name) ?? '[]'); } catch { return []; } };
 export const writeList = (name: string, v: string[]) => { try { localStorage.setItem(name, JSON.stringify(v)); } catch { /* ignore */ } };
+
+export async function allData(): Promise<{ rows: Row[]; results: { fp: string; analysis: Analysis }[] }> {
+  try {
+    return { rows: (await done((await store('library')).getAll())) as Row[], results: (await done((await store('results')).getAll())) as { fp: string; analysis: Analysis }[] };
+  } catch { return { rows: [...fallback.library.values()] as Row[], results: [...fallback.results.values()] as { fp: string; analysis: Analysis }[] }; }
+}

@@ -1,6 +1,6 @@
 /**
  * NEUILLE, the NeuilleChess mascot. Original vector artwork. Every pose shares the same head and clothes: wild hair,
- * round gold glasses taped at the bridge, tired eyes, a crooked smile, an oversized violet hoodie, headphones around
+ * thick-rimmed gold glasses with tinted lenses, taped at the bridge, tired eyes, a crooked smile, an oversized violet hoodie, headphones around
  * the neck and his lucky pawn, which never leaves him.
  */
 export type Mood = 'neutral' | 'thinking' | 'happy' | 'surprised' | 'sad' | 'frustrated' | 'focused' | 'proud' | 'teacher' | 'celebrate' | 'analysis' | 'logo' | 'avatar';
@@ -92,11 +92,20 @@ function Head({ mood }: { mood: Mood }) {
       <g fill={SKIN_DARK}>{[[63, 128], [70, 132], [132, 131], [139, 127]].map(([x, y]) => <circle key={`${x}-${y}`} cx={x} cy={y} r="1.8" />)}</g>
       <path d="M92 149l1 3M100 151v3M108 149l-1 3" stroke={SKIN_DARK} strokeWidth="2.5" strokeLinecap="round" />
       <Face mood={mood} />
-      {/* round glasses, repaired with tape */}
-      <g transform={mood === 'surprised' || mood === 'frustrated' ? 'rotate(-8 101 97)' : undefined}>
-        {[76, 126].map((cx) => <g key={cx}><circle cx={cx} cy="97" r="23" fill="#cfe8ff" fillOpacity=".16" stroke={INK} strokeWidth="11" /><circle cx={cx} cy="97" r="23" fill="none" stroke={GOLD} strokeWidth="5" /><path d={`M${cx - 14} 87q6 -9 15 -10`} fill="none" stroke="#fff" strokeWidth="4" strokeLinecap="round" /></g>)}
-        <path d="M53 93l-8 -3M149 93l8 -3" {...line} strokeWidth={6} />
-        <rect x="94" y="88" width="14" height="11" rx="2" fill="#f4f1ff" stroke={INK} strokeWidth="2.5" transform="rotate(-6 101 93)" />
+      {/* real glasses: arms to the ears, a bridge, two frames and tinted lenses that let the eyes through */}
+      <g transform={mood === 'surprised' || mood === 'frustrated' ? 'rotate(-6 101 97)' : undefined}>
+        {['M55 92Q48 90 44 96q-2 4 -1 9', 'M147 92q7 -2 11 4q2 4 1 9'].map((d) => <g key={d}><path d={d} {...line} strokeWidth={8} /><path d={d} fill="none" stroke={GOLD} strokeWidth="3.5" strokeLinecap="round" /></g>)}
+        <path d="M95 93q6 -8 12 0" {...line} strokeWidth={9} /><path d="M95 93q6 -8 12 0" fill="none" stroke={GOLD} strokeWidth="4" strokeLinecap="round" />
+        {[53, 107].map((x) => (
+          <g key={x}>
+            <rect x={x} y="77" width="42" height="39" rx="14" fill="#9fd4ff" fillOpacity=".18" />
+            <path d={`M${x + 5} 100L${x + 22} 80h8L${x + 6} 108zM${x + 14} 112L${x + 36} 87v8L${x + 21} 112z`} fill="#fff" fillOpacity=".2" />
+            <rect x={x} y="77" width="42" height="39" rx="14" fill="none" stroke={INK} strokeWidth="9" />
+            <rect x={x} y="77" width="42" height="39" rx="14" fill="none" stroke={GOLD} strokeWidth="4" />
+            <rect x={x + 5} y="82" width="32" height="29" rx="10" fill="none" stroke="#e8f6ff" strokeOpacity=".7" strokeWidth="1.5" />
+          </g>
+        ))}
+        <rect x="94" y="84" width="10" height="9" rx="2" fill="#f4f1ff" stroke={INK} strokeWidth="2" transform="rotate(-12 99 88)" />
       </g>
       {/* pencil behind the ear */}
       <g transform="rotate(24 158 82)"><rect x="154" y="62" width="8" height="40" rx="2" fill={GOLD} stroke={INK} strokeWidth="3" /><path d="M154 62l4 -11l4 11z" fill={SKIN} stroke={INK} strokeWidth="3" /></g>

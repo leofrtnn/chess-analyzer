@@ -6,7 +6,7 @@ import { toGame } from '../src/api/chesscom';
 import { parsePgn } from '../src/chess/pgn';
 import { decimate } from '../src/stats/decimate';
 import { METRICS, averageAdvantage, buckets } from '../src/stats/series';
-import { exercises, queue, trainingStats, type Attempt } from '../src/stats/training';
+import { REST, exercises, next, trainingStats, type Attempt, type Exercise } from '../src/stats/training';
 import { fakeEngine } from './fake';
 
 const pgn = '1. f3 e5 2. g4 Qh4# 0-1';
@@ -26,17 +26,30 @@ test('series group by period and only count analyzed games for engine metrics', 
   assert.ok(averageAdvantage([a, b, a]).length >= 1);
 });
 
-test('mistakes become exercises, failed ones come back first', async () => {
+test('mistakes become exercises; a failed one waits before coming back', async () => {
   const a = await make(1000);
   const list = exercises([a]);
   assert.ok(list.length >= 1);
-  const bad = list[0];
+  const bad = list.find((e) => e.source === 'mistake')!;
   assert.ok(why(bad.move).includes('%'));
   assert.ok(kinds(bad.move).length >= 1);
   const history: Attempt[] = [{ id: bad.id, ok: false, ms: 4000, hint: false, kind: bad.kind, at: 1 }];
-  assert.equal(queue(list, history)[0].id, bad.id);
+  assert.notEqual(next(list, history)?.id, bad.id, 'not again at once');
+  const later = [...history, ...Array.from({ length: REST }, (_, i): Attempt => ({ id: `z|${i}`, ok: true, ms: 1, hint: false, kind: 'tactic', at: 2 + i }))];
+  assert.ok(next([bad], later), 'back after a rest');
+  assert.equal(next([bad], [{ ...history[0], ok: true }]), undefined, 'solved ones do not return');
+  assert.ok(next([bad], [{ ...history[0], ok: true }], true), 'except in revision');
   assert.equal(trainingStats(history).rate, 0);
   assert.equal(trainingStats(history).seconds, 4);
+});
+
+test('the rotation changes game, theme and phase', () => {
+  const e = (game: string, ply: number, kind: string, phase: string) => ({ id: `${game}|${ply}`, gameId: game, kind, phase, flipped: false, hard: false, source: 'mistake' }) as unknown as Exercise;
+  const list = ['g1', 'g2', 'g3', 'g4'].flatMap((g, i) => [e(g, 1, ['fork', 'pin', 'mate', 'endgame'][i], 'opening'), e(g, 3, 'fork', 'endgame')]);
+  const history: Attempt[] = [];
+  for (let i = 0; i < 4; i++) { const x = next(list, history)!; history.push({ id: x.id, ok: true, ms: 1, hint: false, kind: x.kind, at: i }); }
+  assert.equal(new Set(history.map((h) => h.id.split('|')[0])).size, 4);
+  assert.ok(new Set(history.map((h) => h.kind)).size >= 3);
 });
 
 test('rebuilding a partial analysis reuses the moves already reported', async () => {

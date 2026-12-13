@@ -1,9 +1,10 @@
 /** The progress charts. Only the one on screen is computed. */
-import { useMemo, useState } from 'react';
-import type { Game } from '../api/chesscom';
+import { useEffect, useMemo, useState } from 'react';
+import { openingFamily, type Game } from '../api/chesscom';
 import { isProvisional } from '../analysis/analyze';
 import { METRICS, averageAdvantage, buckets, type Bucket, type Metric } from '../stats/series';
 import { fmt, groupBy, openings, record, summarize, playerMoves, type Analyzed } from '../stats/stats';
+import { explore } from '../explore';
 import { Bars } from './charts';
 import { TimeChart } from './TimeChart';
 import { CADENCE_FR, Card, Empty, Select } from './ui';
@@ -37,15 +38,15 @@ export function ProgressCharts({ games, analyzed, initial = 'accuracy' }: { game
         points={list.map((x) => ({ label: x.label, value: rate(x.rows, 'w'), note: `Blancs : ${fmt(rate(x.rows, 'w'), ' %', 0)} · par ${BUCKET_FR[b]}` }))}
         second={{ name: 'Noirs', color: '#a78bfa', values: list.map((x) => rate(x.rows, 'b')) }} />;
     }
-    if (key === 'cadence') return <Bars max={100} unit=" %" rows={groupBy(games, (g) => g.timeClass).map(([k, gs]) => ({ label: `${CADENCE_FR[k] ?? k} · ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.timeClass === k).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
-    if (key === 'openings') return <Bars max={100} unit=" %" rows={openings(games, analyzed).slice(0, 8).map((o) => ({ label: `${o.name} · ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
+    if (key === 'cadence') return <Bars max={100} unit=" %" rows={groupBy(games, (g) => g.timeClass).map(([k, gs]) => ({ onClick: () => explore({ title: CADENCE_FR[k] ?? k, ids: gs.map((g) => g.id) }), label: `${CADENCE_FR[k] ?? k} · ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.timeClass === k).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
+    if (key === 'openings') return <Bars max={100} unit=" %" rows={openings(games, analyzed).slice(0, 8).map((o) => ({ onClick: () => explore({ title: o.name, ids: games.filter((g) => openingFamily(g.opening) === o.name).map((g) => g.id) }), label: `${o.name} · ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
     if (key === 'advantage') {
       const avg = averageAdvantage(analyzed);
       return <TimeChart name="Courbe d’avantage moyenne" split baseline={0} format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`} points={avg.map((p) => ({ label: `${p.move}. coup`, value: p.value, note: `${p.value > 0 ? '+' : ''}${p.value.toFixed(2)} sur ${p.n} parties` }))} />;
     }
     return <Bars max={100} unit=" %" rows={BANDS.flatMap(([label, lo, hi]) => {
       const gs = games.filter((g) => g.opponentRating >= lo && g.opponentRating < hi);
-      return gs.length ? [{ label: `Adversaires ${label} · ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.opponentRating >= lo && a.game.opponentRating < hi).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }] : [];
+      return gs.length ? [{ onClick: () => explore({ title: `Adversaires ${label}`, ids: gs.map((g) => g.id) }), label: `Adversaires ${label} · ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.opponentRating >= lo && a.game.opponentRating < hi).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }] : [];
     })} />;
   };
   const how = metric?.how ?? (key === 'advantage' ? 'Avantage moyen en pions, de ton point de vue, après chaque coup (au moins 3 parties).' : '');
@@ -63,19 +64,22 @@ export function ProgressCharts({ games, analyzed, initial = 'accuracy' }: { game
 }
 
 function Series({ metric, games, analyzed, size }: { metric: Metric; games: Game[]; analyzed: Analyzed[]; size: Bucket | 'auto' }) {
-  const { points, best, worst } = useMemo(() => {
+  const [picked, setPicked] = useState<number | null>(null);
+  useEffect(() => setPicked(null), [metric, games, size]);
+  const { points, best, worst, list } = useMemo(() => {
     const { list } = buckets(games, analyzed, size === 'auto' ? undefined : size);
     const points = list.map((x) => { const v = metric.value(x.rows); return { label: x.label, value: v, note: v === null ? 'pas de donnée' : `${+v.toFixed(1)}${metric.unit} (${x.rows.length} parties)`, n: x.rows.length }; });
     // best and worst periods only among those with enough games to mean something
     const solid = points.filter((p) => p.value !== null && p.n >= 3);
     const lower = ['blunders', 'mistakes', 'cpLoss', 'regularity'].includes(metric.key);
     const ranked = [...solid].sort((a, b) => (lower ? a.value! - b.value! : b.value! - a.value!));
-    return { points, best: metric.key !== 'games' && ranked.length >= 2 ? ranked[0] : null, worst: metric.key !== 'games' && ranked.length >= 2 ? ranked[ranked.length - 1] : null };
+    return { list, points, best: metric.key !== 'games' && ranked.length >= 2 ? ranked[0] : null, worst: metric.key !== 'games' && ranked.length >= 2 ? ranked[ranked.length - 1] : null };
   }, [metric, games, analyzed, size]);
   const lower = ['blunders', 'mistakes', 'cpLoss', 'regularity'].includes(metric.key);
   return (
     <>
-      <TimeChart name={`Courbe ${metric.label}`} trend={!lower} height={260} points={points} min={metric.min} max={metric.max} format={(v) => `${+v.toFixed(1)}${metric.unit}`} />
+      <TimeChart onSelect={setPicked} name={`Courbe ${metric.label}`} trend={!lower} height={260} points={points} min={metric.min} max={metric.max} format={(v) => `${+v.toFixed(1)}${metric.unit}`} />
+      {picked !== null && list[picked] && <button className="btn btn-primary mt-2 !text-xs" onClick={() => explore({ title: `${metric.label} · ${list[picked].label}`, ids: list[picked].rows.map((r) => r.game.id) })}>Voir les {list[picked].rows.length} parties du {list[picked].label}</button>}
       {best && worst && <p className="mt-2 text-xs text-zinc-400">Meilleure période : <b className="text-mint">{best.label}</b> ({+best.value!.toFixed(1)}{metric.unit}) · pire : <b className="text-rose-300">{worst.label}</b> ({+worst.value!.toFixed(1)}{metric.unit}), périodes de 3 parties ou plus.</p>}
     </>
   );

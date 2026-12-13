@@ -9,7 +9,7 @@ const word = (x: number, y: number, size: number, a: string, b: string, anchor =
 const wrap = (w: number, h: number, body: string) => `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}">${body}</svg>`;
 const icon = svg('logo', 200);
 // one colour, for print or stamps: a pawn wearing the taped round glasses
-const mono = wrap(200, 200, `<path fill="currentColor" d="M52 184h96q4-22-20-33l-9-42q30-14 27-46-4-37-46-37T54 63q-3 32 27 46l-9 42q-24 11-20 33z"/><g fill="none" stroke="#fff" stroke-width="9"><circle cx="79" cy="62" r="19"/><circle cx="121" cy="62" r="19"/></g><path fill="#fff" d="M93 54h14v11H93z"/>`);
+const mono = wrap(200, 200, `<path fill="currentColor" d="M52 184h96q4-22-20-33l-9-42q30-14 27-46-4-37-46-37T54 63q-3 32 27 46l-9 42q-24 11-20 33z"/><g stroke="#fff" stroke-width="8" fill="#fff" fill-opacity=".3"><rect x="59" y="45" width="35" height="32" rx="12"/><rect x="106" y="45" width="35" height="32" rx="12"/></g><path fill="none" stroke="#fff" stroke-width="7" d="M94 58q6-8 12 0M59 57l-12-4M141 57l12-4"/><path fill="#fff" d="M66 68l13-16h6L66 74zM113 68l13-16h6l-19 22z"/>`);
 
 mkdirSync('public/brand/stickers', { recursive: true });
 writeFileSync('public/brand/icon.svg', icon);

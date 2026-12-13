@@ -3,7 +3,8 @@ const { chromium } = require('playwright');
 const data = require('/tmp/perf-fixtures.json');
 const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
 (async () => {
-  const browser = await chromium.launch();
+  // software rendering only, as on a computer with hardware acceleration switched off
+  const browser = await chromium.launch({ args: ['--disable-gpu', '--disable-accelerated-2d-canvas', '--disable-gpu-compositing'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -52,6 +53,20 @@ const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
   await page.screenshot({ path: '/tmp/perf.png' });
   console.log(JSON.stringify(out));
   await timed('open a review', async () => { await page.click('li button:has-text("Revoir") >> nth=0'); await page.waitForSelector('text=Courbe d’avantage', { state: 'attached' }); });
+  const work = async () => Object.fromEntries((await cdp.send('Performance.getMetrics')).metrics.map((m) => [m.name, m.value]));
+  const cost = async (name, n, fn) => {
+    const b = await work(); for (let i = 0; i < n; i++) { await fn(i); await page.evaluate(() => new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))); } const a = await work();
+    out[name] = Object.fromEntries(['ScriptDuration', 'LayoutDuration', 'RecalcStyleDuration', 'TaskDuration'].map((k) => [k, +(((a[k] - b[k]) * 1000) / n).toFixed(1)]));
+  };
+  if (process.env.PROFILE) { await cdp.send('Profiler.enable'); await cdp.send('Profiler.start'); }
+  await cost('per next move (ms of renderer work)', 20, () => page.keyboard.press('ArrowRight'));
+  if (process.env.PROFILE) {
+    const { profile } = await cdp.send('Profiler.stop');
+    const self = {}; const byId = new Map(profile.nodes.map((n) => [n.id, n]));
+    profile.samples.forEach((id, i) => { const f = byId.get(id).callFrame; const k = `${f.functionName || '(anon)'} ${f.url.split('/').pop()}:${f.lineNumber}:${f.columnNumber}`; self[k] = (self[k] || 0) + profile.timeDeltas[i] / 1000; });
+    console.log(Object.entries(self).sort((a, b) => b[1] - a[1]).slice(0, 14).map(([k, v]) => `${v.toFixed(0)}ms ${k}`).join('\n'));
+  }
+  await page.keyboard.press('Home');
   const steps = [];
   for (let i = 0; i < 25; i++) {
     const t = await page.evaluate(() => performance.now());
@@ -60,10 +75,12 @@ const median = (a) => [...a].sort((x, y) => x - y)[Math.floor(a.length / 2)];
     steps.push((await page.evaluate(() => performance.now())) - t);
   }
   out['next move (median ms)'] = Math.round(median(steps));
+  await page.locator('h2:has-text("Courbe d’avantage")').scrollIntoViewIfNeeded();
   const curve = page.locator('svg[aria-label^="Courbe d’avantage"]');
   await curve.scrollIntoViewIfNeeded();
   const box = await curve.boundingBox();
   await timed('hover across the curve (30 moves)', async () => { for (let i = 0; i < 30; i++) { await page.mouse.move(box.x + 40 + (i / 30) * (box.width - 60), box.y + box.height / 2); await settle(); } });
+  await cost('per hover step (ms of renderer work)', 30, (i) => page.mouse.move(box.x + 40 + (i / 30) * (box.width - 60), box.y + box.height / 2));
   // analysis running in the background: how often is the interface blocked?
   await page.click('nav >> text=Parties');
   await page.evaluate(() => (window.__long = []));

@@ -33,11 +33,11 @@ export const Card = ({ title, info, children, className = '', note }: { title?: 
     {note && <p className="mt-3 text-xs text-zinc-500">{note}</p>}
   </section>
 );
-export const Stat = ({ label, value, hint, color, info }: { label: string; value: ReactNode; hint?: string; color?: string; info?: string }) => (
-  <div className="rounded-xl bg-panel p-3">
+export const Stat = ({ label, value, hint, color, info, onClick }: { label: string; value: ReactNode; hint?: string; color?: string; info?: string; onClick?: () => void }) => (
+  <div className={`rounded-xl bg-panel p-3 ${onClick ? 'cursor-pointer ring-1 ring-edge hover:ring-violet' : ''}`} {...(onClick && { role: 'button', tabIndex: 0, onClick, onKeyDown: (e: { key: string }) => e.key === 'Enter' && onClick() })}>
     <div className="text-xs text-zinc-400">{label}{info && <Info text={info} />}</div>
     <div className="text-2xl font-bold tabular-nums" style={{ color }}>{value}</div>
-    {hint && <div className="text-xs text-zinc-500">{hint}</div>}
+    {hint && <div className="text-xs text-zinc-500">{hint}{onClick ? ' ›' : ''}</div>}
   </div>
 );
 export const Empty = ({ children, mood = 'neutral' }: { children: ReactNode; mood?: Mood }) => (

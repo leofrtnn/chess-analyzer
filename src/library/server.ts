@@ -32,6 +32,9 @@ export async function shareGames(games: { fp: string; pgn: string }[]): Promise<
   }
   return found;
 }
+/** Offers an analysis made on this device to everyone else. The private-server variant ignores it. */
+export const publishAnalysis = (pgn: string, analysis: Analysis) => post<{ fp: string }>('/api/analysis', { pgn, analysis });
+export const hasServer = async () => !!(await apiUrl());
 export const globalStats = () => call<GlobalStats>('/api/stats/global');
 
 /** Live notifications when the server finishes an analysis. */

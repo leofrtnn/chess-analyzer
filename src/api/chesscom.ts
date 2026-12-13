@@ -1,7 +1,7 @@
 /** Chess.com Published-Data API. Requests are serialised: parallel calls can trigger HTTP 429. */
 const BASE = 'https://api.chess.com/pub';
 
-export interface Profile { username: string; avatar?: string; url: string; title?: string; joined?: number; name?: string; }
+export interface Profile { username: string; avatar?: string; url: string; title?: string; joined?: number; name?: string; country?: string; location?: string; followers?: number; status?: string; league?: string; last_online?: number; is_streamer?: boolean; }
 export interface Rating { last?: { rating: number }; best?: { rating: number }; record?: { win: number; loss: number; draw: number }; }
 export type Stats = Record<string, Rating | undefined>;
 export interface RawPlayer { username: string; rating: number; result: string; }
@@ -42,6 +42,8 @@ export function get<T>(path: string): Promise<T> {
 const user = (u: string) => `/player/${encodeURIComponent(u.trim().toLowerCase())}`;
 export const fetchProfile = (u: string) => get<Profile>(user(u));
 export const fetchStats = (u: string) => get<Stats>(`${user(u)}/stats`);
+const countries = new Map<string, Promise<{ name: string }>>();
+export const fetchCountry = (url: string) => { let c = countries.get(url); if (!c) countries.set(url, (c = get<{ name: string }>(url))); return c; };
 /** Monthly archive URLs, most recent first. */
 export const fetchArchives = async (u: string) => (await get<{ archives: string[] }>(`${user(u)}/games/archives`)).archives.reverse();
 

@@ -21,6 +21,19 @@ Needs Node 22.13+.
 GitHub Pages: Settings > Pages > Source "GitHub Actions"; every push to `main` deploys.
 After deploying, analyze one game and check the engine name under "How moves are classified".
 
+## Shared analyses (Cloudflare, free)
+`server-cf/worker.ts` keeps analyses of public Chess.com games in a D1 database, so that a game analysed once is
+available to every visitor and every device. To switch it on:
+
+1. Create a free account on cloudflare.com and open **Workers & Pages** once (this registers your `workers.dev` name).
+2. Create an API token (My Profile → API Tokens → template **Edit Cloudflare Workers**, then add the permission **Account · D1 · Edit**).
+3. In the GitHub repository: Settings → Secrets and variables → Actions, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+4. Actions → *Deploy to GitHub Pages* → Run workflow.
+
+Limits: analyses are computed in visitors' browsers, so the server can check that an upload matches its game but not
+that its scores are genuine. PGN imports are never sent. Without the secrets, analyses stay in the browser; the
+*Importer* page can save them to a file and restore them.
+
 ## Optional server (shared database, background workers, global statistics)
 GitHub Pages only serves static files, so the server needs its own host (a small VPS or any container host)
 with a persistent disk and HTTPS.

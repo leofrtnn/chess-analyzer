@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DEPTHS, type DepthKey } from '../analysis/analyze';
 import type { Game } from '../api/chesscom';
+import { BackupCard } from '../components/BackupCard';
 import { Card, ErrorBox, Select } from '../components/ui';
 import { LOCAL_OWNER, toImportedGame } from '../library/import';
 import { readPgnText, type ImportReport, type ImportedPgn } from '../library/pgnfile';
@@ -77,6 +78,7 @@ export function Import({ defaultName, busy, onAdd }: {
           {report.games.length === 1 && <button className="btn mt-3" onClick={() => void addAll()}>Ajouter au profil</button>}
         </Card>
       )}
+      <BackupCard />
     </div>
   );
 }

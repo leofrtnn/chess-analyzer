@@ -2,7 +2,10 @@ import { memo, useEffect, useMemo, useState } from 'react';
 import { ProgressCharts } from '../components/Charts18';
 import { Coach } from '../components/Coach';
 import { CATEGORIES } from '../analysis/analyze';
-import { type Game, type Profile as ChessProfile, type Stats } from '../api/chesscom';
+import { openingFamily, type Game, type Profile as ChessProfile, type Stats } from '../api/chesscom';
+import { explore } from '../explore';
+import { Avatar, Country } from '../components/Players';
+import { spots } from '../stats/spots';
 import { Board, loadLook } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
 import { Bars, Donut, Heatmap, Radar } from '../components/charts';
@@ -36,17 +39,19 @@ function DataStatus({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }
   const provisional = analyzed.filter((a) => isProvisional(a.analysis)).length;
   const cadences = groupBy(games, (g) => g.timeClass);
   const latest = Math.max(0, ...analyzed.map((a) => a.analysis.date));
+  const of = (title: string, list: Game[]) => () => explore({ title, ids: list.map((g) => g.id) });
+  const moments = (title: string, category: string) => () => explore({ title, spots: spots(analyzed, (m) => m.category === category) });
   return (
     <Card title="Toutes mes parties" note={`${latest ? `Dernière analyse le ${new Date(latest).toLocaleString('fr-FR')}. ` : ''}Seules les parties analysées comptent pour la précision et les erreurs. Profondeurs : ${[...new Set(analyzed.map((a) => DEPTHS[a.analysis.depth].depth))].join(', ') || '—'}.`}>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat label="Importées" value={games.length} hint={cadences.map(([k, l]) => `${CADENCE_FR[k] ?? k} ${l.length}`).join(' · ')} />
-        <Stat label="Analysées" value={analyzed.length} hint={provisional ? `dont ${provisional} provisoires` : 'toutes complètes'} color="#34d399" />
+        <Stat onClick={of('Parties importées', games)} label="Importées" value={games.length} hint={cadences.map(([k, l]) => `${CADENCE_FR[k] ?? k} ${l.length}`).join(' · ')} />
+        <Stat onClick={of('Parties analysées', analyzed.map((a) => a.game))} label="Analysées" value={analyzed.length} hint={provisional ? `dont ${provisional} provisoires` : 'toutes complètes'} color="#34d399" />
         <Stat label="Restant à analyser" value={games.length - analyzed.length} />
         <Stat label="Précision moyenne" value={fmt(accMean(analyzed), ' %')} hint={`sur ${analyzed.length} parties`} color="#a78bfa" />
-        <Stat label="Gaffes" value={all.counts.blunder} color="#f43f5e" hint={`sur ${analyzed.length} parties`} />
-        <Stat label="Erreurs" value={all.counts.mistake} color="#f9703e" hint={`sur ${analyzed.length} parties`} />
-        <Stat label="Imprécisions" value={all.counts.inaccuracy} color="#fbab3c" hint={`sur ${analyzed.length} parties`} />
-        <Stat label="Victoires" value={fmt(record(games).winRate, ' %')} hint={`sur ${record(games).total} parties`} />
+        <Stat onClick={moments('Gaffes', 'blunder')} label="Gaffes" value={all.counts.blunder} color="#f43f5e" hint={`sur ${analyzed.length} parties`} />
+        <Stat onClick={moments('Erreurs', 'mistake')} label="Erreurs" value={all.counts.mistake} color="#f9703e" hint={`sur ${analyzed.length} parties`} />
+        <Stat onClick={moments('Imprécisions', 'inaccuracy')} label="Imprécisions" value={all.counts.inaccuracy} color="#fbab3c" hint={`sur ${analyzed.length} parties`} />
+        <Stat onClick={of('Victoires', games.filter((g) => g.result === 'win'))} label="Victoires" value={fmt(record(games).winRate, ' %')} hint={`sur ${record(games).total} parties`} />
       </div>
     </Card>
   );
@@ -97,7 +102,6 @@ export const Profile = memo(function Profile({ section, username, profile, stats
   const [period, setPeriod] = useState<Period>('all');
   const [cadence, setCadence] = useState('all');
   const [opening, setOpening] = useState('');
-  const [broken, setBroken] = useState(false);
   const byCadence = (g: Game) => cadence === 'all' || g.timeClass === cadence;
 
   // a period needs its months and those of the period before; retried once the current loading ends
@@ -150,11 +154,19 @@ export const Profile = memo(function Profile({ section, username, profile, stats
     <div className="space-y-4">
       {section === 'dashboard' ? <div className="card">
         <div className="flex flex-wrap items-center gap-4">
-          {profile.avatar && !broken ? <img src={profile.avatar} alt={`Photo de profil de ${username}`} width="112" height="112" onError={() => setBroken(true)} className="size-24 rounded-3xl object-cover ring-2 ring-violet ring-offset-4 ring-offset-panel sm:size-28" />
-            : <Mascot mood="avatar" size={104} />}
+          <Avatar key={username} src={profile.avatar} name={username} size={104} />
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-2xl font-black">{profile.title && <span className="mr-2 text-amber-300">{profile.title}</span>}{profile.url.split('/').pop() || username}</h1>
             {profile.name && <p className="truncate text-zinc-300">{profile.name}</p>}
+            <p className="flex flex-wrap items-center gap-x-3 text-sm text-zinc-300">
+              <Country url={profile.country} />
+              {profile.location && <span>{profile.location}</span>}
+              {profile.followers !== undefined && <span>{profile.followers} abonné(s)</span>}
+              {profile.league && <span>Ligue {profile.league}</span>}
+              {profile.is_streamer && <span>Streamer</span>}
+              {!!profile.last_online && <span>vu le {new Date(profile.last_online * 1000).toLocaleDateString('fr-FR')}</span>}
+              <a className="text-electric underline" href={profile.url} target="_blank" rel="noreferrer">Profil Chess.com</a>
+            </p>
             <p className="text-sm text-zinc-400">{main ? `${main.r!.last!.rating} en ${CADENCE_FR[main.k]}` : 'Aucun classement public'}{profile.joined ? ` · membre depuis ${new Date(profile.joined * 1000).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}` : ''}</p>
             <p className="mt-1 text-xs text-zinc-500"><i className={`mr-1 inline-block size-2 rounded-full ${loading ? 'bg-amber-400' : 'bg-mint'}`} />{sync}</p>
           </div>
@@ -168,7 +180,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
           <Stat label="Rating actuel" value={main?.r?.last?.rating ?? '—'} hint={main ? CADENCE_FR[main.k] : undefined} />
           <Stat label="Meilleur rating" value={main?.r?.best?.rating ?? '—'} hint="record Chess.com" />
           <Stat label="Parties (total)" value={totals.n || '—'} hint={`${allGames.length} importées ici`} />
-          <Stat label="Analysées" value={allAnalyzed.length} hint={`sur ${allGames.length}`} color="#34d399" />
+          <Stat onClick={() => explore({ title: 'Parties analysées', ids: allAnalyzed.map((a) => a.game.id) })} label="Analysées" value={allAnalyzed.length} hint={`sur ${allGames.length}`} color="#34d399" />
           <Stat label="Précision" value={fmt(accMean(allAnalyzed), ' %')} hint={`${allAnalyzed.length} parties`} color="#a78bfa" info="Moyenne par partie, sur les parties analysées par NeuilleChess." />
         </div>
       </div> : <h1 className="text-xl font-black">{section === 'progress' ? 'Progrès' : 'Ouvertures'}</h1>}
@@ -189,8 +201,8 @@ export const Profile = memo(function Profile({ section, username, profile, stats
         {improved && improved.gain >= 2 && <ChessCoach mood="proud" title="Tu progresses !" text={`En ${PHASE_FR[improved.p].toLowerCase()}, ton taux d’erreur a baissé de ${improved.gain.toFixed(1)} points sur tes parties les plus récentes.`} />}
         {!(improved && improved.gain >= 2) && <ChessCoach mood={tips.weaknesses.length ? 'teacher' : 'neutral'} title="Le conseil de Neuille" text={tips.weaknesses[0] ? `${tips.weaknesses[0].title}. ${tips.weaknesses[0].detail}` : 'Analyse quelques parties de plus et je pourrai te dire quoi travailler.'} />}
         <div className="grid gap-4 md:grid-cols-2">
-          <Card title="Résultats"><Donut center={fmt(r.winRate, '%', 0)} parts={[{ label: 'Victoires', value: r.win, color: '#22c55e' }, { label: 'Nulles', value: r.draw, color: '#94a3b8' }, { label: 'Défaites', value: r.loss, color: '#f43f5e' }]} /></Card>
-          <Card title="Qualité des coups" info="Répartition de tes coups dans les parties analysées.">{noData || <Donut center={fmt(a.optimalRate, '%', 0)} parts={CATEGORIES.map((c) => ({ label: CAT[c].label, value: a.counts[c], color: CAT[c].color }))} />}</Card>
+          <Card title="Résultats"><Donut center={fmt(r.winRate, '%', 0)} parts={([['Victoires', 'win', '#22c55e'], ['Nulles', 'draw', '#94a3b8'], ['Défaites', 'loss', '#f43f5e']] as const).map(([label, key, color]) => ({ label, color, value: r[key], onClick: () => explore({ title: label, ids: games.filter((g) => g.result === key).map((g) => g.id) }) }))} /></Card>
+          <Card title="Qualité des coups" info="Répartition de tes coups dans les parties analysées.">{noData || <Donut center={fmt(a.optimalRate, '%', 0)} parts={CATEGORIES.map((c) => ({ label: CAT[c].label, value: a.counts[c], color: CAT[c].color, onClick: () => explore({ title: `Coups « ${CAT[c].label} »`, spots: spots(analyzed, (m) => m.category === c) }) }))} />}</Card>
           {insights('Points forts', tips.strengths, '#22c55e')}
           {insights('À travailler', tips.weaknesses, '#f43f5e')}
         </div>
@@ -239,10 +251,11 @@ export const Profile = memo(function Profile({ section, username, profile, stats
             ['Avantage souvent perdu', [...rank].filter((o) => o.lostAdvantage > 0).sort((x, y) => y.lostAdvantage - x.lostAdvantage)[0], (o: (typeof ops)[number]) => `${o.lostAdvantage} partie(s)`]] as const)
             .map(([label, o, detail]) => <Stat key={label} label={label} value={<span className="text-base">{o?.name ?? '—'}</span>} hint={o ? detail(o) : 'données insuffisantes'} />)}
         </div>
-        <Card title="Ouvertures les plus jouées"><Bars max={100} unit=" %" rows={ops.slice(0, 6).map((o) => ({ label: `${o.name} · ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
+        <Card title="Ouvertures les plus jouées"><Bars max={100} unit=" %" rows={ops.slice(0, 6).map((o) => ({ onClick: () => explore({ title: o.name, ids: games.filter((g) => openingFamily(g.opening) === o.name).map((g) => g.id) }), label: `${o.name} · ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
         <Card title="Ma bibliothèque">
           <Select label="Ouverture" value={openingDetail!.name} onChange={setOpening} options={ops.map((o): [string, string] => [o.name, `${o.name} (${o.total})`])} />
           {openingDetail && <div className="mt-3 space-y-3">
+            <button className="btn btn-primary !text-xs" onClick={() => explore({ title: openingDetail.name, ids: games.filter((g) => openingFamily(g.opening) === openingDetail.name).map((g) => g.id) })}>Voir les {openingDetail.total} parties de cette ouverture</button>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               <Stat label="Code ECO" value={openingDetail.eco || '—'} info="Classification internationale des ouvertures." />
               <Stat label="V / N / D" value={`${openingDetail.win}/${openingDetail.draw}/${openingDetail.loss}`} />

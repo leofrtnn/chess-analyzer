@@ -7,9 +7,12 @@ import { Mascot } from './components/Mascot';
 import { ErrorBox, Loading, Progress } from './components/ui';
 import { PRIORITY, createScheduler, type Scheduler } from './engine/scheduler';
 import { createEngine } from './engine/stockfish';
+import { onExplore, type Focus } from './explore';
 import { LOCAL_OWNER } from './library/import';
+import { applyLite, liteChoice, type LiteChoice } from './lite';
 import { fingerprint } from './library/pgnfile';
-import { onServerAnalysis, shareGames } from './library/server';
+import { hasServer, onServerAnalysis, publishAnalysis, shareGames } from './library/server';
+import { matchesGame, rank } from './library/shared';
 import { Games } from './pages/Games';
 import { Home } from './pages/Home';
 import { Profile } from './pages/Profile';
@@ -68,6 +71,9 @@ export function App() {
   const [favorites, setFavorites] = useState(() => readList('favorites'));
   const [retry, setRetry] = useState(0);
   const [loadedFor, setLoadedFor] = useState('');
+  const [focus, setFocus] = useState<Focus | null>(null);
+  useEffect(() => setFocus(null), [username]);
+  onExplore((f) => { setFocus(f); nav(username, 'games'); scrollTo(0, 0); });
   const session = useRef(0);
   const controller = useRef<AbortController | null>(null);
 
@@ -88,6 +94,23 @@ export function App() {
   };
   const mark = (id: string, status: Status, error?: string) => setRows((old) => old.map((r) => (r.id === id ? { ...r, status, error } : r)));
 
+  /** Public games only: fetch the deeper analyses others already made, and give them ours. */
+  const exchange = async (list: Row[], id: number) => {
+    const open = list.filter((r) => r.game.source !== 'pgn');
+    if (!open.length || !(await hasServer())) return;
+    const found = await shareGames(open.map((r) => ({ fp: r.fp, pgn: r.game.pgn })));
+    for (const row of open) {
+      const theirs = found.get(row.fp), ours = await getResult(row.fp);
+      if (theirs && (!ours || rank(theirs) > rank(ours))) {
+        if (!matchesGame(theirs, parsePgn(row.game.pgn, row.game.timeControl).moves)) continue;
+        await saveResult(row.fp, theirs);
+        const status: Status = theirs.stage === 'quick' ? 'quick' : 'done';
+        await setStatus(row, status);
+        if (id === session.current) { keepLater(row.fp, theirs); mark(row.id, status); }
+      } else if (ours && ours.stage !== 'partial' && (!theirs || rank(ours) > rank(theirs))) await publishAnalysis(row.game.pgn, ours);
+    }
+  };
+
   /** Registers games in a profile, and asks the central server (when there is one) for analyses it already has. */
   const register = async (owner: string, games: Game[], id: number) => {
     const { rows: all, added } = await addGames(owner, games);
@@ -95,10 +118,7 @@ export function App() {
     // games already analyzed earlier (or under another profile) show their result right away
     const known = (await Promise.all(all.filter((r) => r.status !== 'pending' && r.status !== 'error').map(async (r) => [r.fp, await getResult(r.fp)] as const))).filter((x): x is [string, Analysis] => !!x[1]);
     if (id === session.current && known.length) setResults((old) => new Map([...old, ...known]));
-    const missing = all.filter((r) => r.status === 'pending' && r.game.source !== 'pgn');
-    void shareGames(missing.map((r) => ({ fp: r.fp, pgn: r.game.pgn }))).then(async (found) => {
-      for (const [fp, analysis] of found) { await saveResult(fp, analysis); if (id === session.current) keep(fp, analysis); }
-    });
+    void exchange(all, id);
     return added;
   };
 
@@ -192,6 +212,7 @@ export function App() {
       store(row.fp, final);
       const status: Status = final.stage === 'quick' ? 'quick' : 'done';
       mark(row.id, status); await setStatus(row, status);
+      if (game.source !== 'pgn') void publishAnalysis(game.pgn, final);
       return final;
     } catch (e) {
       const aborted = (e as Error).name === 'AbortError';
@@ -304,7 +325,7 @@ export function App() {
           {username && <a href="#/" className="btn !px-2.5" aria-label="Changer de joueur">Changer</a>}
         </div>
       </header>
-      {username && ready && <nav className="mb-4 flex overflow-x-auto border-b border-edge">{TABS.filter(([t]) => !local || t === 'games' || t === 'review' || t === 'training').map(([t, l]) => <button key={t} className="tab" aria-selected={tab === t} onClick={() => nav(username, t)}>{l}</button>)}</nav>}
+      {username && ready && <nav className="mb-4 flex overflow-x-auto border-b border-edge">{TABS.filter(([t]) => !local || t === 'games' || t === 'review' || t === 'training').map(([t, l]) => <button key={t} className="tab" aria-selected={tab === t} onClick={() => { setFocus(null); nav(username, t); }}>{l}</button>)}</nav>}
       {error && <div className="mb-3"><ErrorBox>{error} {username && !ready && !loading && <button className="btn ml-2" onClick={() => setRetry(retry + 1)}>Réessayer</button>}</ErrorBox></div>}
       <Suspense fallback={<Loading label="Un instant…" />}>
         {route === '@import' ? <Import defaultName={lastUser} busy={!!job} onAdd={fromImport} />
@@ -320,7 +341,7 @@ export function App() {
                   : (tab === 'dashboard' || tab === 'progress' || tab === 'openings') && player ? <Profile section={tab} username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} loading={loading} sync={sync} onNeed={onNeed} onOpen={onOpen} />
                     : tab === 'compare' && player ? <Compare username={username} games={games} analyzed={analyzed} busy={!!job} version={results.size} onAnalyze={onCompare} />
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />
-                        : <Games games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={months} loading={loading} busy={!!job} statuses={statuses} background={background} onBackground={onBackground} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} />}
+                        : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={months} loading={loading} busy={!!job} statuses={statuses} background={background} onBackground={onBackground} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} />}
       </Suspense>
       {job && !live && (
         <div className="card fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-xl items-center gap-3 !p-3 shadow-2xl" role="status">
@@ -335,7 +356,8 @@ export function App() {
       {toast && !job && (
         <button className="card pop fixed inset-x-3 bottom-3 z-20 mx-auto flex max-w-md cursor-pointer items-center gap-3 !p-3 text-left shadow-2xl" role="status" onClick={() => setToast('')}><Mascot mood="celebrate" size={52} />{toast}</button>
       )}
-      <footer className="pt-10 text-center text-xs text-zinc-600">Non affilié à Chess.com. Parties issues de son API publique. Analyse par Stockfish (GPL-3.0).</footer>
+      <footer className="pt-10 text-center text-xs text-zinc-600">Non affilié à Chess.com. Parties issues de son API publique. Analyse par Stockfish (GPL-3.0).
+        <label className="mt-2 block">Affichage allégé <select className="field !py-0.5 !text-xs" defaultValue={liteChoice()} onChange={(e) => applyLite(e.target.value as LiteChoice)}><option value="auto">Automatique</option><option value="on">Activé</option><option value="off">Désactivé</option></select></label></footer>
     </div>
   );
 }

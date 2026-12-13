@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { Empty } from './ui';
 
-export function Bars({ rows, max, unit = '' }: { rows: { label: string; values: { value: number | null; color: string; name?: string }[] }[]; max?: number; unit?: string }) {
+export function Bars({ rows, max, unit = '' }: { rows: { label: string; onClick?: () => void; values: { value: number | null; color: string; name?: string }[] }[]; max?: number; unit?: string }) {
   const top = max ?? Math.max(1, ...rows.flatMap((r) => r.values.map((v) => v.value ?? 0)));
   return (
     <div className="space-y-3">
       {rows.map((r) => (
         <div key={r.label}>
-          <div className="mb-1 text-xs text-zinc-400">{r.label}</div>
+          {r.onClick ? <button className="mb-1 cursor-pointer text-left text-xs text-zinc-300 underline decoration-edge underline-offset-2 hover:text-white" onClick={r.onClick}>{r.label} ›</button> : <div className="mb-1 text-xs text-zinc-400">{r.label}</div>}
           {r.values.map((v, i) => (
             <div key={i} className="mb-1 flex items-center gap-2 text-xs" title={v.name}>
               <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-edge"><div className="h-full rounded-full transition-all" style={{ width: `${(100 * (v.value ?? 0)) / top}%`, background: v.color }} /></div>
@@ -35,7 +35,7 @@ export function Heatmap({ values }: { values: number[] }) {
   );
 }
 
-export function Donut({ parts, center }: { parts: { label: string; value: number; color: string }[]; center: string }) {
+export function Donut({ parts, center }: { parts: { label: string; value: number; color: string; onClick?: () => void }[]; center: string }) {
   const [active, setActive] = useState<number | null>(null);
   const total = parts.reduce((s, p) => s + p.value, 0);
   if (!total) return <Empty>Aucune partie dans cette sélection.</Empty>;
@@ -52,7 +52,7 @@ export function Donut({ parts, center }: { parts: { label: string; value: number
         <text x="21" y="21" textAnchor="middle" fontSize="6.5" fontWeight="700" fill="#fff">{shown ? `${Math.round((100 * shown.value) / total)}%` : center}</text>
         <text x="21" y="27" textAnchor="middle" fontSize="3" fill="#9ca0b8">{shown ? shown.label : `${total} au total`}</text>
       </svg>
-      <ul className="space-y-1 text-sm">{parts.map((p, i) => <li key={p.label}><button className="flex cursor-pointer items-center gap-2" onClick={() => setActive(i === active ? null : i)}><i className="size-2.5 rounded-full" style={{ background: p.color }} />{p.label}<b className="tabular-nums">{p.value}</b></button></li>)}</ul>
+      <ul className="space-y-1 text-sm">{parts.map((p, i) => <li key={p.label} className="flex items-center gap-1"><button className="flex cursor-pointer items-center gap-2" onClick={() => setActive(i === active ? null : i)}><i className="size-2.5 rounded-full" style={{ background: p.color }} />{p.label}<b className="tabular-nums">{p.value}</b></button>{p.onClick && p.value > 0 && <button className="cursor-pointer px-1 text-xs text-electric underline" aria-label={`Voir : ${p.label}`} onClick={p.onClick}>voir</button>}</li>)}</ul>
     </div>
   );
 }

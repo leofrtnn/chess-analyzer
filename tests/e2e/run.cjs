@@ -26,6 +26,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     page.on('response', (r) => { if (r.status() >= 400) console.log('HTTP', r.status(), r.url()); });
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+    await page.route(/flagcdn\.com|www\.chess\.com\/bundles/, (route) => route.fulfill({ status: 200, contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>' }));
     await page.route('https://api.chess.com/**', (route) => {
       const u = route.request().url();
       const json = (body, status = 200) => route.fulfill({ status, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(body) });
@@ -98,7 +99,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     // training: a wrong move, then hints, then the solution
     await page.click('nav >> text=Entraînement');
     await page.waitForSelector('text=Mes résultats');
-    if (await page.locator('text=Trouve mieux').count()) {
+    if (await page.locator('text=Trouve le meilleur coup').count()) {
       await page.click('button:has-text("Indice")'); await page.click('button:has-text("Autre indice")');
       await page.click('text=Voir la solution'); await page.waitForSelector('text=Le meilleur coup était');
       await full('training'); await overflow('training');

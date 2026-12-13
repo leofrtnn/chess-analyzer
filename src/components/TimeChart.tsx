@@ -1,5 +1,5 @@
 /** Filled, zoomable line chart used for the game's advantage curve and for the player's progress. No data dots. */
-import { useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { decimate } from '../stats/decimate';
 import { Empty } from './ui';
 
@@ -32,7 +32,10 @@ export function TimeChart({ points, min, max, baseline, format = (v) => String(M
   const id = useId().replace(/:/g, '');
   const last = Math.max(1, points.length - 1);
   const [view, setView] = useState<Range | null>(null);
-  const [hover, setHover] = useState<number | null>(null);
+  // the cursor and the readout are moved directly in the page: following the mouse or the game never redraws the curve
+  const hover = useRef<number | null>(null);
+  const caret = useRef<HTMLDivElement | null>(null);
+  const readout = useRef<HTMLSpanElement | null>(null), figure = useRef<HTMLElement | null>(null), other = useRef<HTMLSpanElement | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [box, setBox] = useState<Range | null>(null);
   const svg = useRef<SVGSVGElement | null>(null);
@@ -151,9 +154,25 @@ export function TimeChart({ points, min, max, baseline, format = (v) => String(M
     );
   }, [points, second, markers, domain, a, b, W, H]);
 
+  const paint = () => {
+    const at = hover.current ?? cursor, shown = at !== undefined && at !== null ? points[at] : undefined;
+    const line = caret.current;
+    if (line) {
+      const visible = !!domain && shown !== undefined && at! >= a && at! <= b;
+      line.style.visibility = visible ? 'visible' : 'hidden';
+      if (visible) line.style.transform = `translate3d(${(x(at!) / W) * 100}%,0,0)`;
+    }
+    const write = (el: HTMLElement | null, text: string) => { if (el && el.textContent !== text) el.textContent = text; };
+    write(readout.current, shown ? shown.label : 'Touche la courbe pour lire une valeur');
+    write(figure.current, shown?.note ?? (shown && shown.value !== null ? format(shown.value) : ''));
+    const v = second && shown ? second.values[at!] : null;
+    write(other.current, second && v !== null && v !== undefined ? ` · ${second.name} : ${format(v)}` : '');
+  };
+  useLayoutEffect(paint);
+  const setHover = (i: number | null) => { if (hover.current !== i) { hover.current = i; paint(); } };
+  const overview = useMemo(() => (zoomed && domain ? smooth(points.map((p, i) => (p.value === null ? null : ([(i / last) * 640, 2 + (1 - (Math.max(lo, Math.min(hi, p.value)) - lo) / (hi - lo || 1)) * 30] as [number, number]))).filter((p): p is [number, number] => !!p)) : ''), [zoomed, domain, points]);
+
   if (!domain) return compact ? null : <Empty>Pas encore assez de données pour ce graphique.</Empty>;
-  const at = hover ?? cursor;
-  const shown = at !== undefined && at !== null ? points[at] : undefined;
 
   const down = (e: React.PointerEvent) => {
     if (compact) return;
@@ -209,22 +228,24 @@ export function TimeChart({ points, min, max, baseline, format = (v) => String(M
           {zoomed && <button className="btn btn-primary !px-2.5 !py-1 !text-xs" onClick={() => setView(null)}>Reset zoom</button>}
         </div>
       )}
-      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className={`w-full cursor-crosshair select-none ${selecting || zoomed ? 'touch-none' : 'touch-pan-y'}`} role="img" aria-label={name}
+      <div className="relative overflow-hidden">
+      <svg ref={svg} viewBox={`0 0 ${W} ${H}`} className={`block w-full cursor-crosshair select-none ${selecting || zoomed ? 'touch-none' : 'touch-pan-y'}`} role="img" aria-label={name}
         onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={() => { drag.current = null; pointers.current.clear(); setBox(null); }} onPointerLeave={() => setHover(null)}
         onClick={compact ? (e) => { if (e.detail === 0) onSelect?.(nearest(e.clientX)); } : undefined}>
         {layer}
         {box && <rect x={x(Math.min(...box))} y={T} width={Math.abs(x(box[1]) - x(box[0]))} height={H - T - B} fill="#8b5cf6" fillOpacity=".22" stroke="#8b5cf6" />}
-        {at !== undefined && at !== null && at >= a && at <= b && <line x1={x(at)} x2={x(at)} y1={T} y2={H - B} stroke="#fde68a" strokeWidth={compact ? 2.5 : 1.8} />}
       </svg>
+      <div ref={caret} aria-hidden="true" className="chart-caret pointer-events-none absolute inset-0"><i className="absolute w-0.5 -translate-x-1/2 bg-amber-200" style={{ top: `${(T / H) * 100}%`, bottom: `${(B / H) * 100}%`, left: 0 }} /></div>
+      </div>
       {!compact && (
         <div className="flex justify-between gap-2 text-xs text-zinc-400">
-          <span>{shown ? shown.label : 'Touche la courbe pour lire une valeur'}</span>
-          <b className="text-zinc-100">{shown?.note ?? (shown && shown.value !== null ? format(shown.value) : '')}{second && at !== undefined && at !== null && second.values[at] !== null && second.values[at] !== undefined && <span style={{ color: second.color }}> · {second.name} : {format(second.values[at]!)}</span>}</b>
+          <span ref={readout} />
+          <span><b ref={figure} className="text-zinc-100" /><span ref={other} className="font-bold" style={second ? { color: second.color } : undefined} /></span>
         </div>
       )}
       {zoomed && (
         <svg viewBox="0 0 640 34" className="mt-1 w-full cursor-pointer" aria-label="Vue d’ensemble" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(), c = ((e.clientX - r.left) / r.width) * last; setView(clampView(c - (b - a) / 2, c + (b - a) / 2)); }}>
-          <path d={smooth(points.map((p, i) => (p.value === null ? null : ([(i / last) * 640, 2 + (1 - (Math.max(lo, Math.min(hi, p.value)) - lo) / (hi - lo || 1)) * 30] as [number, number]))).filter((p): p is [number, number] => !!p))} fill="none" stroke="#6d6f8c" />
+          <path d={overview} fill="none" stroke="#6d6f8c" />
           <rect x={(a / last) * 640} y="0" width={((b - a) / last) * 640} height="34" fill="#8b5cf6" fillOpacity=".25" stroke="#8b5cf6" />
         </svg>
       )}

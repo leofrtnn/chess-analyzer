@@ -124,7 +124,8 @@ function report(game: ParsedGame, evals: (Evaluated | undefined)[], m: PgnMove, 
     const bestMove = fromUci(pos, bestUci);
     const alt = lines[1]; // the engine's second choice
     return {
-      ...m, ply: i + 1, color, before, after: isBest && !after.winner ? before : after,
+      ...m, ply: i + 1, color, before, // when mate is involved the real evaluation is kept, so that the distance counts down
+      after: isBest && !after.winner && before.mate === undefined && after.mate === undefined ? before : after,
       winBefore: winChance(before), winAfter: color === 'w' ? winPlayed : 100 - winPlayed,
       cpLoss: isBest ? 0 : Math.max(0, (clampCp(before) - clampCp(after)) * sign),
       accuracy: moveAccuracy(loss), category, phase: phaseOf(m.fenBefore, i + 1),
