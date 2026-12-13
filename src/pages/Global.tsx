@@ -12,7 +12,7 @@ export function Global({ username, games, analyzed }: { username: string; games:
   if (data === undefined) return <Loading label="Je consulte la base commune…" />;
   if (!data) return (
     <Card title="Statistiques globales">
-      <Empty>La base commune n’est pas encore en ligne. Elle a besoin du serveur NeuilleChess (dossier server/ du dépôt) : aucun chiffre global n’est affiché tant qu’il ne tourne pas. Tes statistiques personnelles restent dans ton profil.</Empty>
+      <Empty>Pas encore disponible. Ces chiffres apparaîtront quand la base commune à tous les joueurs sera activée. Tes statistiques personnelles sont dans Progression.</Empty>
     </Card>
   );
   const note = `Base commune, toutes les périodes · ${data.analyzed} parties analysées · mis à jour le ${new Date(data.updatedAt).toLocaleString('fr-FR')}.`;
