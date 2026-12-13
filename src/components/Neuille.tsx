@@ -63,6 +63,8 @@ export function Neuille() {
   const [, redraw] = useState(0);
   const abort = useRef<AbortController | null>(null);
   const bottom = useRef<HTMLDivElement>(null);
+  // phones run out of memory on the larger models: only the light one is offered there
+  const offered = (Object.keys(MODELS) as ModelKey[]).filter((k) => k === 'light' || !matchMedia('(pointer: coarse)').matches);
   const chat = store.chats.find((c) => c.id === chatId);
   const messages = chat?.messages ?? [];
 
@@ -124,7 +126,8 @@ export function Neuille() {
             {!model && gpu !== null && (
               <div className="rounded-xl border border-edge p-2 text-xs text-zinc-300">
                 {gpu ? <>Je réponds en mode calculé : sûr et instantané. Pour discuter librement, active l’IA sur cet appareil (gratuite, sans limite). Le premier téléchargement est lourd, préfère le Wi-Fi.
-                  <span className="mt-1.5 flex flex-wrap gap-1">{(Object.keys(MODELS) as ModelKey[]).map((k) => <button key={k} className="btn !py-1 !text-xs" onClick={() => { choose(k); setModel(k); }}>{MODELS[k].label} · {MODELS[k].size}</button>)}</span></>
+                  <span className="mt-1.5 flex flex-wrap gap-1">{offered.map((k) => <button key={k} className="btn !py-1 !text-xs" onClick={() => { choose(k); setModel(k); }}>{MODELS[k].label} · {MODELS[k].size}</button>)}</span></>
+                  : !isSecureContext ? <>L’IA libre demande une adresse sécurisée. <a className="text-electric underline" href={`https://${location.host}/${location.hash}`}>Ouvrir en https</a>. En attendant, je réponds à partir de Stockfish et de tes parties.</>
                   : 'Cet appareil ne peut pas faire tourner l’IA : je réponds à partir de Stockfish et de tes parties.'}
               </div>
             )}
@@ -147,7 +150,7 @@ export function Neuille() {
             </form>
             <label className="mt-1 flex items-center gap-1 text-xs text-zinc-500">Niveau
               <select className="field !py-0.5 !text-xs" value={prefs.level} onChange={(e) => setPrefs({ level: e.target.value as Level })}><option value="simple">Débutant</option><option value="strategic">Intermédiaire</option><option value="expert">Expert</option></select>
-              {(model || gpu) && <><span className="ml-2">IA</span><select aria-label="Modèle d’IA" className="field !py-0.5 !text-xs" value={model} onChange={(e) => { const v = e.target.value as ModelKey | ''; choose(v); setModel(v); }}><option value="">Désactivée</option>{(Object.keys(MODELS) as ModelKey[]).map((k) => <option key={k} value={k}>{MODELS[k].label}</option>)}</select></>}
+              {(model || gpu) && <><span className="ml-2">IA</span><select aria-label="Modèle d’IA" className="field !py-0.5 !text-xs" value={model} onChange={(e) => { const v = e.target.value as ModelKey | ''; choose(v); setModel(v); }}><option value="">Désactivée</option>{offered.map((k) => <option key={k} value={k}>{MODELS[k].label}</option>)}</select></>}
             </label>
           </div>
         </>

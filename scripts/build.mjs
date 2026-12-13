@@ -1,6 +1,7 @@
 // Bundles the app with esbuild and compiles Tailwind. `--serve` starts a local server.
 import { createRequire } from 'node:module';
 import { cp, mkdir, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { createHash } from 'node:crypto';
 import { createServer } from 'node:http';
 import { dirname, extname, join, normalize } from 'node:path';
 
@@ -27,6 +28,11 @@ async function build() {
   });
   const candidates = new Set((await sources('src')).join('\n').split(/[\s"'`{}<>;]+|\$\{/));
   await writeFile('dist/app.css', compiler.build([...candidates]));
+  // the entry files keep their names: a content stamp stops browsers from showing yesterday's version
+  const stamp = async (name) => createHash('sha256').update(await readFile(`dist/${name}`)).digest('hex').slice(0, 8);
+  let page = await readFile('dist/index.html', 'utf8');
+  for (const name of ['app.js', 'app.css']) page = page.replace(`"${name}"`, `"${name}?v=${await stamp(name)}"`);
+  await writeFile('dist/index.html', page);
   console.log('Built dist/');
 }
 
