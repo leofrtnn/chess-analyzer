@@ -9,6 +9,8 @@ import { setPrefs, type Level } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { coach } from '../stats/coach';
 import { Mascot } from './Mascot';
+import { Board } from './Board';
+import { fromUci, parseFen } from '../chess/chess';
 
 /** Short by default: a long answer keeps its first lines and unfolds on demand. */
 function Reply({ text }: { text: string }) {
@@ -18,11 +20,21 @@ function Reply({ text }: { text: string }) {
   return <>{(open ? lines : lines.slice(0, 3)).join('\n')}<button className="mt-1 block cursor-pointer text-xs font-semibold text-electric" aria-expanded={open} onClick={() => setOpen(!open)}>{open ? 'Réduire' : 'En savoir plus'}</button></>;
 }
 
+/** Three or four openers that fit the screen; after an answer, its own follow-ups come first. */
 function suggestions() {
-  if (views.exercise) return views.exercise.solved ? ['Décompose cette combinaison.', 'Quel thème travailler ensuite ?', 'Fais-moi un bilan de mes exercices.'] : ['Explique-moi cet exercice.', 'Un indice, sans la solution.', 'Pourquoi mon coup ne marche pas ?'];
-  if (views.review) return ['Pourquoi ce coup est-il mauvais ?', 'Quel plan adopter ?', 'Montre-moi les menaces adverses.', 'Des pièces en prise ?', 'Qu’est-ce que je dois retenir de cette partie ?', 'Ai-je déjà eu une position proche ?'];
-  if (views.app?.games.length) return ['Compare mes 30 dernières parties aux 30 précédentes.', 'Quelles sont mes faiblesses ?', 'Fais mon rapport de la semaine.', 'Propose-moi un objectif.'];
-  return ['Comment progresser en finale ?', 'Explique-moi la fourchette.'];
+  if (views.exercise) return views.exercise.solved ? ['Explique la solution', 'Quel thème travailler ?'] : ['Donne-moi un indice', 'Explique-moi cet exercice'];
+  if (views.playing) return ['Comment gérer mon temps ?', 'Explique le clouage'];
+  if (views.review) return ['Pourquoi ce coup ?', 'Quel était le meilleur coup ?', 'Quelle menace surveiller ?', 'Quel est le plan ici ?'];
+  if (views.app?.page === 'openings') return ['Quelle ouverture apprendre ?', 'Mes ouvertures', 'Explique la sicilienne'];
+  if (views.app?.games.length) return ['Ma plus grande faiblesse ?', 'Pourquoi je stagne ?', 'Est-ce que je progresse ?', 'Ma semaine'];
+  return ['Comment fonctionne le roque ?', 'C’est quoi une fourchette ?', 'Quelle ouverture apprendre ?'];
+}
+
+/** A lesson's example position. */
+function Diagram({ demo }: { demo: NonNullable<Message['diagram']> }) {
+  const pos = parseFen(demo.fen);
+  const arrows = (demo.arrows ?? []).filter((u) => fromUci(pos, u) || u.length >= 4).map((uci) => ({ uci, color: '#38bdf8' }));
+  return <figure className="mt-2 w-56 max-w-full"><Board fen={demo.fen} flipped={false} arrows={arrows} /><figcaption className="mt-1 text-xs text-zinc-400">{demo.caption}</figcaption></figure>;
 }
 
 /** Computed from the games themselves: no model involved. */
@@ -93,7 +105,9 @@ export function Neuille() {
     abort.current = controller;
     setBusy('Neuille réfléchit…');
     try {
-      keep([...history, await answer(messages, q, prefs.level, controller.signal)]);
+      const { message, auto } = await answer(messages, q, prefs.level, controller.signal);
+      keep([...history, message]);
+      if (auto) send(auto);
       void syncNow();
     } catch (e) {
       const stopped = (e as Error).name === 'AbortError';
@@ -129,16 +143,20 @@ export function Neuille() {
           <div className="flex-1 space-y-2 overflow-y-auto p-2 text-sm" aria-live="polite">
             {!messages.length && <p className="text-zinc-400">Salut ! Je suis l’IA d’échecs de NeuilleChess : rien à installer, aucune limite. Tes questions restent sur ton appareil.</p>}
             {messages.map((m, i) => (
-              <div key={i} className={`max-w-[92%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'ml-auto bg-violet text-white' : m.error ? 'border border-rose-500/60' : 'bg-raised'}`}>
-                {m.role === 'assistant' ? <Reply text={m.text} /> : m.text}
-                {m.actions && <div className="mt-2 flex flex-wrap gap-1">{m.actions.map((a, j) => <button key={j} className="btn !py-1 !text-xs" onClick={() => { if ('hash' in a) location.hash = a.hash.slice(1); else send(a.command); if (innerWidth < 1024 && !('hash' in a)) document.getElementById('board')?.scrollIntoView({ block: 'start' }); }}>▶ {a.label}</button>)}</div>}
+              <div key={i} className={`flex gap-1.5 ${m.role === 'user' ? 'justify-end' : ''}`}>
+                {m.role === 'assistant' && <span className="mt-1 shrink-0"><Mascot mood="logo" size={24} /></span>}
+                <div className={`max-w-[88%] whitespace-pre-wrap rounded-2xl px-3 py-2 ${m.role === 'user' ? 'rounded-br-md bg-violet text-white' : m.error ? 'border border-rose-500/60' : 'rounded-bl-md bg-raised'}`}>
+                  {m.role === 'assistant' ? <Reply text={m.text} /> : m.text}
+                  {m.diagram && <Diagram demo={m.diagram} />}
+                  {m.actions && <div className="mt-2 flex flex-wrap gap-1">{m.actions.map((a, j) => <button key={j} className="btn !py-1 !text-xs" onClick={() => { if ('hash' in a) location.hash = a.hash.slice(1); else send(a.command); if (innerWidth < 1024 && !('hash' in a)) document.getElementById('board')?.scrollIntoView({ block: 'start' }); }}>▶ {a.label}</button>)}</div>}
+                </div>
               </div>
             ))}
             {busy && <p className="animate-pulse text-zinc-400" role="status">{busy}</p>}
             <div ref={bottom} />
           </div>
           <div className="border-t border-edge p-2">
-            {!busy && <div className="mb-1.5 flex gap-1 overflow-x-auto">{[...suggestions(), ...(messages.length ? ['Explique davantage.'] : [])].map((s) => <button key={s} className="btn shrink-0 !py-1 !text-xs" onClick={() => ask(s)}>{s}</button>)}</div>}
+            {!busy && <div className="mb-1.5 flex gap-1 overflow-x-auto">{(messages[messages.length - 1]?.chips ?? suggestions()).map((s) => <button key={s} className="btn shrink-0 !py-1 !text-xs" onClick={() => ask(s)}>{s}</button>)}</div>}
             <form className="flex gap-1" onSubmit={(e) => { e.preventDefault(); void ask(draft); }}>
               <input className="field min-w-0 flex-1" aria-label="Message pour Neuille" placeholder="Écris à Neuille…" value={draft} maxLength={1000} onChange={(e) => setDraft(e.target.value)} />
               {busy ? <button type="button" className="btn" onClick={() => abort.current?.abort()}>Arrêter</button> : <button className="btn btn-primary" disabled={!draft.trim()}>Envoyer</button>}

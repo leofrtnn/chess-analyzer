@@ -42,7 +42,8 @@ test('lessons, follow-ups and the unknown', async () => {
   const signal = new AbortController().signal;
   const a = await compute('comment mater avec la tour ?', {}, 'simple', signal);
   assert.ok(a.text.includes('Mater avec la tour'));
-  const b = await compute('explique davantage', {}, 'simple', signal, [{ role: 'user', text: 'c’est quoi un clouage ?' }]);
-  assert.ok(b.text.includes('clouage'));
+  const first = await compute('c’est quoi un clouage ?', {}, 'simple', signal);
+  const b = await compute('explique davantage', {}, 'simple', signal, [{ role: 'user', text: 'c’est quoi un clouage ?' }, { role: 'assistant', text: first.text, ctx: first.ctx }]);
+  assert.ok(b.text.includes('pièce clouée'));
   assert.equal((await compute('recette de la tarte aux pommes', {}, 'simple', signal)).known, false);
 });

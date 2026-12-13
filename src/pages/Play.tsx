@@ -277,6 +277,8 @@ function Table({ initial, me, scheduler, onStart, onLeave }: { initial: State; m
   const mate = fresh ? mateNote(fresh) : null;
   const score: Score | undefined = live.moves.length >= shown && shown > 0 ? live.moves[shown - 1].after : live.moves[0]?.before;
 
+  // without help, Neuille only knows that a game is running
+  useEffect(() => { publish('playing', !setup.assisted && !over); return () => publish('playing', false); }, [setup.assisted, !!over]);
   // Neuille follows the game only when help is on
   useEffect(() => {
     if (setup.assisted && live.moves.length) {

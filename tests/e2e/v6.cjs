@@ -100,10 +100,12 @@ const send = async (page, text) => { await page.fill('input[aria-label="Message 
   await send(ai, 'quel plan ici stp');
   await ai.waitForSelector('text=Idées pour toi');
   await send(ai, 'c’est quoi un clouage');
-  await ai.waitForSelector('aside >> text=Un clouage immobilise');
+  await ai.waitForSelector('aside >> text=Une pièce est immobilisée');
+  await send(ai, 'montre un exemple');
+  await ai.waitForSelector('aside figure svg');
   await send(ai, 'des pièces en prise ?');
   await ai.waitForSelector('aside >> text=Chez l’adversaire');
-  await ai.screenshot({ path: '/tmp/shots/mobile-v6-ai.png' });
+  await ai.screenshot({ path: '/tmp/v7/ai.png' });
   must(!outside.length, 'no model download: ' + outside[0]);
   console.log('V6', errors.length ? errors : 'OK');
   await browser.close();

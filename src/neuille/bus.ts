@@ -10,7 +10,7 @@ export interface AppView {
 }
 export interface ReviewView { game: Game; moves: AnalyzedMove[]; ply: number; fen: string; variation?: string[]; drawings: string[]; }
 export interface ExerciseView { id: string; theme: string; fen: string; solved: boolean; wrong: number; hints: number; piece: string; solution?: { best: string; line: string[] }; }
-export interface Views { app?: AppView; review?: ReviewView; exercise?: ExerciseView; }
+export interface Views { app?: AppView; review?: ReviewView; exercise?: ExerciseView; /** A game against a bot without help is running. */ playing?: boolean; }
 export type Command =
   | { kind: 'goto'; ply: number }
   | { kind: 'arrows'; moves: string[] }

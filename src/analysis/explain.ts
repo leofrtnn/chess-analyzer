@@ -53,7 +53,7 @@ const weakPawns = (p: Position, c: Color) => {
   return { doubled: files.length - new Set(files).size, isolated: files.filter((f) => !files.includes(f - 1) && !files.includes(f + 1)).length };
 };
 
-function ideas(pos: Position, m: Move, ply: number): string[] {
+export function ideas(pos: Position, m: Move, ply: number): string[] {
   const after = makeMove(pos, m), me = pos.turn, t = typeOf(m.piece), out: string[] = [];
   if (inCheck(after)) out.push('donne échec au roi adverse');
   if (m.captured) out.push(`prend ${article(typeOf(m.captured))} en ${squareName(m.to)}`);
