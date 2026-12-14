@@ -1,8 +1,11 @@
 # Mise en production de NeuilleChess — préparation (étape 5)
 
-État au 14 décembre 2026 : **rien de ce qui suit n'est déployé**. La production actuelle est le site statique de
-`main` (commit 8e14a63). Tout le travail des étapes 1 à 5 est sur `refonte-resume`. Aucun service n'est décrit ici
-comme fonctionnel en production tant qu'il n'y a pas été testé.
+État au 14 décembre 2026 (phase finale) : le site statique est publié depuis `main` après fusion de `refonte-resume`
+(voir le rapport de livraison). Aucun Worker ni aucune base D1 n'est déployé : **le secret `CLOUDFLARE_API_TOKEN`
+n'existe pas** (contrôle en lecture seule du 14/12 à 17 h 33 UTC), et le domaine neuillechess.com est géré chez IONOS.
+Aucun service n'est décrit ici comme fonctionnel en production tant qu'il n'y a pas été testé.
+
+Audit des workflows : `docs/workflows.md`.
 
 ## 1. Services
 
@@ -54,11 +57,13 @@ Aucun secret dans le code, dans `config.json` ni dans le navigateur. Le jeton n'
 ## 5. Domaines et CORS
 
 - Site : `neuillechess.com` (GitHub Pages, domaine chez IONOS).
-- Serveur de comptes recommandé sur **`api.neuillechess.com`** : même site que la page, donc session dans un cookie
-  HttpOnly que les scripts ne peuvent pas lire. Cela suppose que la zone DNS de neuillechess.com soit gérée par
-  Cloudflare (domaine personnalisé de Worker) — décision du propriétaire.
-- Sans ce domaine, l'adresse `…workers.dev` fonctionne, mais le navigateur bloque le cookie tiers : le site garde alors
-  le jeton dans `localStorage` (repli prévu, moins protégé ; atténué par la politique CSP de la page).
+- Serveur de comptes sur **`api.neuillechess.com`** : même site que la page, donc session dans un cookie HttpOnly que
+  les scripts ne peuvent pas lire. Il faut que la zone DNS de neuillechess.com soit gérée par Cloudflare : ajouter le
+  domaine sur Cloudflare (offre gratuite), puis remplacer chez IONOS les serveurs de noms par ceux indiqués par
+  Cloudflare, en recréant d'abord les enregistrements GitHub Pages (A/AAAA vers GitHub, CNAME www) dans Cloudflare.
+- `scripts/deploy-account.ts` vérifie la zone : si elle n'est pas active sur le compte Cloudflare, **il s'arrête** et
+  explique pourquoi. Le mode `…workers.dev` (jeton gardé dans le navigateur, protection réduite) n'est utilisé que si
+  `ALLOW_WORKERS_DEV=1` est donné explicitement : jamais de repli silencieux.
 - CORS : seules les origines listées ; requêtes avec identifiants ; préflight pour tout POST JSON.
 
 ## 6. Coûts et limites (tarifs Cloudflare et GitHub vérifiés le 14/12/2026)

@@ -31,12 +31,11 @@
   (mobile émulé) ; chargement des 12 mois depuis Chess.com simulé : ~19 s.
 
 ## Constats sans correction (à décider)
-- Le jeu contre les bots est toujours présent (accueil « Jouer contre un bot », page Jouer) : sa suppression était
-  prévue avec RetroChess, pas encore construit.
-- Une adresse inconnue (`#/joueur/nimportequoi`, `#/@inconnu`) affiche la page par défaut sans message.
+- ~~Le jeu contre les bots est toujours présent~~ : supprimé en phase finale, remplacé par RetroChess.
+- ~~Une adresse inconnue affiche la page par défaut~~ : vraie page 404 en phase finale.
 - Les statistiques générales mélangent analyses rapides et approfondies (affiché : « dont N provisoires »,
   « profondeurs : 10, 14 ») ; seules les comparaisons dans le temps sont restreintes aux analyses comparables.
 - Wrapped sur 3 000 parties analysées : 1,7 s de calcul sur le fil principal (acceptable pour un historique réaliste,
   à déporter dans un Worker si besoin).
-- Le vrai Stockfish n'a pas pu être testé ici (réseau fermé) : le test « Real engine check » doit passer avec la CSP
-  avant toute fusion.
+- ~~Le vrai Stockfish n'a pas pu être testé~~ : « Real engine check » réussi sur la branche avec la CSP (exécutions
+  49348608128, 49349171039 et 49355939738), le test échoue désormais sur tout refus CSP.
