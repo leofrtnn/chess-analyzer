@@ -11,6 +11,7 @@ import { factOf } from '../stats/series';
 import { mean, rate, record, type Analyzed } from '../stats/stats';
 import { stdev } from '../stats/style';
 import { CADENCE_FR, PHASE_FR } from '../components/ui';
+import { cellFor, comparable, sideFacts, type MetricKey, type ReferenceFile, type Spread } from '../references/model';
 
 const DAY = 86400;
 const VIOLET = '#9554fb', GOLD = '#f9ad5b', MINT = '#3ddc97', ROSE = '#f43f5e';
@@ -179,7 +180,62 @@ function Versus({ label, me, other, unit, higher, n, note, scale }: { label: str
   );
 }
 
-function Others({ analyzed, rating }: { analyzed: Analyzed[]; rating: number | null }) {
+/* ---------- rating-band references ---------- */
+
+let referenceFile: Promise<ReferenceFile | null> | null = null;
+const loadReference = () => (referenceFile ??= fetch('references/elo-bands.json').then((r) => (r.ok ? r.json() : null), () => null).catch(() => null));
+const REF_ROWS: [MetricKey, string, string, boolean, number][] = [
+  ['accuracy', 'Précision', ' %', true, 100], ['errors', 'Erreurs et gaffes / partie', '', false, 4], ['blunders', 'Gaffes / partie', '', false, 2],
+  ['cpLoss', 'Perte moyenne par coup', ' cp', false, 200], ['quality', 'Coups excellents ou meilleurs', ' %', true, 100],
+  ['opening', 'Précision en ouverture', ' %', true, 100], ['middlegame', 'Précision en milieu de jeu', ' %', true, 100], ['endgame', 'Précision en finale', ' %', true, 100],
+];
+
+function RefRow({ label, me, s, unit, higher, scale }: { label: string; me: number | null; s?: Spread; unit: string; higher: boolean; scale: number }) {
+  const pos = (v: number) => `${Math.max(0, Math.min(100, (100 * v) / scale))}%`;
+  const inside = me !== null && s && me >= s.q1 && me <= s.q3;
+  const tone = me === null || !s ? VIOLET : inside ? '#c4b5fd' : (me > s.median) === higher ? MINT : ROSE;
+  return (
+    <li className="grid grid-cols-[minmax(0,10rem)_1fr_auto] items-center gap-x-3 gap-y-0.5 py-2 max-sm:grid-cols-[1fr_auto]">
+      <span className="text-sm text-zinc-300">{label}</span>
+      <span className="relative h-2 rounded-full bg-edge max-sm:col-span-2 max-sm:row-start-2">
+        {s && <i className="absolute inset-y-0 rounded-full bg-zinc-500/60" style={{ left: pos(s.q1), width: `calc(${pos(s.q3)} - ${pos(s.q1)})` }} title={`La moitié des joueurs de la tranche : ${f1(s.q1, unit)} à ${f1(s.q3, unit)}`} />}
+        {s && <i className="absolute -top-1 h-4 w-1 -translate-x-1/2 rounded bg-zinc-200" style={{ left: pos(s.median) }} title={`Médiane : ${f1(s.median, unit)}`} />}
+        {me !== null && <i className="absolute -top-1.5 size-5 -translate-x-1/2 rounded-full border-2 border-ink" style={{ left: pos(me), background: tone }} />}
+      </span>
+      <span className="text-right text-sm tabular-nums"><b>{f1(me, unit)}</b> <span className="text-zinc-500">/ {s ? f1(s.median, unit) : 'données insuffisantes'}</span></span>
+    </li>
+  );
+}
+
+/** Me against validated rating-band references, on my analyses made with the same engine and depth only. */
+function Reference({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating: number | null; cadence: string }) {
+  const [file, setFile] = useState<ReferenceFile | null | undefined>(undefined);
+  useEffect(() => { let live = true; void loadReference().then((f) => live && setFile(f)); return () => { live = false; }; }, []);
+  const found = file === undefined ? null : cellFor(file, rating, cadence);
+  const mine = useMemo(() => (file ? analyzed.filter((a) => a.game.timeClass === cadence && !comparable(a.analysis, file.method)) : []), [file, analyzed, cadence]);
+  const me = useMemo(() => {
+    const facts = mine.map((a) => sideFacts(a.analysis, a.game.color, { fp: a.game.id, player: 'me', rating: a.game.rating, opponentRating: a.game.opponentRating, cadence: cadence as 'blitz', date: a.game.endTime, depth: 0, result: a.game.result }));
+    const avg = (pick: (f: (typeof facts)[number]) => number | null) => mean(facts.map(pick).filter((x): x is number => x !== null));
+    return { accuracy: avg((f) => f.accuracy), errors: avg((f) => f.errors), blunders: avg((f) => f.blunders), cpLoss: avg((f) => f.cpLoss), quality: avg((f) => f.quality), opening: avg((f) => f.phases[0]), middlegame: avg((f) => f.phases[1]), endgame: avg((f) => f.phases[2]) } as Record<MetricKey, number | null>;
+  }, [mine]);
+  if (file === undefined) return null;
+  if (!found || 'missing' in found) return <p className="rounded-lg border border-edge p-3 text-sm text-zinc-400" data-testid="reference-status"><b className="text-zinc-200">Références par tranche Elo : données insuffisantes.</b> {found && 'missing' in found ? found.missing : ''}</p>;
+  const c = found.cell;
+  return (
+    <div data-testid="reference-status">
+      <h3 className="mb-1 font-display text-lg">Moi face aux joueurs {c.bandLabel} en {(CADENCE_FR[cadence] ?? cadence).toLowerCase()}</h3>
+      <p className="mb-2 text-xs text-zinc-500">{c.players} joueurs · {c.games} parties · du {day(c.from)} au {day(c.to)} · {file!.source} · {file!.method.engine}, profondeur {file!.method.depth} · chaque joueur pèse autant (médiane des moyennes par joueur). {file!.method.note}</p>
+      {mine.length < MIN_COMPARE ? <p className="text-sm text-zinc-400">Il faut {MIN_COMPARE} de vos parties en {(CADENCE_FR[cadence] ?? cadence).toLowerCase()} analysées avec {file!.method.engine} en profondeur Standard ({mine.length} pour l’instant). Les autres analyses ne sont pas comparables.</p> : (
+        <ul className="divide-y divide-edge/60" aria-label="Moi face à la référence de ma tranche">
+          {REF_ROWS.map(([k, label, unit, higher, scale]) => <RefRow key={k} label={label} me={me[k]} s={c.metrics[k]} unit={unit} higher={higher} scale={k === 'cpLoss' ? Math.max(scale, (c.metrics.cpLoss?.q3 ?? 0) * 1.5) : scale} />)}
+        </ul>
+      )}
+      <p className="mt-1 text-xs text-zinc-500">Trait blanc : médiane de la tranche. Zone grise : la moitié centrale des joueurs. Votre point est calculé sur {mine.length} partie(s) analysée(s) avec le même moteur et la même profondeur.</p>
+    </div>
+  );
+}
+
+function Others({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating: number | null; cadence: string }) {
   const opp = useMemo(() => vsOpponents(analyzed), [analyzed]);
   const [base, setBase] = useState<GlobalStats | null | undefined>(undefined);
   useEffect(() => { let live = true; void globalStats().then((g) => live && setBase(g), () => live && setBase(null)); return () => { live = false; }; }, []);
@@ -191,8 +247,10 @@ function Others({ analyzed, rating }: { analyzed: Analyzed[]; rating: number | n
       <div className="grid gap-4 text-sm sm:grid-cols-3">
         <div className="border-l-2 border-violet pl-3"><b className="block">Mes adversaires</b><span className="text-xs text-zinc-400">{opp ? `Mêmes parties, même moteur, même profondeur · ${opp.games} parties · ${span} · adversaires de ${opp.rating.low} à ${opp.rating.high}` : `Disponible à partir de ${MIN_COMPARE} parties analysées.`}</span></div>
         <div className="border-l-2 border-edge pl-3"><b className="block">Utilisateurs NeuilleChess{band ? ` (${band.label})` : ''}</b><span className="text-xs text-zinc-400">{shared ? `Base commune · ${shared.games} parties-joueur · toutes cadences` : base === undefined ? 'Vérification…' : 'Pas encore disponible : la base commune n’est pas activée ou compte moins de 200 parties dans cette tranche.'}</span></div>
-        <div className="border-l-2 border-edge pl-3"><b className="block">Moyenne mondiale</b><span className="text-xs text-zinc-400">Non disponible : aucune source publique ne donne la précision moyenne par tranche avec ce moteur et cette méthode.</span></div>
+        <div className="border-l-2 border-edge pl-3"><b className="block">Références par tranche Elo</b><span className="text-xs text-zinc-400">Échantillon de parties publiques Chess.com analysées par NeuilleChess. Ce n’est pas une moyenne mondiale.</span></div>
       </div>
+      <p className="text-xs text-zinc-500"><b className="text-zinc-400">Moyenne mondiale</b> : non disponible, aucune source publique ne donne ces mesures avec ce moteur et cette méthode.</p>
+      <Reference analyzed={analyzed} rating={rating} cadence={cadence} />
       {!opp ? <p className="text-sm text-zinc-500">Analysez au moins {MIN_COMPARE} parties pour comparer votre jeu à celui de vos adversaires.</p> : (
         <ul className="divide-y divide-edge/60" aria-label="Moi face à mes adversaires">
           <Versus label="Précision" me={opp.me.accuracy} other={opp.them.accuracy} unit=" %" higher scale={100} n={`${opp.games} parties`} />
@@ -378,7 +436,7 @@ export const ProgressDashboard = memo(function ProgressDashboard({ sel, period, 
       </Section>
 
       <Section id="p-others" title="Moi face aux autres joueurs" aside={`Période : ${range}`}>
-        <Others analyzed={sel.analyzed} rating={history?.last ?? null} />
+        <Others analyzed={sel.analyzed} rating={history?.last ?? null} cadence={rc} />
       </Section>
 
       <Section id="p-forces" title="Forces et faiblesses" aside="Chaque constat repose sur un seuil mesuré ; aucun constat sans assez de parties.">

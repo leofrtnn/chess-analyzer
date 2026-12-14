@@ -1,0 +1,11 @@
+{
+ "version": 1,
+ "generatedAt": 0,
+ "dataset": "none",
+ "validated": false,
+ "source": "Aucune référence publiée : l'échantillon est en cours de constitution.",
+ "sampling": "",
+ "method": { "engine": "", "depth": 14, "depthKey": "standard", "methodVersion": 1, "note": "" },
+ "totals": { "games": 0, "sides": 0, "players": 0, "excluded": {} },
+ "cells": []
+}

@@ -13,7 +13,7 @@ import { redactor } from '../scripts/references/secrets';
 import { acquire, d1Store, release, SCHEMA, sqliteStore } from '../scripts/references/store';
 
 const UA = 'NeuilleChess-tests (+https://github.com/leofrtnn/chess-analyzer)';
-const SALT = 'test-salt-0123456789abcdef';
+const KEY = 'test-key-0123456789abcdef';
 const NOW = 1_800_000_000_000;
 const tmpDb = () => join(mkdtempSync(join(tmpdir(), 'ref-')), 'db.sqlite');
 async function freshStore(file = tmpDb()) { const s = sqliteStore(file); await s.exec(SCHEMA); return s; }
@@ -68,7 +68,7 @@ test('collect: keeps only usable games, stores hashes and moves, never usernames
     bob: [raw({}, 'carol', 'bob', 1500, 1490)],
   };
   const { f } = fakeApi(games, ['alice', 'bob', 'ghost']);
-  const s = await collect({ store, client: fastClient(f), hash: hasher(SALT), cfg, seed: 1, run: 't', now: () => NOW });
+  const s = await collect({ store, client: fastClient(f), hash: hasher(KEY), cfg, seed: 1, run: 't', now: () => NOW });
   assert.equal(s.added, 2);
   assert.equal(s.players, 3);
   for (const reason of ['variante', 'non classée', 'différé ou cadence inconnue', 'partie trop courte', 'trop ancienne']) assert.equal(s.rejected[reason], 1, reason);
@@ -84,7 +84,7 @@ test('collect: quotas stop filling a full band', async () => {
   const store = await freshStore();
   const games = { alice: [raw(), raw(), raw()] };
   const { f } = fakeApi(games, ['alice']);
-  const s = await collect({ store, client: fastClient(f), hash: hasher(SALT), cfg: { ...cfg, targetPerCell: 1 }, seed: 1, run: 't', now: () => NOW });
+  const s = await collect({ store, client: fastClient(f), hash: hasher(KEY), cfg: { ...cfg, targetPerCell: 1 }, seed: 1, run: 't', now: () => NOW });
   assert.equal(s.added, 1);
   assert.equal(s.rejected['tranche déjà remplie'], 2);
 });
@@ -93,9 +93,9 @@ test('deduplication: a game reached through both players is stored once, and a s
   const store = await freshStore();
   const g = raw();
   const { f } = fakeApi({ alice: [g], bob: [g] }, ['alice', 'bob']);
-  const a = await collect({ store, client: fastClient(f), hash: hasher(SALT), cfg, seed: 1, run: 't1', now: () => NOW });
+  const a = await collect({ store, client: fastClient(f), hash: hasher(KEY), cfg, seed: 1, run: 't1', now: () => NOW });
   assert.equal(a.added, 1); assert.equal(a.duplicates, 1);
-  const b = await collect({ store, client: fastClient(f), hash: hasher(SALT), cfg, seed: 2, run: 't2', now: () => NOW });
+  const b = await collect({ store, client: fastClient(f), hash: hasher(KEY), cfg, seed: 2, run: 't2', now: () => NOW });
   assert.equal(b.added, 0); assert.equal(b.players, 0, 'players already sampled are skipped');
   assert.equal((await store.all(`SELECT fp FROM ref_games`)).length, 1);
   assert.equal(fingerprint('https://www.chess.com/game/live/7'), fingerprint('http://chess.com/game/live/7/'));
@@ -151,9 +151,9 @@ test('missing and abnormal data are excluded with a reason', () => {
   assert.equal(anomaly(fact({ rating: 0 }), 'E', 14), 'classement anormal');
   assert.equal(anomaly(fact({ cpLoss: -5 }), 'E', 14), 'perte anormale');
   assert.equal(anomaly(fact({}), 'E', 14), null);
-  const r = toRow({ ...raw(), white: { username: 'a', rating: 0, result: 'win' } }, hasher(SALT));
+  const r = toRow({ ...raw(), white: { username: 'a', rating: 0, result: 'win' } }, hasher(KEY));
   assert.equal(r, 'classement manquant');
-  assert.equal(toRow({ ...raw(), pgn: undefined }, hasher(SALT)), 'sans PGN');
+  assert.equal(toRow({ ...raw(), pgn: undefined }, hasher(KEY)), 'sans PGN');
 });
 
 test('Stockfish versions: other engines, depths or methods never mix', () => {
@@ -171,7 +171,7 @@ test('Stockfish versions: other engines, depths or methods never mix', () => {
 test('analysis, interruption and resumption: the same code as the site, nothing lost, nothing done twice', async () => {
   const store = await freshStore();
   const { f } = fakeApi({ alice: [raw(), raw(), raw()] }, ['alice']);
-  await collect({ store, client: fastClient(f), hash: hasher(SALT), cfg, seed: 1, run: 't', now: () => NOW });
+  await collect({ store, client: fastClient(f), hash: hasher(KEY), cfg, seed: 1, run: 't', now: () => NOW });
   // a run that dies holding a game: its lease expires and the game is taken again
   const held = await claim(store, NOW);
   assert.ok(held);
@@ -195,13 +195,13 @@ test('analysis, interruption and resumption: the same code as the site, nothing 
 test('analysis: failures are retried, then given up; shallow searches are counted', async () => {
   const store = await freshStore();
   const { f } = fakeApi({ alice: [raw()] }, ['alice']);
-  await collect({ store, client: fastClient(f), hash: hasher(SALT), cfg, seed: 1, run: 't', now: () => NOW });
+  await collect({ store, client: fastClient(f), hash: hasher(KEY), cfg, seed: 1, run: 't', now: () => NOW });
   const broken: Engine = { ...fakeEngine(), search: async () => { throw new Error('boom'); } };
   for (let i = 0; i < 3; i++) await analyse({ store, engines: [broken], deadline: NOW + 1e12, maxGames: 1, now: () => NOW });
   const [g] = await store.all<{ status: string; attempts: number; error: string }>(`SELECT status, attempts, error FROM ref_games`);
   assert.deepEqual([g.status, g.attempts, g.error], ['failed', 3, 'boom']);
   const store2 = await freshStore();
-  await collect({ store: store2, client: fastClient(fakeApi({ alice: [raw()] }, ['alice']).f), hash: hasher(SALT), cfg, seed: 1, run: 't', now: () => NOW });
+  await collect({ store: store2, client: fastClient(fakeApi({ alice: [raw()] }, ['alice']).f), hash: hasher(KEY), cfg, seed: 1, run: 't', now: () => NOW });
   const s = await analyse({ store: store2, engines: [fakeEngine('E', 9)], deadline: NOW + 1e12, maxGames: 1, now: () => NOW });
   assert.ok(s.shallow > 0);
 });
@@ -227,12 +227,12 @@ test('persistence: a reopened database keeps games, sides and runs', async () =>
 test('secrets: a salt is required, hashes cannot be read back, logs are masked, nothing secret is in the repository', async () => {
   assert.throws(() => hasher(undefined), /REFERENCE_SALT/);
   assert.throws(() => hasher('short'), /REFERENCE_SALT/);
-  const h = hasher(SALT);
+  const h = hasher(KEY);
   assert.equal(h('Alice'), h('alice'));
-  assert.notEqual(h('alice'), hasher(SALT + 'x')('alice'), 'without the salt the hash cannot be recomputed');
+  assert.notEqual(h('alice'), hasher(KEY + 'x')('alice'), 'without the salt the hash cannot be recomputed');
   assert.match(h('alice'), /^[0-9a-f]{24}$/);
-  const redact = redactor({ REFERENCE_SALT: SALT, CLOUDFLARE_API_TOKEN: 'tok-abcdefghijkl' });
-  assert.equal(redact(`salt ${SALT} token tok-abcdefghijkl`), 'salt *** token ***');
+  const redact = redactor({ REFERENCE_SALT: KEY, CLOUDFLARE_API_TOKEN: 'tok-abcdefghijkl' });
+  assert.equal(redact(`salt ${KEY} token tok-abcdefghijkl`), 'salt *** token ***');
   assert.throws(() => d1Store({}), /GitHub secrets/);
   let sent: RequestInit | undefined;
   const d1 = d1Store({ CLOUDFLARE_ACCOUNT_ID: 'acc', D1_DATABASE_ID: 'db', CLOUDFLARE_API_TOKEN: 'tok-secret-123456' }, (async (_u: string, init: RequestInit) => { sent = init; return new Response(JSON.stringify({ success: false, errors: [{ message: 'bad sql' }] }), { status: 400 }); }) as unknown as typeof fetch);

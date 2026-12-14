@@ -175,7 +175,9 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.waitForSelector('text=/Parties du /');
     await page.goBack(); await board.waitFor();
     must(await page.locator('text=Moi face aux autres joueurs').count() === 1, 'comparison section');
-    must(await page.locator('b:text-is("Moyenne mondiale")').count() === 1 && await page.locator('text=/Non disponible : aucune source publique/').count() === 1, 'no invented world average');
+    must(await page.locator('b:text-is("Moyenne mondiale")').count() === 1 && await page.locator('text=/non disponible, aucune source publique/').count() === 1, 'no invented world average');
+    // no reference file is published on this branch: the comparison must say "données insuffisantes"
+    await page.waitForSelector('[data-testid=reference-status]:has-text("données insuffisantes")');
     // the mock has 4 distinct analysed games: under the minimum, the comparison must say so instead of showing figures
     must(await page.locator('text=Analysez au moins 5 parties pour comparer').count() === 1 || await page.locator('[aria-label="Moi face à mes adversaires"]').count() === 1, 'comparison or honest message');
     must(await page.locator('text=/Il faut au moins 5 parties analysées dans la sélection/').count() === 1, 'no findings under the minimum');

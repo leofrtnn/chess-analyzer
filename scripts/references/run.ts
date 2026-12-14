@@ -70,7 +70,9 @@ async function main() {
     summary.reference = { dataset: ref.dataset, validated: ref.validated, totals: ref.totals, reliableCells: ref.cells.filter((c) => c.reliable).length, cells: ref.cells.length };
     await writeFile(join(out, 'elo-bands.json'), JSON.stringify(ref, null, 1));
     const lines = ref.cells.filter((c) => c.color === 'all').map((c) => `| ${c.cadence} | ${c.bandLabel} | ${c.players} | ${c.games} | ${c.metrics.accuracy ? c.metrics.accuracy.median.toFixed(1) : '—'} | ${c.reliable ? 'oui' : c.reasons.join(', ')} |`);
-    await writeFile(join(out, 'rapport.md'), [`# Références par tranche Elo, exécution ${run}`, '', `Moteur : ${ref.method.engine}, profondeur ${ref.method.depth}. Jeu de données ${ref.dataset} (${ref.validated ? 'validé' : 'non validé'}).`, `Parties : ${ref.totals.games}, côtés : ${ref.totals.sides}, joueurs : ${ref.totals.players}. Exclus : ${JSON.stringify(ref.totals.excluded)}.`, '', '| Cadence | Tranche | Joueurs | Parties | Précision médiane | Fiable |', '|---|---|---|---|---|---|', ...lines, ''].join('\n'));
+    const report = [`# Références par tranche Elo, exécution ${run}`, '', `Moteur : ${ref.method.engine}, profondeur ${ref.method.depth}. Jeu de données ${ref.dataset} (${ref.validated ? 'validé' : 'non validé'}).`, `Parties : ${ref.totals.games}, côtés : ${ref.totals.sides}, joueurs : ${ref.totals.players}. Exclus : ${JSON.stringify(ref.totals.excluded)}.`, '', '| Cadence | Tranche | Joueurs | Parties | Précision médiane | Fiable |', '|---|---|---|---|---|---|', ...lines, ''].join('\n');
+    await writeFile(join(out, 'rapport.md'), report);
+    console.log(report);
     await store.run(`UPDATE ref_runs SET finished = ?, summary = ? WHERE id = ?`, [Date.now(), JSON.stringify(summary), run]);
   } catch (e) {
     summary.error = redact((e as Error).stack ?? String(e));
