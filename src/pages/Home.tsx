@@ -1,8 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import type { DepthKey } from '../analysis/analyze';
 import type { Game } from '../api/chesscom';
-import { Insights } from '../components/Insights';
-import { LinkImport, type Linked } from '../components/LinkImport';
 import { Mascot, type Mood } from '../components/Mascot';
 import { Stat } from '../components/ui';
 import { accuracy, aggregate, fmt, mean, playerMoves, type Analyzed } from '../stats/stats';
@@ -10,16 +7,10 @@ import { loadLibrary, readList } from '../storage/db';
 import { exercises, THEME_FR } from '../stats/training';
 import { dayOf, readDays, streakOf } from '../stats/week';
 
-const FEATURES: [Mood, string, string][] = [
-  ['teacher', 'Comprendre chaque coup', 'Neuille explique pourquoi un coup est bon ou mauvais, à partir des lignes de Stockfish.'],
-  ['focused', 'Une vraie revue de partie', 'Échiquier, flèches, moments clés et navigation d’erreur en erreur.'],
-  ['proud', 'Voir ta progression', 'Style de jeu, ouvertures, faiblesses et objectifs, calculés sur tes parties.'],
-];
-
 const STEPS: [Mood, string, string][] = [
   ['happy', 'Salut, moi c’est Neuille !', 'Je suis ton coach. Donne-moi ton pseudo Chess.com : aucun compte à créer.'],
-  ['focused', 'Choisis des parties', 'Stockfish les analyse sur ton appareil. Commence par le mode Rapide si tu es sur téléphone.'],
-  ['teacher', 'Comprends et progresse', 'Ouvre une revue, touche « Pourquoi ? », puis suis tes faiblesses dans ton profil.'],
+  ['analysis', 'Analyse tout d’un coup', 'Stockfish analyse toutes tes parties sur ton appareil, en mode rapide ou approfondi.'],
+  ['proud', 'Découvre ton profil', 'Ton style, tes forces, tes faiblesses et ton évolution, calculés sur tes vraies parties.'],
 ];
 
 function Onboarding() {
@@ -66,69 +57,77 @@ function MyDay({ me, onOpen }: { me: string; onOpen: (owner: string, id: string,
   // the same position all day, a different one tomorrow
   const pool = exercises(data.analyzed), today = dayOf(Date.now());
   const puzzle = pool.length ? pool[today % pool.length] : undefined, streak = streakOf(readDays(), today);
+  const u = encodeURIComponent(me);
+  const left = data.games.length - data.analyzed.length;
+  const tiles: [string, string, string, Mood][] = [
+    [`#/${u}/analyze`, 'Analyser', left ? `${left} partie${left > 1 ? 's' : ''} à analyser` : 'Tout est analysé', left ? 'analysis' : 'proud'],
+    [games, 'Mes parties', `${data.games.length} sur cet appareil`, 'focused'],
+    [`#/${u}/profile`, 'Mon profil', `${data.analyzed.length} parties analysées`, 'celebrate'],
+    ['#/@retro', 'RetroChess', 'Reconstruis une position', 'thinking'],
+  ];
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
-        <h2 className="text-xl font-bold">Salut {me}</h2>
-        <a className="text-zinc-400" href={games}>{synced ? `Synchronisé avec Chess.com le ${new Date(synced).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : 'Pas encore synchronisé'} · actualiser ›</a>
+    <div className="space-y-5">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <h2 className="font-display text-3xl">Salut {me}</h2>
+        <a className="text-sm text-zinc-400 hover:underline" href={games}>{synced ? `Synchronisé le ${new Date(synced).toLocaleString('fr-FR', { dateStyle: 'short', timeStyle: 'short' })}` : 'Pas encore synchronisé'} · actualiser ›</a>
       </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="Précision récente" value={fmt(stats.now, ' %', 0)} hint={stats.past !== null && stats.now !== null ? `${stats.now >= stats.past ? '▲ +' : '▼ '}${(stats.now - stats.past).toFixed(1)} vs avant` : `${stats.n} partie(s) analysée(s)`} />
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {tiles.map(([href, title, note, mood]) => (
+          <a key={href} href={href} className="group flex min-w-0 items-center gap-2 overflow-hidden rounded-2xl border border-edge bg-white/[.03] p-2 transition hover:border-violet sm:p-3">
+            <Mascot mood={mood} size={52} />
+            <span className="min-w-0"><b className="block font-display text-lg leading-tight sm:text-xl">{title}</b><span className="block text-xs text-zinc-400">{note}</span></span>
+          </a>
+        ))}
+      </div>
+      <div className="grid grid-cols-3 gap-2 [&>*]:min-w-0">
+        <Stat label="Précision récente" value={fmt(stats.now, ' %', 0)} hint={stats.past !== null && stats.now !== null ? `${stats.now >= stats.past ? '▲ +' : '▼ '}${(stats.now - stats.past).toFixed(1)} vs les 10 d’avant` : `${stats.n} partie(s) analysée(s)`} />
         <Stat label="Victoires" value={stats.wins === null ? '—' : `${stats.wins} %`} hint={`${stats.of} dernières`} />
         <Stat label="Gaffes / partie" value={fmt(stats.blunders)} hint={`${stats.n} analysée(s)`} />
       </div>
       {puzzle && (
-        <a className="card flex items-center gap-3 !p-3 hover:!border-gold" href={`#/${encodeURIComponent(me)}/training`} onClick={() => { try { sessionStorage.setItem('dailyPuzzle', puzzle.id); } catch { /* ignore */ } }}>
-          <span className="text-3xl" aria-hidden="true">🧠</span>
+        <a className="flex items-center gap-3 rounded-2xl border border-edge p-3 hover:border-gold" href={`#/${u}/training`} onClick={() => { try { sessionStorage.setItem('dailyPuzzle', puzzle.id); } catch { /* ignore */ } }}>
+          <Mascot mood="teacher" size={48} />
           <span className="mr-auto"><b>Puzzle du jour</b><span className="block text-sm text-zinc-400">{THEME_FR[puzzle.kind]} · tiré de ta partie contre {puzzle.opponent}</span></span>
-          {streak > 0 && <span className="font-bold text-gold" title="Jours d’entraînement d’affilée">🔥 {streak} j</span>}
+          {streak > 0 && <span className="font-bold text-gold" title="Jours d’entraînement d’affilée">{streak} j d’affilée</span>}
         </a>
       )}
-      <Insights games={data.games} analyzed={data.analyzed} onOpen={(id, ply) => onOpen(me, id, ply)} />
       {data.analyzed.length > 0 && (
         <section>
-          <h2 className="mb-2 font-semibold">Dernières parties analysées</h2>
+          <h3 className="mb-2 font-semibold">Dernières parties analysées</h3>
           <div className="grid gap-2 sm:grid-cols-2">{data.analyzed.slice(0, 4).map((a) => <button key={a.game.id} className="btn flex justify-between gap-2 text-left" onClick={() => onOpen(me, a.game.id)}><span className="truncate"><i className="mr-2 inline-block size-2 rounded-full" style={{ background: a.game.result === 'win' ? '#34d399' : a.game.result === 'loss' ? '#fb7185' : '#8b87a3' }} />vs {a.game.opponent}</span><span className="text-zinc-500">{new Date(a.game.endTime * 1000).toLocaleDateString('fr-FR')}</span></button>)}</div>
         </section>
       )}
-      <div className="grid gap-2 sm:grid-cols-3">
-        <a className="btn btn-primary !py-3 text-center" href={`#/${encodeURIComponent(me)}/training`}>M’entraîner</a>
-        <a className="btn !py-3 text-center" href={games}>Mes parties</a>
-        <a className="btn !py-3 text-center" href={`#/${encodeURIComponent(me)}/progress`}>Ma progression</a>
-      </div>
     </div>
   );
 }
 
-export function Home({ me, busy, onSearch, onImport, onOpen }: {
-  me: string; busy: boolean; onSearch: (u: string) => void; onImport: (list: Linked[], depth?: DepthKey) => Promise<void>; onOpen: (owner: string, id: string, ply?: number) => void;
+export function Home({ me, onSearch, onOpen }: {
+  me: string; onSearch: (u: string) => void; onOpen: (owner: string, id: string, ply?: number) => void;
 }) {
   const [name, setName] = useState('');
   const recent = readList('recent'), favorites = readList('favorites');
   return (
     <div className="space-y-8">
       <Onboarding />
-      <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
+      <div className="grid items-center gap-6 lg:grid-cols-[1.3fr_1fr]">
         <div className="rise space-y-4">
-          <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Comprends chaque coup.</h1>
-          <a href="#/@retro" className="btn btn-primary block !py-3 text-center !text-base">↺ RetroChess : reconstruis une position</a>
-          <LinkImport me={me} busy={busy} onImport={onImport} onOpen={(o, g) => onOpen(o, g.id)} />
-          <form className="card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
-            <h2 className="mb-2 font-semibold">Toutes tes parties Chess.com</h2>
-            <div className="flex flex-col gap-2 sm:flex-row">
-              <input className="field flex-1" placeholder="Pseudo Chess.com" aria-label="Pseudo Chess.com" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
-              <button className="btn btn-primary" disabled={!name.trim()}>Voir mes parties</button>
-            </div>
-            {([['★ Favoris', favorites], ['Récents', recent]] as const).map(([label, list]) => list.length > 0 && (
-              <div key={label} className="mt-3 flex flex-wrap items-center gap-2 text-xs text-zinc-500">{label}
-                {list.map((u) => <button type="button" key={u} className="btn !py-1 !text-xs" onClick={() => onSearch(u)}>{u}</button>)}
-              </div>
-            ))}
+          <p className="text-xs font-semibold uppercase tracking-[.2em] text-gold">Analyse · Profil · RetroChess</p>
+          <h1 className="font-display text-4xl leading-none tracking-tight sm:text-6xl">Comprends chaque coup.</h1>
+          <p className="max-w-xl text-zinc-300">Toutes tes parties Chess.com analysées par Stockfish, sur ton appareil. Ton style, tes erreurs, tes progrès : rien d’inventé.</p>
+          <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
+            <input className="field flex-1 !py-3 !text-base" placeholder="Ton pseudo Chess.com" aria-label="Pseudo Chess.com" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
+            <button className="btn btn-primary !px-6 !py-3 !text-base" disabled={!name.trim()}>Voir mes parties</button>
           </form>
+          {[...new Set([...favorites, ...recent])].length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-500">Récemment
+              {[...new Set([...favorites, ...recent])].slice(0, 6).map((u) => <button type="button" key={u} className="btn !py-1 !text-xs" onClick={() => onSearch(u)}>{u}</button>)}
+            </div>
+          )}
+          <p className="text-sm text-zinc-500">Un lien de partie ou un PGN ? <a className="text-gold hover:underline" href="#/@import">Importer</a></p>
         </div>
-        <img src="brand/hero.webp" alt="Neuille accoudé devant ses pièces" className="mx-auto w-3/5 lg:w-full" />
+        <img src="brand/hero.webp" alt="Logo NeuilleChess : Neuille entre deux rois" className="mx-auto w-3/5 max-w-[420px] lg:w-full" />
       </div>
-      {me ? <MyDay me={me} onOpen={onOpen} /> : <div className="grid gap-6 sm:grid-cols-3">{FEATURES.map(([mood, t, d]) => <div key={t} className="text-center"><div className="flex justify-center"><Mascot mood={mood} size={96} /></div><h3 className="font-semibold">{t}</h3><p className="mt-1 text-sm text-zinc-400">{d}</p></div>)}</div>}
+      {me && <MyDay me={me} onOpen={onOpen} />}
     </div>
   );
 }

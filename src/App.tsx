@@ -1,10 +1,11 @@
 import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import { DEPTHS, isProvisional, type Analysis, type DepthKey } from './analysis/analyze';
+import { plan, readCampaign, recordSpeed, writeCampaign, type Campaign, type Item } from './analysis/campaign';
 import { analyzeProgressive, precompute, type Progress as JobProgress } from './analysis/progressive';
 import { ApiError, fetchArchives, fetchMonth, fetchProfile, fetchStats, type Game, type Profile as ChessProfile, type Stats } from './api/chesscom';
 import { parsePgn } from './chess/pgn';
 import { Mascot } from './components/Mascot';
-import { LinkImport, type Linked } from './components/LinkImport';
+import type { Linked } from './components/LinkImport';
 import { Nav, type NavItem } from './components/Nav';
 import { Neuille } from './components/Neuille';
 import { publish } from './neuille/bus';
@@ -27,15 +28,14 @@ import { addGames, better, getResult, loadLibrary, hiddenGames, positionStore, r
 
 interface Player { profile: ChessProfile; stats: Stats; archives: string[]; }
 interface Job { game: Game; index: number; count: number; progress: JobProgress; analysis?: Analysis; }
-type Background = 'off' | 'fast' | 'standard';
 // pages that are not needed at first are downloaded when opened
 const Compare = lazy(() => import('./pages/Compare'));
 const Training = lazy(() => import('./pages/Training').then((m) => ({ default: m.Training })));
 const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })));
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const RetroChess = lazy(() => import('./pages/RetroChess').then((m) => ({ default: m.RetroChess })));
-const Global = lazy(() => import('./pages/Global').then((m) => ({ default: m.Global })));
-const Wrapped = lazy(() => import('./pages/Wrapped').then((m) => ({ default: m.Wrapped })));
+const PlayerProfile = lazy(() => import('./pages/PlayerProfile').then((m) => ({ default: m.PlayerProfile })));
+const AnalyzeAll = lazy(() => import('./pages/AnalyzeAll').then((m) => ({ default: m.AnalyzeAll })));
 const FairPlay = lazy(() => import('./pages/FairPlay').then((m) => ({ default: m.FairPlay })));
 const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
 
@@ -51,7 +51,6 @@ const monthEnd = (url: string) => { const [y, m] = url.split('/').slice(-2).map(
 const touch = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 let shared: Scheduler | null = null;
 const scheduler = () => (shared ??= createScheduler(createEngine, Math.min(touch() ? 2 : 3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), positionStore));
-const storedBackground = (): Background => { try { const v = localStorage.getItem('background'); if (v === 'off' || v === 'fast' || v === 'standard') return v; } catch { /* ignore */ } return touch() ? 'off' : 'fast'; };
 
 function useHash() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -63,7 +62,9 @@ const nav = (...p: string[]) => { location.hash = '/' + p.map(encodeURIComponent
 
 /** Pages with no player in the address, and the pages of a player: anything else is a 404. */
 const SPECIAL = new Set(['@retro', '@play', '@settings', '@account', '@analyze', '@import', '@global', LOCAL_OWNER]);
-const TABS = new Set(['dashboard', 'progress', 'openings', 'compare', 'training', 'fairplay', 'wrapped', 'games', 'review']);
+const TABS = new Set(['profile', 'stats', 'analyze', 'progress', 'openings', 'compare', 'training', 'fairplay', 'games', 'review', 'dashboard', 'wrapped']);
+/** Former pages and their new place (old links keep working). */
+const MOVED: Record<string, string> = { dashboard: 'profile', wrapped: 'profile', '': 'profile' };
 
 function NotFound() {
   return (
@@ -82,9 +83,15 @@ function NotFound() {
 }
 
 export function App() {
-  const [route = '', tab = 'dashboard', gameId = '', startPly = '0'] = useHash();
-  // the old "play against a bot" address now leads to RetroChess
-  useEffect(() => { if (route === '@play') location.replace('#/@retro'); }, [route]);
+  const [route = '', rawTab = '', gameId = '', startPly = '0'] = useHash();
+  // the old "play against a bot" address now leads to RetroChess, the global page (never activated) to the home page,
+  // and former pages of a player to their new place
+  useEffect(() => {
+    if (route === '@play') location.replace('#/@retro');
+    else if (route === '@global') location.replace('#/');
+    else if (route && !route.startsWith('@') && rawTab in MOVED) location.replace(`#/${encodeURIComponent(route)}/${MOVED[rawTab]}`);
+  }, [route, rawTab]);
+  const tab = route === LOCAL_OWNER ? rawTab || 'games' : !route.startsWith('@') && rawTab in MOVED ? MOVED[rawTab] : rawTab;
   const unknown = (route.startsWith('@') && !SPECIAL.has(route)) || (!route.startsWith('@') && route !== '' && !TABS.has(tab)) || (route === LOCAL_OWNER && !TABS.has(tab));
   // an unknown page loads nobody
   const username = unknown || (route.startsWith('@') && route !== LOCAL_OWNER) ? '' : route;
@@ -99,8 +106,10 @@ export function App() {
   const [error, setError] = useState('');
   const [toast, setToast] = useState('');
   const [job, setJob] = useState<Job | null>(null);
-  const [background, setBackground] = useState<Background>(storedBackground);
-  const [visible, setVisible] = useState(true);
+  const [campaign, setCampaignState] = useState<Campaign | null>(readCampaign);
+  const setCampaign = (c: Campaign | null) => { setCampaignState(c); writeCampaign(c); };
+  /** progress of the games the campaign is analysing right now */
+  const [progressOf, setLive] = useState<Map<string, JobProgress>>(new Map());
   const [favorites, setFavorites] = useState(() => readList('favorites'));
   const [retry, setRetry] = useState(0);
   const [loadedFor, setLoadedFor] = useState('');
@@ -111,7 +120,6 @@ export function App() {
   const controller = useRef<AbortController | null>(null);
 
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 5000); return () => clearTimeout(t); }, [toast]);
-  useEffect(() => { const on = () => setVisible(document.visibilityState === 'visible'); document.addEventListener('visibilitychange', on); return () => document.removeEventListener('visibilitychange', on); }, []);
 
   const keep = (fp: string, analysis: Analysis) => setResults((old) => (better(analysis, old.get(fp)) ? new Map(old).set(fp, analysis) : old));
   // background analyses are shown in batches: each one would otherwise recompute every statistic on screen
@@ -223,7 +231,9 @@ export function App() {
     for (const r of rows) map.set(r.game.id, r.game);
     const hidden = hiddenGames(username);
     for (const g of remote) if (!hidden.has(fingerprint(g.pgn))) map.set(g.id, g);
-    return [...map.values()].sort((a, b) => b.endTime - a.endTime);
+    // one game, one entry: the same game reached by two addresses (API listing, account server, link) counts once
+    const seen = new Set<string>();
+    return [...map.values()].sort((a, b) => b.endTime - a.endTime).filter((g) => { const fp = fingerprint(g.pgn); if (seen.has(fp)) return false; seen.add(fp); return true; });
   }, [rows, remote, username]);
   const rowOf = useMemo(() => new Map(rows.map((r) => [r.game.id, r])), [rows]);
   const analyzed = useMemo(() => games.flatMap((game): Analyzed[] => {
@@ -328,30 +338,49 @@ export function App() {
     if (failed.length) setError(failed.join(' · '));
   };
 
-  // background queue, several games at once: the game on screen first, then waiting games newest first, then (in
-  // complete mode) deeper passes starting with the most eventful games. Paused while you analyze or leave the tab.
-  const parallel = touch() ? 1 : Math.max(1, Math.min(2, (navigator.hardwareConcurrency || 2) - 2));
+  // "Analyser toutes mes parties": several games at once, the game on screen first, then the newest. It keeps going in
+  // a background tab, pauses while you analyse a game yourself, and resumes on the next visit (campaign and statuses
+  // are stored on this device). Nothing runs once the browser is closed.
+  const parallel = touch() ? 1 : Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
   const current = useRef(new Map<string, AbortController>());
   const [tick, setTick] = useState(0);
+  const [runningIds, setRunningIds] = useState<Set<string>>(new Set());
+  const syncRunning = () => setRunningIds(new Set(current.current.keys()));
+  const items = useMemo((): Item[] => rows.map((r) => ({ id: r.id, fp: r.fp, endTime: r.game.endTime, status: r.status, error: r.error })), [rows]);
+  // without a campaign the counters are still shown, against the deep mode
+  const campaignPlan = useMemo(() => plan(items, results, campaign ?? { mode: 'standard', redoErrors: false, redoObsolete: false }, runningIds, rows.find((r) => r.game.id === gameId)?.id), [items, results, campaign, runningIds, gameId]);
   useEffect(() => {
     const active = current.current;
-    const stop = !!job || !visible || background === 'off' || route === '@retro';
+    const stop = !!job || !campaign || campaign.paused;
     for (const [id, abort] of active) if (stop || !rows.some((r) => r.id === id)) { abort.abort(); active.delete(id); }
+    if (active.size !== runningIds.size) syncRunning();
     if (stop || loading || active.size >= parallel) return;
-    const eventful = (r: Row) => results.get(r.fp)?.moves.filter((m) => m.category === 'blunder' || m.category === 'mistake').length ?? 0;
-    const waiting = rows.filter((r) => !active.has(r.id) && !r.manual && (r.status === 'pending' || r.status === 'running' || (background === 'standard' && r.status === 'quick')))
-      .sort((a, b) => Number(b.game.id === gameId) - Number(a.game.id === gameId) || Number(a.status === 'quick') - Number(b.status === 'quick')
-        || (a.status === 'quick' ? eventful(b) - eventful(a) : 0) || b.game.endTime - a.game.endTime);
-    for (const row of waiting.slice(0, parallel - active.size)) {
-      const abort = new AbortController();
+    const mode = campaign.mode;
+    for (const item of campaignPlan.queue.filter((i) => !active.has(i.id)).slice(0, parallel - active.size)) {
+      const row = rows.find((r) => r.id === item.id);
+      if (!row) continue;
+      const abort = new AbortController(), t0 = Date.now();
       active.set(row.id, abort);
-      void run(row.game, row, background as DepthKey, abort.signal, PRIORITY.background)
+      syncRunning();
+      void run(row.game, row, mode, abort.signal, PRIORITY.background, (_a, p) => setLive((old) => new Map(old).set(row.id, p)))
+        .then((a) => { if (a && !isProvisional(a)) recordSpeed(mode, Date.now() - t0); })
         .catch(() => undefined)
-        .finally(() => { if (active.get(row.id) === abort) { active.delete(row.id); setTick((t) => t + 1); } });
+        .finally(() => {
+          setLive((old) => { const next = new Map(old); next.delete(row.id); return next; });
+          if (active.get(row.id) === abort) { active.delete(row.id); setTick((t) => t + 1); }
+          syncRunning();
+        });
     }
-  }, [rows, !!job, visible, background, loading, tick, route]);
+  }, [campaignPlan, !!job, campaign, loading, tick]);
+  /** Resets the games in error so that the campaign takes them again. */
+  const retryErrors = async () => {
+    const failed = rows.filter((r) => r.status === 'error');
+    for (const r of failed) await setStatus(r, 'pending');
+    setRows((old) => old.map((r) => (r.status === 'error' ? { ...r, status: 'pending', error: undefined } : r)));
+  };
+  /** Loads every month of the Chess.com history that is not on this device yet. */
+  const loadEverything = () => { if (player && !loading) void loadMonths(player.archives.filter((a) => !covered.includes(a))); };
 
-  const changeBackground = (v: Background) => { setBackground(v); try { localStorage.setItem('background', v); } catch { /* ignore */ } };
   const fromImport = async (owner: string, list: Game[], depth?: DepthKey) => {
     const { added } = await addGames(owner, list);
     if (depth) {
@@ -398,7 +427,7 @@ export function App() {
   const review: Analyzed | undefined = live ? { game: live.game, analysis: live.analysis! } : saved;
   const open = (id: string, ply: number | 'errors' = 0) => nav(username, 'review', id, String(ply));
   const ready = local || !!player;
-  const onNeed = useStable(need), onOpen = useStable(open), onAnalyze = useStable(analyze), onBackground = useStable(changeBackground), onRemove = useStable(remove);
+  const onNeed = useStable(need), onOpen = useStable(open), onAnalyze = useStable(analyze), onRemove = useStable(remove);
   const onMonth = useStable((u: string) => void loadMonths([u]));
   const onCompare = useStable((list: Game[], owner: string) => analyze(list, 'fast', owner));
   const archives = player?.archives;
@@ -414,19 +443,16 @@ export function App() {
   const mineUser = username && !local ? username : lastUser;
   const to = (t: string) => (mineUser ? `#/${encodeURIComponent(mineUser)}/${t}` : '#/');
   const gamesUser = username || lastUser || LOCAL_OWNER;
+  // five main actions, in the order a player needs them
   const menu: NavItem[] = [
-    { key: 'home', label: 'Accueil', href: '#/' },
-    { key: 'retro', label: 'RetroChess', href: '#/@retro' },
+    { key: 'import', label: 'Importer mes parties', short: 'Importer', href: '#/@import' },
+    { key: 'analyze', label: 'Analyser', href: mineUser ? to('analyze') : '#/@import' },
     { key: 'games', label: 'Mes parties', short: 'Parties', href: `#/${encodeURIComponent(gamesUser)}/games` },
-    { key: 'analyze', label: 'Analyser une partie', short: 'Analyser', href: '#/@analyze' },
-    { key: 'progress', label: 'Progression', short: 'Progrès', href: to('progress') },
-    { key: 'dashboard', label: 'Statistiques', href: to('dashboard') },
-    { key: 'compare', label: 'Comparer', href: to('compare') },
-    { key: 'training', label: 'Entraînement', href: to('training') },
-    { key: 'openings', label: 'Ouvertures', href: to('openings') },
-    { key: 'wrapped', label: 'Wrapped', href: to('wrapped') },
+    { key: 'profile', label: 'Mon profil', short: 'Profil', href: to('profile') },
+    { key: 'retro', label: 'RetroChess', href: '#/@retro' },
   ];
-  const where = route === '@analyze' || route === '@import' ? 'analyze' : route.startsWith('@') && !local ? route.slice(1) : !username ? 'home' : tab === 'review' ? 'games' : tab;
+  const where = route === '@import' ? 'import' : route === '@analyze' ? 'analyze' : route.startsWith('@') && !local ? route.slice(1) : !username ? 'home'
+    : tab === 'review' || tab === 'training' ? 'games' : ['stats', 'progress', 'openings', 'compare', 'fairplay'].includes(tab) ? 'profile' : tab;
 
   // what Neuille can see of the current screen
   useEffect(() => {
@@ -453,13 +479,11 @@ export function App() {
       {error && <div className="mb-3"><ErrorBox>{error} {username && !ready && !loading && <button className="btn ml-2" onClick={() => setRetry(retry + 1)}>Réessayer</button>}</ErrorBox></div>}
       <Suspense fallback={<Loading label="Un instant…" />}>
         {unknown ? <NotFound />
-          : route === '@retro' || route === '@play' ? <RetroChess id={tab === 'dashboard' ? null : tab} onRoute={(id) => (id ? nav('@retro', id) : nav('@retro'))} />
+          : route === '@retro' || route === '@play' ? <RetroChess id={rawTab || null} onRoute={(id) => (id ? nav('@retro', id) : nav('@retro'))} />
           : route === '@settings' ? <Settings />
           : route === '@account' ? <Account onOpen={(u) => nav(u)} />
-          : route === '@analyze' ? <div className="mx-auto max-w-2xl"><LinkImport me={lastUser} busy={!!job} onImport={fromLinks} onOpen={(o, g) => nav(o, 'review', g.id)} /></div>
-          : route === '@import' ? <Import defaultName={lastUser} busy={!!job} onAdd={fromImport} />
-          : route === '@global' ? <Global username={lastUser} games={games} analyzed={analyzed} />
-            : !username ? <Home me={lastUser} busy={!!job} onSearch={(u) => nav(u)} onImport={fromLinks} onOpen={(o, id, ply) => nav(o, 'review', id, String(ply ?? 0))} />
+          : route === '@import' || route === '@analyze' ? <Import defaultName={lastUser} busy={!!job} onAdd={fromImport} onSearch={(u) => nav(u, 'games')} onLinks={fromLinks} onOpenLinked={(o, id) => nav(o, 'review', id)} />
+            : !username ? <Home me={lastUser} onSearch={(u) => nav(u)} onOpen={(o, id, ply) => nav(o, 'review', id, String(ply ?? 0))} />
               : !ready ? (loading && <Loading label={`Je cherche ${username} sur Chess.com…`} />)
                 : review ? (
                   <Review key={`${review.game.id}-${startPly}`} data={review} job={live?.progress} username={local ? 'Toi' : username} startPly={Number(startPly) || 0} errorsOnly={startPly === 'errors'} busy={!!job}
@@ -467,12 +491,13 @@ export function App() {
                     search={(fen, depth, signal) => scheduler().search(fen, depth, PRIORITY.interactive, signal)}
                     peek={(fen) => scheduler().peek(fen)} prefetch={(fens, signal) => void precompute(scheduler(), fens, signal)} />
                 )
-                  : (tab === 'dashboard' || tab === 'progress' || tab === 'openings') && player ? <Profile section={tab} username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} loading={loading} sync={sync} onNeed={onNeed} onOpen={onOpen} />
+                  : tab === 'profile' && player ? <PlayerProfile username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} />
+                  : tab === 'analyze' ? <AnalyzeAll owner={username} rows={rows} plan={campaignPlan} campaign={campaign} live={progressOf} parallel={parallel} missingMonths={(archives?.length ?? 0) - covered.length} loading={loading} busy={!!job} onCampaign={setCampaign} onRetryErrors={() => void retryErrors()} onLoadEverything={loadEverything} onOpen={(id) => nav(username, 'review', id)} />
+                  : (tab === 'stats' || tab === 'progress' || tab === 'openings') && player ? <Profile section={tab === 'stats' ? 'dashboard' : tab} username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} loading={loading} sync={sync} onNeed={onNeed} onOpen={onOpen} />
                     : tab === 'compare' && player ? <Compare username={username} games={games} analyzed={analyzed} busy={!!job} version={results.size} onAnalyze={onCompare} />
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />
                       : tab === 'fairplay' ? <FairPlay username={username} analyzed={analyzed} />
-                      : tab === 'wrapped' ? <Wrapped games={games} analyzed={analyzed} username={username} onOpen={onOpen} />
-                        : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={covered} loading={loading} busy={!!job} statuses={statuses} background={background} onBackground={onBackground} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} onRemove={onRemove} owner={username} />}
+                        : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={covered} loading={loading} busy={!!job} statuses={statuses} queued={!!campaign && !campaign.paused} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} onRemove={onRemove} owner={username} />}
       </Suspense>
       <Neuille />
       {job && !live && (

@@ -55,9 +55,9 @@ function PlayerLine({ game, side, owner }: { game: Game; side: 'w' | 'b'; owner:
   );
 }
 
-export const Games = memo(function Games({ focus, onClearFocus, games: allGames, analyzed, archives, loadedMonths, loading, onLoadMonth, onAnalyze, onOpen, onRemove, owner, busy, statuses, background, onBackground }: {
+export const Games = memo(function Games({ focus, onClearFocus, games: allGames, analyzed, archives, loadedMonths, loading, onLoadMonth, onAnalyze, onOpen, onRemove, owner, busy, statuses, queued }: {
   focus?: Focus | null; onClearFocus: () => void; owner: string;
-  statuses: Map<string, { status: Status; error?: string }>; background: 'off' | 'fast' | 'standard'; onBackground: (v: 'off' | 'fast' | 'standard') => void;
+  statuses: Map<string, { status: Status; error?: string }>; queued: boolean;
   games: Game[]; analyzed: Analyzed[]; archives: string[]; loadedMonths: string[]; loading: boolean; busy: boolean;
   onLoadMonth: (url: string) => void; onAnalyze: (g: Game[], d: DepthKey) => void; onOpen: (id: string, ply?: number | 'errors') => void; onRemove: (g: Game[]) => void;
 }) {
@@ -129,7 +129,7 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
         <h1 className="text-2xl font-bold">{owner === LOCAL_OWNER ? 'Parties importées' : 'Mes parties'} <span className="text-base font-normal text-zinc-500">({list.length})</span></h1>
         <div className="flex flex-wrap gap-2">
           {owner !== LOCAL_OWNER && <a className="btn !text-xs" href={`#/${encodeURIComponent(LOCAL_OWNER)}/games`}>Liens et PGN d’autres joueurs</a>}
-          <a className="btn btn-primary" href="#/@analyze">+ Ajouter une partie</a>
+          <a className="btn btn-primary" href="#/@import">+ Ajouter une partie</a>
         </div>
       </div>
       {focus && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet p-2 text-sm"><b className="mr-auto">{focus.title}</b><button className="btn !py-1 !text-xs" onClick={onClearFocus}>✕ Toutes les parties</button></div>}
@@ -138,7 +138,7 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
         <div className="mb-2 flex items-center gap-2"><div className="flex-1"><Progress value={games.length ? analysed / games.length : 0} /></div><b className="tabular-nums">{analysed}/{games.length} analysées</b></div>
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs text-zinc-400">Analyse en arrière-plan</span>
-          <Select label="Analyse en arrière-plan" value={background} onChange={onBackground} options={[['off', 'Désactivée'], ['fast', 'Rapide (provisoire)'], ['standard', 'Complète']]} />
+          <a className="btn" href={`#/${encodeURIComponent(owner)}/analyze`}>Analyser toutes mes parties →</a>
           {archives.length > 0 && <span className="text-xs text-zinc-500">{loadedMonths.length}/{archives.length} mois chargés</span>}
         </div>
       </div>
@@ -180,7 +180,7 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
       {!list.length && !loading && <Empty>{games.length ? 'Aucune partie ne correspond à ces filtres.' : 'Aucune partie ici pour l’instant.'}</Empty>}
       <ul className="grid gap-3 xl:grid-cols-2">
         {list.slice(current * PAGE, (current + 1) * PAGE).map((g) => {
-          const a = done.get(g.id), raw = statusOf(g), shown: Shown = raw === 'pending' && background !== 'off' ? 'queued' : raw;
+          const a = done.get(g.id), raw = statusOf(g), shown: Shown = raw === 'pending' && queued ? 'queued' : raw;
           const provisional = !!a && isProvisional(a.a.analysis);
           const moves = Math.ceil((a?.a.analysis.total ?? a?.a.analysis.moves.length ?? 0) / 2);
           return (

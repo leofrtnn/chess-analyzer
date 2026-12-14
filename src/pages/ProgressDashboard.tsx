@@ -208,11 +208,11 @@ function RefRow({ label, me, s, unit, higher, scale }: { label: string; me: numb
 }
 
 /** Me against validated rating-band references, on my analyses made with the same engine and depth only. */
-function Reference({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating: number | null; cadence: string }) {
+export function Reference({ analyzed, rating, cadence, color = 'all' }: { analyzed: Analyzed[]; rating: number | null; cadence: string; color?: 'all' | 'w' | 'b' }) {
   const [file, setFile] = useState<ReferenceFile | null | undefined>(undefined);
   useEffect(() => { let live = true; void loadReference().then((f) => live && setFile(f)); return () => { live = false; }; }, []);
-  const found = file === undefined ? null : cellFor(file, rating, cadence);
-  const mine = useMemo(() => (file ? analyzed.filter((a) => a.game.timeClass === cadence && !comparable(a.analysis, file.method)) : []), [file, analyzed, cadence]);
+  const found = file === undefined ? null : cellFor(file, rating, cadence, color);
+  const mine = useMemo(() => (file ? analyzed.filter((a) => a.game.timeClass === cadence && (color === 'all' || a.game.color === color) && !comparable(a.analysis, file.method)) : []), [file, analyzed, cadence, color]);
   const me = useMemo(() => {
     const facts = mine.map((a) => sideFacts(a.analysis, a.game.color, { fp: a.game.id, player: 'me', rating: a.game.rating, opponentRating: a.game.opponentRating, cadence: cadence as 'blitz', date: a.game.endTime, depth: 0, result: a.game.result }));
     const avg = (pick: (f: (typeof facts)[number]) => number | null) => mean(facts.map(pick).filter((x): x is number => x !== null));
@@ -223,7 +223,7 @@ function Reference({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating
   const c = found.cell;
   return (
     <div data-testid="reference-status">
-      <h3 className="mb-1 font-display text-lg">Moi face aux joueurs {c.bandLabel} en {(CADENCE_FR[cadence] ?? cadence).toLowerCase()}</h3>
+      <h3 className="mb-1 font-display text-lg">Moi face aux joueurs Chess.com {c.bandLabel} en {(CADENCE_FR[cadence] ?? cadence).toLowerCase()}{color === 'w' ? ', avec les Blancs' : color === 'b' ? ', avec les Noirs' : ''}</h3>
       <p className="mb-2 text-xs text-zinc-500">{c.players} joueurs · {c.games} parties · du {day(c.from)} au {day(c.to)} · {file!.source} · {file!.method.engine}, profondeur {file!.method.depth} · chaque joueur pèse autant (médiane des moyennes par joueur). {file!.method.note}</p>
       {mine.length < MIN_COMPARE ? <p className="text-sm text-zinc-400">Il faut {MIN_COMPARE} de vos parties en {(CADENCE_FR[cadence] ?? cadence).toLowerCase()} analysées avec {file!.method.engine} en profondeur Standard ({mine.length} pour l’instant). Les autres analyses ne sont pas comparables.</p> : (
         <ul className="divide-y divide-edge/60" aria-label="Moi face à la référence de ma tranche">
@@ -235,7 +235,7 @@ function Reference({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating
   );
 }
 
-function Others({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating: number | null; cadence: string }) {
+export function Others({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating: number | null; cadence: string }) {
   const opp = useMemo(() => vsOpponents(analyzed), [analyzed]);
   const [base, setBase] = useState<GlobalStats | null | undefined>(undefined);
   useEffect(() => { let live = true; void globalStats().then((g) => live && setBase(g), () => live && setBase(null)); return () => { live = false; }; }, []);

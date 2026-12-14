@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { DEPTHS, type DepthKey } from '../analysis/analyze';
 import type { Game } from '../api/chesscom';
 import { BackupCard } from '../components/BackupCard';
+import { LinkImport, type Linked } from '../components/LinkImport';
+import { readList } from '../storage/db';
 import { Card, ErrorBox, Select } from '../components/ui';
 import { LOCAL_OWNER, toImportedGame } from '../library/import';
 import { readPgnText, type ImportReport, type ImportedPgn } from '../library/pgnfile';
@@ -9,8 +11,10 @@ import { readPgnText, type ImportReport, type ImportedPgn } from '../library/pgn
 const ownerOf = (imp: ImportedPgn, me: string) =>
   me.trim() && [imp.headers.White, imp.headers.Black].some((n) => n?.trim().toLowerCase() === me.trim().toLowerCase()) ? me.trim() : LOCAL_OWNER;
 
-export function Import({ defaultName, busy, onAdd }: {
+/** Chess.com username, a link to one game, or a PGN: every way to bring games in, on one page. */
+export function Import({ defaultName, busy, onAdd, onSearch, onLinks, onOpenLinked }: {
   defaultName: string; busy: boolean;
+  onSearch: (username: string) => void; onLinks: (list: Linked[], depth?: DepthKey) => Promise<void>; onOpenLinked: (owner: string, id: string) => void;
   /** Saves the games in a profile and returns how many were not already there. */
   onAdd: (owner: string, games: Game[], analyze?: DepthKey) => Promise<number>;
 }) {
@@ -20,6 +24,8 @@ export function Import({ defaultName, busy, onAdd }: {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [over, setOver] = useState(false);
+  const [name, setName] = useState(defaultName);
+  const known = [...new Set([...readList('favorites'), ...readList('recent')])].slice(0, 8);
 
   const read = (value: string) => {
     setMessage(''); setError('');
@@ -43,8 +49,19 @@ export function Import({ defaultName, busy, onAdd }: {
   };
 
   return (
-    <div className="space-y-4">
-      <Card title="Importer des parties" info="PGN de n’importe quelle source : Chess.com, Lichess, partie notée à la main…">
+    <div className="mx-auto max-w-3xl space-y-4">
+      <h1 className="font-display text-3xl sm:text-4xl">Importer mes parties</h1>
+      <form className="card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
+        <h2 className="mb-1 text-lg font-bold">Synchroniser avec Chess.com</h2>
+        <p className="mb-2 text-sm text-zinc-400">Toutes vos parties publiques, sans compte ni mot de passe. Les nouvelles arrivent à chaque visite.</p>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <input className="field flex-1" placeholder="Pseudo Chess.com" aria-label="Pseudo Chess.com" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
+          <button className="btn btn-primary" disabled={!name.trim()}>Synchroniser</button>
+        </div>
+        {known.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{known.map((u) => <button type="button" key={u} className="btn !py-1 !text-xs" onClick={() => onSearch(u)}>{u}</button>)}</div>}
+      </form>
+      <LinkImport me={defaultName} busy={busy} onImport={onLinks} onOpen={(o, g) => onOpenLinked(o, g.id)} />
+      <Card title="Importer un PGN" info="PGN de n’importe quelle source : Chess.com, Lichess, partie notée à la main…">
         <div className={`rounded-xl border-2 border-dashed p-3 ${over ? 'border-violet bg-violet/10' : 'border-edge'}`}
           onDragOver={(e) => { e.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)}
           onDrop={(e) => { e.preventDefault(); setOver(false); if (e.dataTransfer.files.length) void files(e.dataTransfer.files); else { const v = e.dataTransfer.getData('text'); setText(v); read(v); } }}>

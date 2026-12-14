@@ -6,7 +6,7 @@ import { fingerprint } from '../src/library/pgnfile';
 import { comparableGroup } from '../src/stats/comparable';
 import { tacticalChance } from '../src/stats/style';
 import type { Analyzed } from '../src/stats/stats';
-import { wrapped } from '../src/stats/wrapped';
+import { evolution } from '../src/stats/evolution';
 
 const NOW = Date.UTC(2026, 11, 14) / 1000, DAY = 86400;
 let id = 0;
@@ -24,16 +24,17 @@ test('tactical chances are counted the same way whether found or missed', () => 
 
 test('analyses made differently are never compared over time', () => {
   const early = Array.from({ length: 6 }, (_, i) => an(game(300 - i), 'mistake', 'fast'));
-  const late = Array.from({ length: 18 }, (_, i) => an(game(200 - i * 5), 'best', 'standard'));
+  const late = Array.from({ length: 30 }, (_, i) => an(game(200 - i * 5), 'best', 'standard'));
   const quick = an(game(10), 'best', 'standard', 'quick');
   const g = comparableGroup([...early, ...late, quick]);
   assert.equal(g.key, 'E|standard');
   assert.deepEqual(g.dropped, { provisional: 1, shallow: 0, otherMethod: 6 });
   const all = [...early, ...late, quick];
-  const w = wrapped(all.map((a) => a.game), all, { key: 'all', label: 'Tout', from: 0, to: NOW });
+  const e = evolution(all)!;
   // depth-10 games full of mistakes must not make the depth-14 games look like progress
-  assert.equal(w.progression!.early.accuracy, w.progression!.late.accuracy);
-  assert.equal(w.progression!.early.n + w.progression!.late.n, 12);
+  assert.equal(e.early.accuracy, e.late.accuracy);
+  assert.equal(e.n[0] + e.n[1], 30);
+  assert.equal(evolution(all.slice(0, 20)), null, 'too few comparable analyses: no evolution shown');
 });
 
 test('a game synchronised by the account server and the same game read from Chess.com are one game', () => {
