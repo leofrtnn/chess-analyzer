@@ -13,7 +13,7 @@ import { createProcessEngine } from '../../server/uci';
 import { RateLimitedClient } from './client';
 import { analyse, buildReference, collect, hasher, shuffle } from './pipeline';
 import { redactor, SECRET_NAMES } from './secrets';
-import { resolveD1 } from './cloudflare';
+import { infrastructure, resolveD1 } from './cloudflare';
 import { acquireWaiting, d1Store, inspect, migrate, release, sqliteStore, type Store } from './store';
 
 const args = process.argv.slice(2);
@@ -51,6 +51,11 @@ async function main() {
     if (kind === 'd1') {
       const r = await resolveD1(process.env, { name: String(cfg.d1Name ?? 'neuillechess'), create: mode === 'check' || request.createDatabase === true, log });
       summary.cloudflare = { tokenStatus: r.tokenStatus, databaseCreated: r.created };
+      if (mode === 'check') {
+        const infra = await infrastructure(process.env, r.account, 'neuillechess.com');
+        log(`Infrastructure : ${Object.entries(infra).map(([k, v]) => `${k} = ${v}`).join(' · ')}.`);
+        (summary as Record<string, unknown>).infrastructure = infra;
+      }
       store = d1Store({ ...process.env, CLOUDFLARE_ACCOUNT_ID: r.account, D1_DATABASE_ID: r.database });
     } else store = sqliteStore(kind.slice(7));
     const t0 = Date.now();

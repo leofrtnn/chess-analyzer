@@ -44,3 +44,25 @@ export async function resolveD1(env: Record<string, string | undefined>, opts: {
   }
   return { account, database, created, tokenStatus };
 }
+
+/**
+ * Read-only look at what production needs, for the check mode: is the domain a Cloudflare zone of this token,
+ * which secrets exist (presence only, never a value). Never throws: every answer is informative.
+ */
+export async function infrastructure(env: Record<string, string | undefined>, account: string, domain: string, f: F = fetch) {
+  const token = env.CLOUDFLARE_API_TOKEN!;
+  const out: Record<string, string> = { CLOUDFLARE_ACCOUNT_ID: env.CLOUDFLARE_ACCOUNT_ID ? 'présent' : 'absent' };
+  try {
+    const zones = await call<{ name: string; status: string }[]>(f, token, `/zones?name=${encodeURIComponent(domain)}&per_page=5`);
+    out.zone = zones.length ? `zone ${domain} trouvée (état : ${zones[0].status})` : `zone ${domain} absente de ce compte Cloudflare`;
+  } catch (e) { out.zone = `lecture des zones impossible avec ce jeton (${(e as Error).message})`; }
+  try {
+    const dbs = await call<{ name: string }[]>(f, token, `/accounts/${account}/d1/database?per_page=50`);
+    out.d1 = dbs.map((d) => d.name).join(', ') || 'aucune';
+  } catch (e) { out.d1 = `liste impossible (${(e as Error).message})`; }
+  try {
+    const sub = await call<{ subdomain: string }>(f, token, `/accounts/${account}/workers/subdomain`);
+    out.workersDev = sub.subdomain ? 'sous-domaine workers.dev configuré' : 'pas de sous-domaine workers.dev';
+  } catch (e) { out.workersDev = `inconnu (${(e as Error).message})`; }
+  return out;
+}
