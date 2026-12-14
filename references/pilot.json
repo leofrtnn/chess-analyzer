@@ -6,5 +6,5 @@
   "maxGames": 50,
   "workers": 3,
   "budgetMinutes": 90,
-  "request": 1
+  "request": 2
 }

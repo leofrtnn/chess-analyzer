@@ -38,7 +38,7 @@ async function main() {
   else store = sqliteStore(kind.slice(7));
   await store.exec(SCHEMA);
   // the pilot's database is thrown away: a salt drawn for this run only makes its hashes useless afterwards
-  const salt = process.env.REFERENCE_SALT ?? (pilot ? randomBytes(24).toString('hex') : undefined);
+  const salt = process.env.REFERENCE_SALT || (pilot ? randomBytes(24).toString('hex') : undefined);
   if (pilot && !process.env.REFERENCE_SALT) log('Pilote : sel tiré pour cette exécution seulement, jamais enregistré.');
 
   const owner = `${run}-${randomBytes(4).toString('hex')}`;
