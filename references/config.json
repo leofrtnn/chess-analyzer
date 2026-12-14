@@ -1,0 +1,14 @@
+{
+  "userAgent": "NeuilleChess-references/1.0 (+https://github.com/leofrtnn/chess-analyzer ; contact: issues on this repository)",
+  "minIntervalMs": 1200,
+  "countries": ["FR", "US", "IN", "DE", "BR", "ES", "GB", "PH", "TR", "PL", "IT", "AR", "MX", "RU", "ID", "CA", "NG", "EG", "VN", "UA"],
+  "countriesPerRun": 3,
+  "maxPlayers": 400,
+  "gamesPerPlayer": 4,
+  "targetPerCell": 400,
+  "maxAgeDays": 120,
+  "monthsBack": 2,
+  "workers": 3,
+  "maxGames": 600,
+  "budgetMinutes": 300
+}
