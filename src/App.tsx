@@ -378,7 +378,12 @@ export function App() {
   const onMonth = useStable((u: string) => void loadMonths([u]));
   const onCompare = useStable((list: Game[], owner: string) => analyze(list, 'fast', owner));
   const archives = player?.archives;
-  const sync = loading ? 'Synchronisation avec Chess.com…' : `Synchronisé avec Chess.com · ${months.length}/${archives?.length ?? 0} mois chargés`;
+  // a month counts as loaded when it was fetched now or when its games are already in the library of this device
+  const covered = useMemo(() => {
+    const have = new Set(games.map((g) => { const d = new Date(g.endTime * 1000); return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`; }));
+    return (archives ?? []).filter((a) => months.includes(a) || have.has(a.slice(-7)));
+  }, [archives, months, games]);
+  const sync = loading ? 'Synchronisation avec Chess.com…' : `Synchronisé avec Chess.com · ${covered.length}/${archives?.length ?? 0} mois chargés`;
   const none = useMemo((): string[] => [], []);
 
   // the menu keeps pointing at your games while you are on a page without a player
@@ -442,7 +447,7 @@ export function App() {
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />
                       : tab === 'fairplay' ? <FairPlay username={username} analyzed={analyzed} />
                       : tab === 'wrapped' ? <Wrapped games={games} analyzed={analyzed} username={username} onOpen={onOpen} />
-                        : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={months} loading={loading} busy={!!job} statuses={statuses} background={background} onBackground={onBackground} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} onRemove={onRemove} owner={username} />}
+                        : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={covered} loading={loading} busy={!!job} statuses={statuses} background={background} onBackground={onBackground} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} onRemove={onRemove} owner={username} />}
       </Suspense>
       <Neuille />
       {job && !live && (

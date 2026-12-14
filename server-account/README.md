@@ -13,7 +13,8 @@ Aucun mot de passe Chess.com n'est demandé ni stocké. Codes : valables 30 min,
 
 ## Comptes et sessions
 
-- Un compte naît à la première association. Le navigateur ne garde qu'un jeton de session (aléatoire, 256 bits, stocké haché côté serveur, 90 jours glissants). L'association elle-même est sur le serveur.
+- Un compte naît à la première association. Session : jeton aléatoire de 256 bits, stocké haché côté serveur, 90 jours glissants. Sur le même site que la page (api.neuillechess.com pour neuillechess.com), il voyage dans un cookie `__Host-neuille_session` HttpOnly, Secure, SameSite=Lax, illisible par les scripts de la page. Sur un autre site (adresse `…workers.dev`), le navigateur bloquerait ce cookie : le site demande alors le jeton (`x-neuille-session: bearer`) et le garde dans localStorage, lisible par un script injecté — d'où la politique CSP de la page et la recommandation d'un domaine `api.neuillechess.com`.
+- « Déconnecter tous mes appareils » supprime toutes les sessions du compte.
 - Nouvel appareil : code de connexion à usage unique (10 min) affiché sur un appareil connecté, ou nouvelle preuve sur le profil vérifié.
 - Dissociation d'un profil, déconnexion, suppression du compte : les parties et l'historique d'un profil que plus personne ne suit sont effacés.
 - OAuth Chess.com (OpenID Connect, https://oauth.chess.com) : la route `/api/account/oauth/chesscom` répond 501 tant que Chess.com n'a pas accordé d'identifiant client. Les liens ont déjà un champ `method` (`profile-code` aujourd'hui, `oauth` demain).
@@ -29,7 +30,7 @@ Aucun mot de passe Chess.com n'est demandé ni stocké. Codes : valables 30 min,
 
 ## Sécurité
 
-Origines autorisées (CORS) et refus des autres, jeton en en-tête `Authorization`, corps limité à 4 Ko, pseudos validés avant toute requête, réponses de Chess.com vérifiées, limites par adresse, par pseudo et par compte, aucun identifiant interne dans les réponses, erreurs internes masquées.
+Origines autorisées (CORS avec identifiants) et refus des autres ; avec le cookie, toute requête qui modifie quelque chose doit venir d'une origine autorisée et être en JSON (pas de formulaire d'un autre site) ; corps limité à 4 Ko, pseudos validés avant toute requête, réponses de Chess.com vérifiées, limites par adresse, par pseudo et par compte, aucun identifiant interne dans les réponses, erreurs internes masquées. Une demande de connexion par code ne dit pas si un profil est associé à un compte : seul son propriétaire l'apprend, après la preuve. Nettoyage à chaque passe planifiée : sessions et codes expirés, fenêtres de limitation de plus d'un jour, historique de synchronisation de plus de 90 jours. Base D1 dédiée (`neuillechess-accounts`), séparée des analyses partagées et des références.
 
 ## Local
 

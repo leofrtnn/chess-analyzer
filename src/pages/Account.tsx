@@ -166,7 +166,7 @@ export function Account({ onOpen }: { onOpen: (username: string) => void }) {
               : <button className="btn !border-rose-500 !text-rose-200" onClick={() => void run(async () => { await api.deleteAccount(); setLinks([]); setConfirmDelete(false); })}>Confirmer : tout supprimer</button>}
           </div>
           {transfer && <p className="text-sm text-zinc-300" data-testid="transfer-code">Sur l’autre appareil, saisissez <code className="rounded bg-ink px-2 py-1 font-mono text-lg font-bold text-gold">{transfer.code}</code> dans Mon compte › J’ai déjà un compte. Valable 10 minutes, une seule fois.</p>}
-          {confirmDelete && <p className="text-xs text-rose-200">La suppression efface le compte, les sessions, les associations et les parties synchronisées sur le serveur. Les parties gardées sur cet appareil ne sont pas touchées.</p>}
+          {confirmDelete && <p className="text-xs text-rose-200">La suppression efface le compte, toutes ses sessions et ses associations, ainsi que les parties synchronisées sur le serveur. Exception : les parties d’un profil qu’un autre compte suit aussi restent pour ce compte (ce sont des parties publiques de Chess.com, rattachées au profil et non à vous). Les parties et analyses gardées sur cet appareil ne sont pas touchées.</p>}
         </section>
       )}
     </div>

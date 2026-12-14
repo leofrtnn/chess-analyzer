@@ -47,6 +47,7 @@ export interface Scenario {
 }
 
 let uid = 0;
+const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
 export function player(sc: Scenario, seed: number): Analyzed[] {
   const r = rng(seed), out: Analyzed[] = [], n = sc.games ?? 80, start = Date.UTC(2026, 0, 1) / 1000;
   for (let g = 0; g < n; g++) {
@@ -82,7 +83,8 @@ export function player(sc: Scenario, seed: number): Analyzed[] {
       const spent = sc.clocks ? (engineLike && cx ? 1 + r() : Math.exp(Math.log(cx ? 12 : 6) + 0.8 * normal(r))) : undefined;
       const gap = r() < (sc.missingGap ?? 0) ? undefined : cx ? 15 + r() * 25 : r() * 14;
       moves.push({ ply, color: c, san: 'a3', uci: hit ? 'a2a3' : 'b2b3', bestUci: 'a2a3', bestSan: 'a3', gap, category: hit ? 'best' : 'good', accuracy: hit ? 100 : 70, cpLoss: cp,
-        phase: ply <= 20 ? 'opening' : 'middlegame', winBefore, winAfter: win, spent, missedMate: false, missedTactic: false } as unknown as AnalyzedMove);
+        phase: ply <= 20 ? 'opening' : 'middlegame', winBefore, winAfter: win, spent, missedMate: false, missedTactic: false,
+        before: { cp: 0 }, after: { cp: -cp * (c === 'w' ? 1 : -1) }, pv: [], altPv: [], from: 52, to: 44, fenBefore: START, fenAfter: START } as unknown as AnalyzedMove);
     }
     const depth = r() < (sc.otherDepth ?? 0) ? 'fast' : 'standard';
     const stage = r() < (sc.provisional ?? 0) ? 'quick' : 'final';
