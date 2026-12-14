@@ -7,7 +7,7 @@
 import type { AnalyzedMove } from '../analysis/analyze';
 import type { Spot } from '../explore';
 import { accuracy, isError, mean, playerMoves, rate, type Analyzed } from './stats';
-import { isForcing, pov, stdev } from './style';
+import { isForcing, pov, stdev, tacticalChance } from './style';
 
 export type Confidence = 'élevée' | 'modérée' | 'faible';
 export interface Indicator { label: string; value: number | null; threshold: number; op: '≥' | '≤'; unit: string; ok: boolean | null; sample: string; }
@@ -72,7 +72,7 @@ export function archetypes(list: Analyzed[]): Archetype[] {
 
   // Le Tacticien
   const sharp = own.filter((x) => (x.m.gap ?? 0) >= 15);
-  const chances = own.filter((x) => isForcing(x.m.bestSan) && ((x.m.missedTactic || x.m.missedMate) || (x.m.uci === x.m.bestUci && (x.m.gap ?? 0) >= 10)));
+  const chances = own.filter((x) => tacticalChance(x.m));
   const sharpAcc = mean(sharp.map((x) => x.m.accuracy)), seized = rate(chances.filter((x) => x.m.uci === x.m.bestUci).length, chances.length);
   out.push(decide('tactician', 'Le Tacticien', 'Trouve le coup quand un seul coup tient.', sharp.length >= 40 && chances.length >= 15, Math.min(sharp.length / 40, chances.length / 15), new Set(sharp.map((x) => x.a.game.id)).size, '40 positions à coup unique et 15 occasions tactiques',
     [ind('Précision quand un seul coup tenait', sharpAcc, '≥', 75, ' /100', `${sharp.length} positions`), ind('Occasions tactiques saisies', seized, '≥', 55, ' %', `${chances.length} occasions`)],

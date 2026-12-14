@@ -7,7 +7,8 @@ import type { Game } from '../api/chesscom';
 import type { Spot } from '../explore';
 import { factOf } from './series';
 import { accuracy, isError, mean, playerMoves, rate, record, type Analyzed } from './stats';
-import { isForcing, pov, stdev } from './style';
+import { isForcing, pov, stdev, tacticalChance } from './style';
+import { comparableGroup } from './comparable';
 
 export type Period = 'all' | '7' | '30' | '90' | '180' | '365';
 export type ColorFilter = 'all' | 'w' | 'b';
@@ -101,6 +102,9 @@ export interface Trend { key: PerfKey; now: number | null; before: number | null
 
 /** Compares a period with the one before, or for 'all' the older half with the newer one. Null direction: not enough games. */
 export function trends(sel: Selection, period: Period): Trend[] {
+  // only analyses made the same way are compared over time
+  const group = comparableGroup([...sel.analyzed, ...sel.prevAnalyzed]);
+  sel = { ...sel, analyzed: group.keep(sel.analyzed), prevAnalyzed: group.keep(sel.prevAnalyzed) };
   let now: Perf, before: Perf, basis: string, nA: number, nB: number;
   if (period === 'all') {
     const half = Math.floor(sel.analyzed.length / 2), gHalf = Math.floor(sel.games.length / 2);
@@ -214,7 +218,7 @@ export function profile(analyzed: Analyzed[]): Criterion[] {
   const avg = (l: { m: AnalyzedMove }[]) => mean(l.map((x) => x.m.accuracy));
   const sharp = pairs.filter((x) => (x.m.gap ?? 0) >= 15);
   const calm = pairs.filter((x) => x.m.gap !== undefined && x.m.gap < 5 && !isForcing(x.m.bestSan));
-  const chances = pairs.filter((x) => isForcing(x.m.bestSan) && x.m.bestSan !== x.m.san && (x.m.missedTactic || x.m.missedMate) || isForcing(x.m.bestSan) && x.m.uci === x.m.bestUci && (x.m.gap ?? 0) >= 10);
+  const chances = pairs.filter((x) => tacticalChance(x.m));
   const taken = chances.filter((x) => x.m.uci === x.m.bestUci);
   const forcing = pairs.filter((x) => isForcing(x.m.san));
   const end = pairs.filter((x) => x.m.phase === 'endgame');

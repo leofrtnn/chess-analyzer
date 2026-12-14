@@ -331,6 +331,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
         </>}
         {period !== 'all' && <p className="text-sm text-zinc-400">Victoires : {fmt(r.winRate, ' %')} · {delta(r.winRate, record(prevGames).winRate, ' pt')}<Info text="Comparaison avec la période de même durée juste avant." /></p>}
       </>}
+      {section === 'dashboard' && <p className="text-right text-xs text-zinc-500"><a className="underline underline-offset-4" href={`#/${encodeURIComponent(username)}/fairplay`}>Examen statistique du jeu (page privée)</a></p>}
     </div>
   );
 });

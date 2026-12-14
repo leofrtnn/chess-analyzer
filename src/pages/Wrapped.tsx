@@ -172,20 +172,20 @@ function build(w: W, openGame: (id: string) => void, username: string): Screen[]
   const c = w.comparison;
   s.push({ key: 'compare', bg: '#151515', kicker: 'En comparaison', title: 'Toi face aux autres', sample: c.opponents ? sample(c.opponents.games, 'parties analysées') : sample(w.analysed, 'parties analysées'),
     body: <ul className="space-y-4 text-lg">
-      <li><b>Toi, période précédente :</b> {c.previous ? `${c.previous.games} parties, ${n1(c.previous.winRate)} % de victoires${c.previous.accuracy !== null ? `, précision ${n1(c.previous.accuracy)}` : ' (pas assez de parties analysées pour la précision)'}, contre ${n1(w.results.winRate)} %${w.quality ? ` et ${n1(w.quality.accuracy)}` : ''} cette fois.` : 'pas assez de parties sur la période d’avant.'}</li>
+      <li><b>Toi, période précédente :</b> {c.previous ? `${c.previous.games} parties, ${n1(c.previous.winRate)} % de victoires${c.previous.accuracy !== null && c.previous.nowAccuracy !== null ? `, précision ${n1(c.previous.accuracy)}` : ' (pas assez de parties analysées de la même façon pour comparer la précision)'}, contre ${n1(w.results.winRate)} %${c.previous.accuracy !== null && c.previous.nowAccuracy !== null ? ` et ${n1(c.previous.nowAccuracy)}` : ''} cette fois.` : 'pas assez de parties sur la période d’avant.'}</li>
       <li><b>Tes adversaires</b> (mêmes parties, même moteur) : {c.opponents ? `précision ${n1(c.opponents.me.accuracy)} pour toi contre ${n1(c.opponents.them.accuracy)} pour eux, ${n1(c.opponents.me.errors)} erreurs par partie contre ${n1(c.opponents.them.errors)}.` : 'pas assez de parties analysées.'}</li>
       <li><b>Joueurs de ta tranche Elo :</b> {'cell' in c.band ? 'disponible.' : c.band.missing}</li>
       <li><b>Moyenne des utilisateurs NeuilleChess :</b> pas encore disponible (base commune pas encore en ligne).</li>
       <li><b>Moyenne mondiale :</b> non disponible, aucune source représentative.</li>
     </ul> });
 
-  s.push({ key: 'share', bg: '#1b1240', kicker: 'À partager', title: 'Ton résumé', sample: sample(w.games), body: <Share w={w} defaultName={username} /> });
+  s.push({ key: 'share', bg: '#1b1240', kicker: 'À partager', title: 'Ton résumé', sample: sample(w.games), body: <Share w={w} /> });
   return s;
 }
 
 /** A vertical image: chosen name, period, archetype and three numbers. No opponent, no date of a game, no link. */
-function Share({ w, defaultName }: { w: W; defaultName: string }) {
-  const [name, setName] = useState(defaultName), [url, setUrl] = useState(''), canvas = useRef<HTMLCanvasElement | null>(null);
+function Share({ w }: { w: W }) {
+  const [name, setName] = useState(''), [url, setUrl] = useState(''), canvas = useRef<HTMLCanvasElement | null>(null);
   useEffect(() => {
     const cv = canvas.current, ctx = cv?.getContext('2d');
     if (!cv || !ctx) return;
@@ -211,7 +211,7 @@ function Share({ w, defaultName }: { w: W; defaultName: string }) {
   return (
     <div className="grid gap-5 sm:grid-cols-[1fr_auto] sm:items-start">
       <div className="space-y-3">
-        <label className="block text-sm opacity-80">Nom affiché sur l’image<input className="field mt-1 w-full text-base text-white" value={name} maxLength={18} onChange={(e) => setName(e.target.value)} aria-label="Nom affiché sur l’image" /></label>
+        <label className="block text-sm opacity-80">Nom affiché sur l’image<input className="field mt-1 w-full text-base text-white" placeholder="Vide par défaut : rien n’est montré sans votre choix" value={name} maxLength={18} onChange={(e) => setName(e.target.value)} aria-label="Nom affiché sur l’image" /></label>
         <p className="text-sm opacity-70">L’image ne montre que ce nom, la période, tes archétypes et quatre chiffres. Aucun adversaire, aucune partie.</p>
         <button type="button" className="btn btn-primary" onClick={() => void share()} disabled={!url}>Partager ou télécharger l’image</button>
       </div>

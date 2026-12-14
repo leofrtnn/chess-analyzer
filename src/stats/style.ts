@@ -5,6 +5,8 @@ import type { AnalyzedMove } from '../analysis/analyze';
 export interface Dimension { key: string; label: string; score: number | null; sample: string; how: string; }
 const clamp = (v: number) => Math.round(Math.max(0, Math.min(100, v)));
 export const pov = (m: AnalyzedMove, w = m.winBefore) => (m.color === 'w' ? w : 100 - w);
+/** A tactical chance: the best move is a capture or a check, and it is clearly better than the next one (10 points of winning chances). Found or missed, the same test. */
+export const tacticalChance = (m: AnalyzedMove) => isForcing(m.bestSan) && (m.gap ?? 0) >= 10;
 export const stdev = (a: number[]) => { const m = mean(a); return m === null ? null : Math.sqrt(mean(a.map((x) => (x - m) ** 2))!); };
 
 /** A capture or a check, read from the notation: replaying thousands of positions froze the profile for seconds. */

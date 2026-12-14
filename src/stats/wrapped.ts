@@ -12,6 +12,7 @@ import { activity, findings, ratedCadences, ratingHistory, vsOpponents, type Fin
 import { factOf } from './series';
 import { accuracy, groupBy, isError, mean, playerMoves, rate, record, type Analyzed } from './stats';
 import { pov } from './style';
+import { comparableGroup } from './comparable';
 
 const DAY = 86400;
 export interface Period { key: string; label: string; from: number; to: number; }
@@ -58,7 +59,7 @@ export interface Wrapped {
   progression: { early: { accuracy: number | null; cpLoss: number | null; n: number }; late: { accuracy: number | null; cpLoss: number | null; n: number } } | null;
   habits: { cadences: { cadence: string; n: number }[]; weekdays: number[] };
   archetypes: Archetype[];
-  comparison: { previous: { period: Period; games: number; analysed: number; winRate: number | null; accuracy: number | null } | null; opponents: ReturnType<typeof vsOpponents>; band: { cell: unknown } | { missing: string } };
+  comparison: { previous: { period: Period; games: number; analysed: number; winRate: number | null; accuracy: number | null; nowAccuracy: number | null; method: string | null } | null; opponents: ReturnType<typeof vsOpponents>; band: { cell: unknown } | { missing: string } };
 }
 
 export const MIN_ANALYSED = 5;
@@ -136,16 +137,20 @@ export function wrapped(allGames: Game[], allAnalyzed: Analyzed[], period: Perio
   const phases = enough ? phaseRates.map((p) => ({ phase: p.phase, accuracy: p.l.length >= 30 ? accuracy(p.l.map((x) => x.m)) : null, errorRate: p.rate, moves: p.l.length, spots: p.l.filter((x) => isError(x.m)).slice(-30).map((x) => spot(x.a, x.m, 'Erreur')) })) : null;
 
   // progression inside the period: first third against last third of the analysed games
-  const third = Math.floor(analysed.length / 3);
+  // over time, only analyses made the same way (same engine, same depth, final) are compared
+  const same = comparableGroup([...analysed, ...allAnalyzed.filter((a) => a.game.endTime >= period.from - (period.to - period.from) && a.game.endTime < period.from)]);
+  const timeline = same.keep(analysed);
+  const third = Math.floor(timeline.length / 3);
   const part = (l: Analyzed[]) => ({ accuracy: mean(l.map(acc).filter((x): x is number => x !== null)), cpLoss: mean(l.map((a) => factOf(a).cpLoss).filter((x): x is number => x !== null)), n: l.length });
-  const progression = third >= MIN_ANALYSED ? { early: part(analysed.slice(0, third)), late: part(analysed.slice(-third)) } : null;
+  const progression = third >= MIN_ANALYSED ? { early: part(timeline.slice(0, third)), late: part(timeline.slice(-third)) } : null;
 
   // comparison: the period of the same length just before, my opponents, the rating band (only once validated)
   const len = period.to - period.from;
   const prevPeriod: Period = { key: 'prev', label: 'période précédente', from: period.from - len, to: period.from - 1 };
   const prevGames = allGames.filter((g) => g.endTime >= prevPeriod.from && g.endTime <= prevPeriod.to && !g.unfinished);
-  const prevAn = allAnalyzed.filter((a) => a.game.endTime >= prevPeriod.from && a.game.endTime <= prevPeriod.to);
-  const previous = period.key !== 'all' && prevGames.length >= 10 ? { period: prevPeriod, games: prevGames.length, analysed: prevAn.length, winRate: record(prevGames).winRate, accuracy: prevAn.length >= MIN_ANALYSED ? mean(prevAn.map(acc).filter((x): x is number => x !== null)) : null } : null;
+  const prevAn = same.keep(allAnalyzed.filter((a) => a.game.endTime >= prevPeriod.from && a.game.endTime <= prevPeriod.to));
+  const nowAn = same.keep(analysed);
+  const previous = period.key !== 'all' && prevGames.length >= 10 ? { period: prevPeriod, games: prevGames.length, analysed: prevAn.length, winRate: record(prevGames).winRate, accuracy: prevAn.length >= MIN_ANALYSED ? mean(prevAn.map(acc).filter((x): x is number => x !== null)) : null, nowAccuracy: nowAn.length >= MIN_ANALYSED ? mean(nowAn.map(acc).filter((x): x is number => x !== null)) : null, method: same.key } : null;
 
   return {
     period, games: games.length, analysed: analysed.length, finished: finished.length,
