@@ -26,7 +26,7 @@ export const EvalCurve = memo(function EvalCurve({ curve, moves, labels, marks, 
   const last = Math.max(1, points.length - 1);
   const [view, setView] = useState<Range | null>(null);
   const [width, setWidth] = useState(640);
-  const [el, setEl] = useState<HTMLDivElement | null>(null);
+  const [el, setEl] = useState<HTMLElement | null>(null);
   useEffect(() => {
     if (!el || typeof ResizeObserver === 'undefined') return;
     const watch = new ResizeObserver(() => { if (el.clientWidth) setWidth(el.clientWidth); });

@@ -111,7 +111,7 @@ export function Home({ me, busy, onSearch, onImport, onOpen }: {
       <div className="grid items-start gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="rise space-y-4">
           <h1 className="text-3xl font-black tracking-tight sm:text-5xl">Comprends chaque coup.</h1>
-          <a href="#/@play" className="btn btn-primary block !py-3 text-center !text-base">▶ Jouer contre un bot</a>
+          <a href="#/@retro" className="btn btn-primary block !py-3 text-center !text-base">↺ RetroChess : reconstruis une position</a>
           <LinkImport me={me} busy={busy} onImport={onImport} onOpen={(o, g) => onOpen(o, g.id)} />
           <form className="card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
             <h2 className="mb-2 font-semibold">Toutes tes parties Chess.com</h2>

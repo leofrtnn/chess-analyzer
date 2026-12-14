@@ -33,7 +33,7 @@ const Compare = lazy(() => import('./pages/Compare'));
 const Training = lazy(() => import('./pages/Training').then((m) => ({ default: m.Training })));
 const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })));
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
-const Play = lazy(() => import('./pages/Play').then((m) => ({ default: m.Play })));
+const RetroChess = lazy(() => import('./pages/RetroChess').then((m) => ({ default: m.RetroChess })));
 const Global = lazy(() => import('./pages/Global').then((m) => ({ default: m.Global })));
 const Wrapped = lazy(() => import('./pages/Wrapped').then((m) => ({ default: m.Wrapped })));
 const FairPlay = lazy(() => import('./pages/FairPlay').then((m) => ({ default: m.FairPlay })));
@@ -61,9 +61,33 @@ function useHash() {
 }
 const nav = (...p: string[]) => { location.hash = '/' + p.map(encodeURIComponent).join('/'); };
 
+/** Pages with no player in the address, and the pages of a player: anything else is a 404. */
+const SPECIAL = new Set(['@retro', '@play', '@settings', '@account', '@analyze', '@import', '@global', LOCAL_OWNER]);
+const TABS = new Set(['dashboard', 'progress', 'openings', 'compare', 'training', 'fairplay', 'wrapped', 'games', 'review']);
+
+function NotFound() {
+  return (
+    <div className="mx-auto max-w-xl py-10 text-center" data-testid="not-found">
+      <Mascot mood="sad" size={120} />
+      <p className="mt-4 text-sm font-semibold uppercase tracking-wider text-gold">Erreur 404</p>
+      <h1 className="font-display text-3xl">Cette page n’existe pas</h1>
+      <p className="mt-2 text-zinc-400">L’adresse est peut-être incomplète, ou la page a été déplacée.</p>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        <a className="btn btn-primary" href="#/">Accueil</a>
+        <a className="btn" href="#/@retro">RetroChess</a>
+        <a className="btn" href="#/@analyze">Analyser une partie</a>
+      </div>
+    </div>
+  );
+}
+
 export function App() {
   const [route = '', tab = 'dashboard', gameId = '', startPly = '0'] = useHash();
-  const username = route.startsWith('@') && route !== LOCAL_OWNER ? '' : route;
+  // the old "play against a bot" address now leads to RetroChess
+  useEffect(() => { if (route === '@play') location.replace('#/@retro'); }, [route]);
+  const unknown = (route.startsWith('@') && !SPECIAL.has(route)) || (!route.startsWith('@') && route !== '' && !TABS.has(tab)) || (route === LOCAL_OWNER && !TABS.has(tab));
+  // an unknown page loads nobody
+  const username = unknown || (route.startsWith('@') && route !== LOCAL_OWNER) ? '' : route;
   const local = username === LOCAL_OWNER;
   const [lastUser, setLastUser] = useState(() => readList('recent')[0] ?? '');
   const [player, setPlayer] = useState<Player | null>(null);
@@ -311,7 +335,7 @@ export function App() {
   const [tick, setTick] = useState(0);
   useEffect(() => {
     const active = current.current;
-    const stop = !!job || !visible || background === 'off' || route === '@play';
+    const stop = !!job || !visible || background === 'off' || route === '@retro';
     for (const [id, abort] of active) if (stop || !rows.some((r) => r.id === id)) { abort.abort(); active.delete(id); }
     if (stop || loading || active.size >= parallel) return;
     const eventful = (r: Row) => results.get(r.fp)?.moves.filter((m) => m.category === 'blunder' || m.category === 'mistake').length ?? 0;
@@ -392,7 +416,7 @@ export function App() {
   const gamesUser = username || lastUser || LOCAL_OWNER;
   const menu: NavItem[] = [
     { key: 'home', label: 'Accueil', href: '#/' },
-    { key: 'play', label: 'Jouer', href: '#/@play' },
+    { key: 'retro', label: 'RetroChess', href: '#/@retro' },
     { key: 'games', label: 'Mes parties', short: 'Parties', href: `#/${encodeURIComponent(gamesUser)}/games` },
     { key: 'analyze', label: 'Analyser une partie', short: 'Analyser', href: '#/@analyze' },
     { key: 'progress', label: 'Progression', short: 'Progrès', href: to('progress') },
@@ -415,7 +439,7 @@ export function App() {
   return (
     <div className="shell">
     <Nav items={menu} current={where} />
-    <div className={`mx-auto px-2 pb-36 sm:px-6 lg:pb-24 ${review || route === '@play' || tab === 'training' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
+    <div className={`mx-auto px-2 pb-36 sm:px-6 lg:pb-24 ${review || route === '@retro' || tab === 'training' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
       <header className={`${review ? 'lg:hidden' : ''} flex flex-wrap items-center justify-between gap-2 py-3`}>
         <a href="#/" className="brand mobile-head"><Mascot mood="logo" size={40} /><span>Neuille<span className="text-violet">Chess</span></span></a>
         {username && !local && (
@@ -428,7 +452,8 @@ export function App() {
       </header>
       {error && <div className="mb-3"><ErrorBox>{error} {username && !ready && !loading && <button className="btn ml-2" onClick={() => setRetry(retry + 1)}>Réessayer</button>}</ErrorBox></div>}
       <Suspense fallback={<Loading label="Un instant…" />}>
-        {route === '@play' ? <Play me={lastUser} scheduler={scheduler} />
+        {unknown ? <NotFound />
+          : route === '@retro' || route === '@play' ? <RetroChess id={tab === 'dashboard' ? null : tab} onRoute={(id) => (id ? nav('@retro', id) : nav('@retro'))} />
           : route === '@settings' ? <Settings />
           : route === '@account' ? <Account onOpen={(u) => nav(u)} />
           : route === '@analyze' ? <div className="mx-auto max-w-2xl"><LinkImport me={lastUser} busy={!!job} onImport={fromLinks} onOpen={(o, g) => nav(o, 'review', g.id)} /></div>

@@ -1,0 +1,775 @@
+[
+ {
+  "id": "f01",
+  "level": "facile",
+  "target": "rnbqkbnr/pppp1ppp/8/4p3/6P1/P7/1PPPPP1P/RNBQKBNR b KQkq g3 0 1",
+  "plies": 3,
+  "solution": [
+   "a2a3",
+   "e7e5",
+   "g2g4"
+  ],
+  "solutions": 2,
+  "themes": []
+ },
+ {
+  "id": "f02",
+  "level": "facile",
+  "target": "rnbqkbnr/ppp1pppp/8/3p4/3P4/N7/PPP1PPPP/R1BQKBNR b KQkq d3 0 1",
+  "plies": 3,
+  "solution": [
+   "b1a3",
+   "d7d5",
+   "d2d4"
+  ],
+  "solutions": 2,
+  "themes": []
+ },
+ {
+  "id": "f03",
+  "level": "facile",
+  "target": "rnbqkbnr/ppp1pppp/8/3p4/2P5/2N5/PP1PPPPP/R1BQKBNR b KQkq - 0 1",
+  "plies": 3,
+  "solution": [
+   "c2c4",
+   "d7d5",
+   "b1c3"
+  ],
+  "solutions": 1,
+  "themes": []
+ },
+ {
+  "id": "f04",
+  "level": "facile",
+  "target": "rnbqkb1r/pppppppp/7n/P7/8/8/1PPPPPPP/RNBQKBNR b KQkq - 0 1",
+  "plies": 3,
+  "solution": [
+   "a2a4",
+   "g8h6",
+   "a4a5"
+  ],
+  "solutions": 1,
+  "themes": []
+ },
+ {
+  "id": "f05",
+  "level": "facile",
+  "target": "rnbqkbnr/2pppppp/1p6/p7/8/4P2P/PPPP1PP1/RNBQKBNR w KQkq - 0 1",
+  "plies": 4,
+  "solution": [
+   "e2e3",
+   "a7a5",
+   "h2h3",
+   "b7b6"
+  ],
+  "solutions": 4,
+  "themes": []
+ },
+ {
+  "id": "f06",
+  "level": "facile",
+  "target": "rnbqkb1r/pp1ppppp/2p2n2/8/7P/1P6/P1PPPPP1/RNBQKBNR w KQkq - 0 1",
+  "plies": 4,
+  "solution": [
+   "h2h4",
+   "c7c6",
+   "b2b3",
+   "g8f6"
+  ],
+  "solutions": 4,
+  "themes": []
+ },
+ {
+  "id": "f07",
+  "level": "facile",
+  "target": "rnbqkbnr/pppp1pp1/7p/4p3/4P1P1/8/PPPP1P1P/RNBQKBNR w KQkq - 0 1",
+  "plies": 4,
+  "solution": [
+   "g2g4",
+   "e7e5",
+   "e2e4",
+   "h7h6"
+  ],
+  "solutions": 4,
+  "themes": []
+ },
+ {
+  "id": "f08",
+  "level": "facile",
+  "target": "r1bqkb1r/pppppppp/2n2n2/8/7P/7R/PPPPPPP1/RNBQKBN1 w Qkq - 0 1",
+  "plies": 4,
+  "solution": [
+   "h2h4",
+   "g8f6",
+   "h1h3",
+   "b8c6"
+  ],
+  "solutions": 2,
+  "themes": []
+ },
+ {
+  "id": "f09",
+  "level": "facile",
+  "target": "rnbqkbnr/p1pppp1p/6p1/1p6/3P4/8/PPPNPPPP/R1BQKBNR w KQkq - 0 1",
+  "plies": 4,
+  "solution": [
+   "d2d4",
+   "b7b5",
+   "b1d2",
+   "g7g6"
+  ],
+  "solutions": 2,
+  "themes": []
+ },
+ {
+  "id": "f10",
+  "level": "facile",
+  "target": "rnbqkbn1/ppppppp1/7r/7p/5P1P/8/PPPPP1P1/RNBQKBNR w KQq - 0 1",
+  "plies": 4,
+  "solution": [
+   "f2f4",
+   "h7h5",
+   "h2h4",
+   "h8h6"
+  ],
+  "solutions": 2,
+  "themes": []
+ },
+ {
+  "id": "f11",
+  "level": "facile",
+  "target": "rnbqkbnr/p1ppppp1/7p/1p6/8/2N2P1N/PPPPP1PP/R1BQKB1R b KQkq - 0 1",
+  "plies": 5,
+  "solution": [
+   "f2f3",
+   "h7h6",
+   "g1h3",
+   "b7b5",
+   "b1c3"
+  ],
+  "solutions": 12,
+  "themes": []
+ },
+ {
+  "id": "f12",
+  "level": "facile",
+  "target": "rnbqkbnr/1p1ppp1p/8/p1p3p1/2P5/N2P4/PP2PPPP/R1BQKBNR w KQkq c6 0 1",
+  "plies": 6,
+  "solution": [
+   "d2d3",
+   "a7a5",
+   "b1a3",
+   "g7g5",
+   "c2c4",
+   "c7c5"
+  ],
+  "solutions": 36,
+  "themes": []
+ },
+ {
+  "id": "f13",
+  "level": "facile",
+  "target": "rnbqkbnr/1pppp2p/p4p2/6p1/1P6/1QP5/P2PPPPP/RNB1KBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "c2c3",
+   "f7f6",
+   "b2b4",
+   "g7g5",
+   "d1b3",
+   "a7a6"
+  ],
+  "solutions": 12,
+  "themes": []
+ },
+ {
+  "id": "f14",
+  "level": "facile",
+  "target": "r1bqkb1r/pppppppp/n7/1P5n/8/4P3/P1PP1PPP/RNBQKBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "b2b4",
+   "b8a6",
+   "b4b5",
+   "g8f6",
+   "e2e3",
+   "f6h5"
+  ],
+  "solutions": 9,
+  "themes": []
+ },
+ {
+  "id": "i01",
+  "level": "intermediaire",
+  "target": "rnbqkbnr/p1p2ppp/1p1p4/4p3/PP1P4/8/2P1PPPP/RNBQKBNR w KQkq e6 0 1",
+  "plies": 6,
+  "solution": [
+   "a2a4",
+   "b7b6",
+   "b2b4",
+   "d7d6",
+   "d2d4",
+   "e7e5"
+  ],
+  "solutions": 36,
+  "themes": []
+ },
+ {
+  "id": "i02",
+  "level": "intermediaire",
+  "target": "rnbqkbnr/2pppp1p/pp6/6p1/4P3/P6N/1PPP1PPP/RNBQKB1R w KQkq g6 0 1",
+  "plies": 6,
+  "solution": [
+   "g1h3",
+   "b7b6",
+   "e2e4",
+   "a7a6",
+   "a2a3",
+   "g7g5"
+  ],
+  "solutions": 36,
+  "themes": []
+ },
+ {
+  "id": "i03",
+  "level": "intermediaire",
+  "target": "r1bqkb1r/pppppp1p/n5pn/1N6/8/4P3/PPPP1PPP/R1BQKBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "b1a3",
+   "g7g6",
+   "a3b5",
+   "b8a6",
+   "e2e3",
+   "g8h6"
+  ],
+  "solutions": 36,
+  "themes": []
+ },
+ {
+  "id": "i04",
+  "level": "intermediaire",
+  "target": "r1bqkbnr/pppp1p1p/2n3p1/4p3/1P3P2/2N5/P1PPP1PP/R1BQKBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "f2f4",
+   "g7g6",
+   "b2b4",
+   "e7e5",
+   "b1c3",
+   "b8c6"
+  ],
+  "solutions": 36,
+  "themes": []
+ },
+ {
+  "id": "i05",
+  "level": "intermediaire",
+  "target": "rnbqkbnr/p2ppp1p/1p4p1/2p5/3P4/5P1N/PPP1P1PP/RNBQKB1R w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "g1h3",
+   "b7b6",
+   "f2f3",
+   "c7c5",
+   "d2d4",
+   "g7g6"
+  ],
+  "solutions": 36,
+  "themes": []
+ },
+ {
+  "id": "i06",
+  "level": "intermediaire",
+  "target": "rnbqk1nr/ppppp1bp/5pp1/8/8/P4PP1/1PPPP2P/RNBQKBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "g2g3",
+   "f7f6",
+   "f2f3",
+   "g7g6",
+   "a2a3",
+   "f8g7"
+  ],
+  "solutions": 18,
+  "themes": []
+ },
+ {
+  "id": "i07",
+  "level": "intermediaire",
+  "target": "rnbqkbnr/pppp2pp/8/4p3/P2P1p2/1P6/2P1PPPP/RNBQKBNR w KQkq e6 0 1",
+  "plies": 6,
+  "solution": [
+   "d2d4",
+   "f7f5",
+   "a2a4",
+   "f5f4",
+   "b2b3",
+   "e7e5"
+  ],
+  "solutions": 18,
+  "themes": []
+ },
+ {
+  "id": "i08",
+  "level": "intermediaire",
+  "target": "rnbqkbnr/ppppp1p1/8/5p2/5Pp1/1P6/P1PPP2P/RNBQKBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "f2f4",
+   "f7f5",
+   "b2b3",
+   "h7h5",
+   "g2g4",
+   "h5g4"
+  ],
+  "solutions": 16,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "i09",
+  "level": "intermediaire",
+  "target": "rn1qkbnr/ppp1pp1p/3p2p1/8/1P4b1/P7/2PPPP1P/RNBQKBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "g2g4",
+   "g7g6",
+   "a2a3",
+   "d7d6",
+   "b2b4",
+   "c8g4"
+  ],
+  "solutions": 16,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "i10",
+  "level": "intermediaire",
+  "target": "r1bqkb1r/1ppppppp/n6n/p7/5BP1/3P4/PPP1PP1P/RN1QKBNR w KQkq - 0 1",
+  "plies": 6,
+  "solution": [
+   "d2d3",
+   "g8h6",
+   "c1f4",
+   "a7a5",
+   "g2g4",
+   "b8a6"
+  ],
+  "solutions": 9,
+  "themes": []
+ },
+ {
+  "id": "i11",
+  "level": "intermediaire",
+  "target": "r1bqkb1r/ppppppp1/n6n/7p/7P/N1P5/PPQPPPP1/R1B1KBNR b KQkq h3 0 1",
+  "plies": 7,
+  "solution": [
+   "c2c3",
+   "b8a6",
+   "b1a3",
+   "h7h5",
+   "d1c2",
+   "g8h6",
+   "h2h4"
+  ],
+  "solutions": 36,
+  "themes": []
+ },
+ {
+  "id": "i12",
+  "level": "intermediaire",
+  "target": "r1bqkbnr/p1pppppp/1p6/8/3n1B2/3PP2P/PPP2PP1/RN1QKBNR b KQkq - 0 1",
+  "plies": 7,
+  "solution": [
+   "h2h3",
+   "b7b6",
+   "d2d3",
+   "b8c6",
+   "c1f4",
+   "c6d4",
+   "e2e3"
+  ],
+  "solutions": 12,
+  "themes": []
+ },
+ {
+  "id": "i13",
+  "level": "intermediaire",
+  "target": "rnbq1bnr/ppppp1pp/5pk1/P7/1P6/5P2/2PPP1PP/RNBQKBNR b KQ b3 0 1",
+  "plies": 7,
+  "solution": [
+   "f2f3",
+   "f7f6",
+   "a2a4",
+   "e8f7",
+   "a4a5",
+   "f7g6",
+   "b2b4"
+  ],
+  "solutions": 12,
+  "themes": []
+ },
+ {
+  "id": "i14",
+  "level": "intermediaire",
+  "target": "rnb1kbnr/1p1ppppp/8/p1p5/2P5/NP5P/P2PPPP1/R2QKBNR b KQkq - 0 1",
+  "plies": 9,
+  "solution": [
+   "b2b3",
+   "c7c5",
+   "c2c4",
+   "d8a5",
+   "c1a3",
+   "a5a3",
+   "b1a3",
+   "a7a5",
+   "h2h3"
+  ],
+  "solutions": 12,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d01",
+  "level": "difficile",
+  "target": "rnbqkb1r/1ppppP2/p4n2/7p/2P5/8/PP1PP1PP/RNBQKBNR b KQkq - 0 1",
+  "plies": 9,
+  "solution": [
+   "f2f4",
+   "g8f6",
+   "c2c4",
+   "h7h5",
+   "f4f5",
+   "g7g5",
+   "f5g6",
+   "a7a6",
+   "g6f7"
+  ],
+  "solutions": 126,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d02",
+  "level": "difficile",
+  "target": "rn1qkbnr/1pp1pppp/3p4/p5N1/8/4P3/RPPP1PPP/1NBQKBR1 b kq - 0 1",
+  "plies": 9,
+  "solution": [
+   "g1f3",
+   "d7d6",
+   "e2e3",
+   "c8e6",
+   "h1g1",
+   "a7a5",
+   "f3g5",
+   "e6a2",
+   "a1a2"
+  ],
+  "solutions": 80,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d03",
+  "level": "difficile",
+  "target": "r1Nqkb1r/p1pp1ppp/n4n2/8/1p4P1/8/PPPPPP1P/R1BQKBNR b KQkq - 0 1",
+  "plies": 9,
+  "solution": [
+   "b1c3",
+   "b7b5",
+   "g2g4",
+   "g8f6",
+   "c3d5",
+   "b5b4",
+   "d5e7",
+   "b8a6",
+   "e7c8"
+  ],
+  "solutions": 60,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d04",
+  "level": "difficile",
+  "target": "rnbqkb1r/pp1ppp2/2p4n/6p1/1P6/P7/2PPPP1P/RNBQKBNR b KQkq b3 0 1",
+  "plies": 9,
+  "solution": [
+   "a2a3",
+   "h7h5",
+   "g2g4",
+   "g7g5",
+   "g4h5",
+   "c7c6",
+   "h5h6",
+   "g8h6",
+   "b2b4"
+  ],
+  "solutions": 40,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d05",
+  "level": "difficile",
+  "target": "r1b1kbnr/ppp1pppp/2n5/8/2B1Q3/8/PPPN1PPP/R1B1K1NR b KQkq - 0 1",
+  "plies": 9,
+  "solution": [
+   "e2e4",
+   "d7d5",
+   "f1c4",
+   "d5e4",
+   "d1f3",
+   "b8c6",
+   "f3e4",
+   "d8d2",
+   "b1d2"
+  ],
+  "solutions": 26,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d06",
+  "level": "difficile",
+  "target": "r1bqk2r/ppppbpp1/2n4n/7p/1P5P/8/P1PPPPP1/RN1QKBNR b KQkq - 0 1",
+  "plies": 9,
+  "solution": [
+   "h2h4",
+   "h7h5",
+   "b2b3",
+   "g8h6",
+   "c1a3",
+   "b8c6",
+   "a3e7",
+   "f8e7",
+   "b3b4"
+  ],
+  "solutions": 24,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d07",
+  "level": "difficile",
+  "target": "rn1qkbnr/ppp1pppp/3p4/8/2B5/PP3b2/2PP3P/RNBQK1NR b KQkq - 0 1",
+  "plies": 9,
+  "solution": [
+   "g2g4",
+   "d7d6",
+   "b2b3",
+   "c8g4",
+   "a2a3",
+   "g4e2",
+   "f2f3",
+   "e2f3",
+   "f1c4"
+  ],
+  "solutions": 4,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d08",
+  "level": "difficile",
+  "target": "rnb1kbnr/pp2ppp1/2p5/7p/8/5P2/P1PKP1PP/RNBQ1BNR b kq - 0 1",
+  "plies": 9,
+  "solution": [
+   "b2b4",
+   "c7c6",
+   "b4b5",
+   "h7h5",
+   "b5c6",
+   "d7c6",
+   "f2f3",
+   "d8d2",
+   "e1d2"
+  ],
+  "solutions": 4,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d09",
+  "level": "difficile",
+  "target": "r1bqk1nr/pppp2pp/4p3/4Bp2/8/bP3P2/2PPP1PP/RN1QKBNR w KQkq - 0 1",
+  "plies": 10,
+  "solution": [
+   "f2f3",
+   "e7e6",
+   "a2a3",
+   "f7f5",
+   "b2b3",
+   "b8c6",
+   "c1b2",
+   "c6e5",
+   "b2e5",
+   "f8a3"
+  ],
+  "solutions": 254,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d10",
+  "level": "difficile",
+  "target": "1nb1kbnr/rpp2ppp/p3p3/8/8/1PPq4/P2PPPPP/RNB1KBNR w KQk - 0 1",
+  "plies": 10,
+  "solution": [
+   "c2c3",
+   "e7e6",
+   "d1c2",
+   "a7a6",
+   "c2d3",
+   "a8a7",
+   "d3d7",
+   "d8d7",
+   "b2b3",
+   "d7d3"
+  ],
+  "solutions": 78,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d11",
+  "level": "difficile",
+  "target": "rnb1kbnr/ppp1p1p1/7p/5p2/P7/5P2/1PPQP1PP/R1B1KBNR w KQkq - 0 1",
+  "plies": 10,
+  "solution": [
+   "f2f3",
+   "d7d5",
+   "b1c3",
+   "f7f5",
+   "c3d5",
+   "d8d5",
+   "a2a4",
+   "d5d2",
+   "d1d2",
+   "h7h6"
+  ],
+  "solutions": 28,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "d12",
+  "level": "difficile",
+  "target": "rnb1k1nr/ppp3p1/5q2/7p/1b6/2N5/P1PPPPPP/R1BQKB1R b KQkq - 0 1",
+  "plies": 11,
+  "solution": [
+   "g1f3",
+   "h7h5",
+   "b2b4",
+   "e7e5",
+   "f3e5",
+   "f7f6",
+   "e5d7",
+   "f8b4",
+   "d7f6",
+   "d8f6",
+   "b1c3"
+  ],
+  "solutions": 28,
+  "themes": [
+   "capture"
+  ]
+ },
+ {
+  "id": "i15",
+  "level": "intermediaire",
+  "target": "rnbqkbnr/pppppppp/8/8/4P3/8/PPPP1PPP/RNBQKBNR b KQkq e3 0 1",
+  "plies": 5,
+  "solution": [
+   "g1f3",
+   "g8f6",
+   "f3g1",
+   "f6g8",
+   "e2e4"
+  ],
+  "solutions": 87,
+  "themes": [
+   "tempo"
+  ],
+  "title": "Un pion, mais les Noirs au trait"
+ },
+ {
+  "id": "d13",
+  "level": "difficile",
+  "target": "rnbqkbnr/pppp1ppp/8/4p3/4P3/8/PPPP1PPP/RNBQKBNR w - - 0 1",
+  "plies": 6,
+  "solution": [
+   "e2e4",
+   "e7e5",
+   "e1e2",
+   "e8e7",
+   "e2e1",
+   "e7e8"
+  ],
+  "solutions": 1,
+  "themes": [
+   "droits"
+  ],
+  "title": "Les rois ont pris l’air"
+ },
+ {
+  "id": "d14",
+  "level": "difficile",
+  "target": "r1bqk2r/pppp1ppp/2n2n2/2b1p3/2B1P3/5N2/PPPP1PPP/RNBQ1RK1 w kq - 0 1",
+  "plies": 8,
+  "solution": [
+   "e2e4",
+   "e7e5",
+   "g1f3",
+   "b8c6",
+   "f1c4",
+   "f8c5",
+   "e1g1",
+   "g8f6"
+  ],
+  "solutions": 36,
+  "themes": [
+   "roque"
+  ],
+  "title": "Petit roque"
+ },
+ {
+  "id": "d15",
+  "level": "difficile",
+  "target": "2kr1bnr/pppqpppp/2n5/3p1b2/3P1B2/2N5/PPPQPPPP/2KR1BNR w - - 0 1",
+  "plies": 10,
+  "solution": [
+   "d2d4",
+   "d7d5",
+   "b1c3",
+   "b8c6",
+   "c1f4",
+   "c8f5",
+   "d1d2",
+   "d8d7",
+   "e1c1",
+   "e8c8"
+  ],
+  "solutions": 16,
+  "themes": [
+   "roque"
+  ],
+  "title": "Le grand roque"
+ }
+]
