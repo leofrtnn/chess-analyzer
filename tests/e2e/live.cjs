@@ -15,7 +15,7 @@ const game = { url: 'https://www.chess.com/game/live/1', pgn: '1. f3 e5 2. g4 Qh
     const bad = [];
     page.on('pageerror', (e) => bad.push('pageerror: ' + e.message));
     page.on('console', (m) => { if (m.type() === 'error') bad.push('console: ' + m.text().slice(0, 200)); });
-    page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(BASE)) bad.push(`HTTP ${r.status()} ${r.url()}`); });
+    page.on('response', (r) => { if (r.status() >= 400 && r.url().startsWith(BASE)) bad.push(`HTTP ${r.status()} ${r.url()}`); if (r.url().includes('api.chess.com')) log(`[${view}] réponse api.chess.com ${r.status()} ${r.url().replace('https://api.chess.com/pub/player/', '')}`); });
     // 1. home, headers of the published page
     const res = await page.goto(BASE + '/', { waitUntil: 'networkidle' });
     const head = await page.evaluate(() => ({ csp: document.querySelector('meta[http-equiv="Content-Security-Policy"]')?.content ?? null, title: document.title, text: document.body.innerText }));
