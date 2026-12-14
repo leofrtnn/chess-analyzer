@@ -210,9 +210,16 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
       must(await page.evaluate(() => JSON.parse(localStorage.getItem('training|tester') || '[]').length) >= 1, 'attempt recorded');
     } else errors.push('CHECK no training exercise');
     await page.goto('http://localhost:5173/#/tester/compare');
-    await page.fill('input[aria-label="Pseudo à comparer"]', 'rival1');
-    await page.click('form button:has-text("Comparer")');
-    await page.waitForSelector('text=face à rival1'); await full('compare'); await overflow('compare');
+    // as many players as wanted: 1 vs 2 vs 3 vs 4, kept for the next visit, removable
+    await page.fill('input[aria-label="Pseudos à comparer"]', 'rival1, rival2 rival3');
+    await page.click('form button:has-text("Ajouter")');
+    await page.waitForFunction(() => document.querySelectorAll('[aria-label="Comparaison des joueurs"] thead th').length === 5, null, { timeout: 30000 }).catch(() => errors.push('CHECK four players compared'));
+    must(await page.locator('[data-player]').count() === 4, 'four players listed');
+    await full('compare'); await overflow('compare');
+    await page.click('button[aria-label="Retirer rival2"]');
+    must(await page.locator('[aria-label="Comparaison des joueurs"] thead th').count() === 4, 'a player can be removed');
+    await page.reload();
+    await page.waitForFunction(() => document.querySelectorAll('[data-player]').length === 3, null, { timeout: 30000 }).catch(() => errors.push('CHECK compared players kept after reload'));
     await page.click('[role=tab]:has-text("Mes périodes")'); await page.waitForSelector('text=Résultat');
     await page.goto('http://localhost:5173/#/tester/review'); await page.waitForSelector('svg[aria-label^="Courbe d’avantage"]', { state: 'attached', timeout: 120000 });
     await page.reload();
