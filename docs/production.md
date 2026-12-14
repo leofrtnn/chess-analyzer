@@ -13,14 +13,12 @@ Audit des workflows : `docs/workflows.md`.
 |---|---|---|---|---|
 | Site | application (React, Stockfish dans le navigateur) | GitHub Pages, domaine neuillechess.com | `pages.yml` à chaque push sur `main` | en production (version de `main`) |
 | Moteur | Stockfish 19 lite (GPL-3.0) servi par le site ; secours Stockfish 10 sur cdnjs | GitHub Pages | téléchargé au build (`npm run build`) | en production |
-| Base partagée d'analyses (ancienne) | `server-cf/` : Worker `neuillechess-api`, tables `shared`, `sync` | Cloudflare Workers + D1 `neuillechess` | **`pages.yml`, à chaque push sur `main`, si les secrets `CLOUDFLARE_API_TOKEN` et `CLOUDFLARE_ACCOUNT_ID` existent** | jamais déployée (secrets absents) |
+| Base partagée d'analyses (ancienne) | `server-cf/` : Worker `neuillechess-api`, tables `shared`, `sync` | Cloudflare Workers + D1 `neuillechess` | aucun workflow (étape retirée de `pages.yml`) ; script manuel seulement | jamais déployée |
 | Serveur de comptes | `server-account/` : sessions, profils associés, synchronisation | Worker `neuillechess-account` + D1 `neuillechess-accounts` + tâche planifiée toutes les 30 min | `account.yml`, manuel uniquement | jamais déployé |
 | Références par tranche Elo | collecte et agrégation | GitHub Actions + D1 `neuillechess` (tables `ref_*`) | `references.yml` : commit de `references/request.json` sur `refonte-resume`, ou manuel | pilotes jetables faits ; aucune référence validée |
 | API publique Chess.com | parties, profils | Chess.com | — | utilisée (lecture seule, sans compte) |
 
-Point d'attention : dès que `CLOUDFLARE_API_TOKEN` **et** `CLOUDFLARE_ACCOUNT_ID` existeront, la prochaine fusion dans
-`main` déploiera aussi l'ancienne base partagée. Si ce n'est pas voulu, ne pas créer `CLOUDFLARE_ACCOUNT_ID` (il est
-facultatif pour les autres services), ou retirer cette étape de `pages.yml` avant la fusion.
+La publication du site ne déploie plus jamais de Worker ni de base, quels que soient les secrets.
 
 ## 2. Configuration
 
@@ -39,7 +37,7 @@ https://neuillechess.com,https://www.neuillechess.com`.
 | Secret | Obligatoire | Utilisé par | Droits |
 |---|---|---|---|
 | `CLOUDFLARE_API_TOKEN` | oui | comptes, références (et base partagée) | Account › D1 › Edit ; Account › Workers Scripts › Edit (+ droits sur la zone DNS si le Worker est rattaché à api.neuillechess.com) |
-| `CLOUDFLARE_ACCOUNT_ID` | non (trouvé à partir du jeton) | base partagée (`pages.yml`), surcharge | — |
+| `CLOUDFLARE_ACCOUNT_ID` | non (trouvé à partir du jeton) | surcharge facultative (plus aucun effet sur la publication du site) | — |
 | `REFERENCE_SALT` | non (créé et gardé dans la base) | références | — |
 | `D1_DATABASE_ID` | non | références | — |
 
