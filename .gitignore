@@ -7,3 +7,5 @@ public/engine/
 .DS_Store
 *.log
 data/
+server-account/.dev.sqlite*
+server-account/wrangler.deploy.toml

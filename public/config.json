@@ -1,1 +1,4 @@
-{ "apiUrl": "" }
+{
+ "apiUrl": "",
+ "accountApi": ""
+}

@@ -12,6 +12,7 @@ import { ErrorBox, Loading, Progress } from './components/ui';
 import { PRIORITY, createScheduler, type Scheduler } from './engine/scheduler';
 import { createEngine } from './engine/stockfish';
 import { onExplore, type Focus } from './explore';
+import * as account from './account/client';
 import { LOCAL_OWNER } from './library/import';
 import { applyLite, liteChoice, type LiteChoice } from './lite';
 import { fingerprint } from './library/pgnfile';
@@ -34,6 +35,7 @@ const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Imp
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const Play = lazy(() => import('./pages/Play').then((m) => ({ default: m.Play })));
 const Global = lazy(() => import('./pages/Global').then((m) => ({ default: m.Global })));
+const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
 
 /** A function whose identity never changes but which always runs the latest code, so memoized pages do not redraw. */
 function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
@@ -128,6 +130,30 @@ export function App() {
     return added;
   };
 
+  const pullLinked = async (owner: string, id: number) => {
+    if (!account.hasSession() || !(await account.accountApi())) return;
+    try {
+      const links = (await account.me()).links;
+      if (!links.some((l) => l.username === owner.toLowerCase())) return;
+      const games = await account.pullGames(owner);
+      if (games.length && id === session.current) await register(owner, games, id);
+    } catch { /* the account server is optional: Chess.com is still read directly below */ }
+  };
+
+  // once per visit: a linked profile opens by itself, no username to type
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current || username || route) return;
+    opened.current = true;
+    if (!account.hasSession()) return;
+    void account.accountApi().then(async (url) => {
+      if (!url) return;
+      const links = (await account.me().catch(() => null))?.links ?? [];
+      const mine = links.find((l) => l.status === 'verified') ?? links[0];
+      if (mine && !location.hash.replace(/^#\/?/, '')) nav(mine.username);
+    });
+  }, [route]);
+
   useEffect(() => {
     const id = ++session.current;
     controller.current?.abort();
@@ -139,6 +165,8 @@ export function App() {
       if (id !== session.current) return;
       setRows(saved.rows); setResults(saved.results);
       if (local) return;
+      // a profile linked to a NeuilleChess account: the games the server synchronised arrive without any request to Chess.com
+      void pullLinked(username, id);
       const profile = await fetchProfile(username);
       const stats = await fetchStats(username);
       const archives = await fetchArchives(username);
@@ -394,6 +422,7 @@ export function App() {
       <Suspense fallback={<Loading label="Un instant…" />}>
         {route === '@play' ? <Play me={lastUser} scheduler={scheduler} />
           : route === '@settings' ? <Settings />
+          : route === '@account' ? <Account onOpen={(u) => nav(u)} />
           : route === '@analyze' ? <div className="mx-auto max-w-2xl"><LinkImport me={lastUser} busy={!!job} onImport={fromLinks} onOpen={(o, g) => nav(o, 'review', g.id)} /></div>
           : route === '@import' ? <Import defaultName={lastUser} busy={!!job} onAdd={fromImport} />
           : route === '@global' ? <Global username={lastUser} games={games} analyzed={analyzed} />

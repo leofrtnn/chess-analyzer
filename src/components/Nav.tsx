@@ -9,6 +9,7 @@ const P: Record<string, string> = {
   progress: 'M3 17l6-6 4 4 8-9M15 6h6v6', dashboard: 'M5 20V11M12 20V4M19 20v-6', compare: 'M7 4v16M17 4v16M3 8h8M13 16h8',
   training: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01', openings: 'M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1zM12 6v14',
   more: 'M5 12h.01M12 12h.01M19 12h.01', global: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c6 6 6 12 0 18M12 3c-6 6-6 12 0 18', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
+  account: 'M12 3a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 4-6 8-6s7 2 8 6',
 };
 export const Icon = ({ name, size = 20 }: { name: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d={P[name]} /></svg>
@@ -23,7 +24,7 @@ export function Nav({ items, current }: { items: NavItem[]; current: string }) {
     <a key={i.key} href={i.href} className="nav-item" aria-current={current === i.key ? 'page' : undefined} onClick={() => setMore(false)}><Icon name={i.key} /><span>{label}</span></a>
   );
   const bar = ['home', 'play', 'analyze', 'games'];
-  const extra = [{ key: 'global', label: 'Global', href: '#/@global' }, { key: 'settings', label: 'Réglages', href: '#/@settings' }];
+  const extra = [{ key: 'account', label: 'Mon compte', href: '#/@account' }, { key: 'global', label: 'Global', href: '#/@global' }, { key: 'settings', label: 'Réglages', href: '#/@settings' }];
   return (
     <>
       <nav className="side-nav" aria-label="Menu principal">
