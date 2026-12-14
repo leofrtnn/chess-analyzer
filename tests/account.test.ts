@@ -335,3 +335,35 @@ test('housekeeping removes expired sessions, codes and old rate windows', async 
   await s.svc.cleanup();
   for (const t of ['sessions', 'rate']) assert.equal((await s.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`))!.n, 0, t);
 });
+
+test('deleting an account keeps the public games of a profile another account still follows, and only those', async () => {
+  const s = await setup();
+  const v = await verifyFlow(s);
+  await v.verify();
+  await s.svc.sync('alice', 'test');
+  const other = await s.call('POST', '/api/account/follow', { username: 'alice' }, undefined, ORIGIN, '5.6.7.8');
+  const before = Number((await s.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM games`))!.n);
+  assert.equal((await s.call('DELETE', '/api/account', undefined, v.token)).status, 200);
+  assert.equal(Number((await s.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM games`))!.n), before, 'still followed by the other account');
+  const me = await s.call('GET', '/api/account/me', undefined, other.body.token);
+  assert.equal(me.body.links[0].status, 'followed', 'the other account never inherits the proof');
+  assert.equal(Number((await s.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM links WHERE verified = 1`))!.n), 0);
+  assert.equal((await s.call('DELETE', '/api/account', undefined, other.body.token)).status, 200);
+  for (const t of ['games', 'profiles', 'accounts', 'sessions', 'links']) assert.equal(Number((await s.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`))!.n), 0, t);
+});
+
+test('a large month is written in a few statements and stays deduplicated', async () => {
+  const s = await setup();
+  s.fake.months.alice['2026/12'] = Array.from({ length: 45 }, (_, i) => s.fake.g(`big${i}`, Date.UTC(2026, 11, 1 + (i % 10)) / 1000));
+  let statements = 0;
+  const run = s.db.run.bind(s.db);
+  s.db.run = (sql: string, ...p: unknown[]) => { if (/^INSERT INTO games/.test(sql)) statements++; return run(sql, ...p); };
+  const v = await verifyFlow(s); await v.verify();
+  const r = await s.svc.sync('alice', 'test');
+  assert.equal(r.error, null);
+  assert.equal(Number((await s.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM games WHERE game_id LIKE '%big%'`))!.n), 45);
+  assert.ok(statements <= 6, `${statements} insert statements`);
+  await s.db.run(`UPDATE months SET etag = NULL, complete = 0`);
+  await s.db.run(`UPDATE profiles SET archives_etag = NULL`);
+  assert.equal((await s.svc.sync('alice', 'test')).newGames, 0);
+});

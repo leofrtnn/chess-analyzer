@@ -287,11 +287,17 @@ export class AccountService {
         let added = 0;
         if (r.status === 200) {
           if (!Array.isArray(r.json.games)) throw new ApiError('Archive mensuelle illisible.', 'invalid');
+          const rows: (string | number)[][] = [];
           for (const g of r.json.games as RawArchiveGame[]) {
             if (!g || typeof g.url !== 'string' || !/^https:\/\/www\.chess\.com\//.test(g.url) || !Number.isFinite(g.end_time)) continue;
             const raw = JSON.stringify(slim(g));
             if (raw.length > 60_000) continue;
-            added += (await this.db.run(`INSERT INTO games (username, game_id, end_time, raw, added_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT(username, game_id) DO NOTHING`, username, g.url, g.end_time, raw, fetchedAt)).changes;
+            rows.push([username, g.url, g.end_time, raw, fetchedAt]);
+          }
+          // 20 games per statement (D1 accepts 100 bound values per query, and a free Worker 50 queries per run)
+          for (let i = 0; i < rows.length; i += 20) {
+            const chunk = rows.slice(i, i + 20);
+            added += (await this.db.run(`INSERT INTO games (username, game_id, end_time, raw, added_at) VALUES ${chunk.map(() => '(?, ?, ?, ?, ?)').join(', ')} ON CONFLICT(username, game_id) DO NOTHING`, ...chunk.flat())).changes;
           }
         }
         if (r.status !== 404) await this.db.run(`INSERT INTO months (username, month, etag, complete, fetched_at, games) VALUES (?, ?, ?, ?, ?, ?)

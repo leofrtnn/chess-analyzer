@@ -6,7 +6,7 @@
 
 Reproductible : `npx tsx scripts/fairplay/run.ts 300` (graines fixes). 300 joueurs simulés par ligne, 80 parties de
 80 demi-coups par joueur sauf mention contraire, forme du jour σ = 0,4 (logit) sauf mention contraire.
-Durée du calcul : 26 s.
+Durée du calcul : 31 s.
 
 Colonnes :
 - **Insuffisant** : part des joueurs pour lesquels la page affiche « données insuffisantes ».
