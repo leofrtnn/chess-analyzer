@@ -26,6 +26,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm install --no-audit --no-fund
       - run: npm run engine
+      # Only CLOUDFLARE_API_TOKEN is required; the others are optional overrides (see references/README.md)
       - name: Run the request
         env:
           REFERENCE_SALT: ${{ secrets.REFERENCE_SALT }}

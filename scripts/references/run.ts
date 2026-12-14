@@ -13,20 +13,24 @@ import { createProcessEngine } from '../../server/uci';
 import { RateLimitedClient } from './client';
 import { analyse, buildReference, collect, hasher, shuffle } from './pipeline';
 import { redactor, SECRET_NAMES } from './secrets';
+import { resolveD1 } from './cloudflare';
 import { acquireWaiting, d1Store, inspect, migrate, release, sqliteStore, type Store } from './store';
 
 const args = process.argv.slice(2);
 const opt = (name: string) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const out = opt('--out') ?? 'out';
 const engineFile = opt('--engine') ?? 'public/engine/stockfish-19-lite-single.js';
-const redact = redactor(process.env);
+// the salt may also come from the database: it joins the masked values as soon as it is read
+const hidden: string[] = [];
+const base = redactor(process.env);
+const redact = (t: string) => hidden.reduce((x, v) => x.split(v).join('***'), base(t));
 const LOCK_TTL = 10 * 60000;
 
 async function main() {
   await mkdir(out, { recursive: true });
   const logFile = join(out, 'journal.txt');
   const log = (m: string) => { const line = redact(`${new Date().toISOString()} ${m}`); console.log(line); void appendFile(logFile, line + '\n'); };
-  const request = JSON.parse(await readFile(opt('--request') ?? 'references/request.json', 'utf8')) as { mode: 'check' | 'pilot' | 'run'; config?: Record<string, unknown>; collect?: boolean; why?: string };
+  const request = JSON.parse(await readFile(opt('--request') ?? 'references/request.json', 'utf8')) as { mode: 'check' | 'pilot' | 'run'; config?: Record<string, unknown>; collect?: boolean; why?: string; createDatabase?: boolean };
   const cfg = { ...JSON.parse(await readFile('references/config.json', 'utf8')), ...(request.config ?? {}) };
   const mode = request.mode;
   const started = Date.now(), deadline = started + Number(cfg.budgetMinutes) * 60000;
@@ -44,7 +48,11 @@ async function main() {
   let store: Store | null = null, owner = '', beat: NodeJS.Timeout | undefined;
   try {
     const kind = mode === 'pilot' ? `sqlite:${join(out, 'pilot.db')}` : opt('--store') ?? 'd1';
-    store = kind === 'd1' ? d1Store(process.env) : sqliteStore(kind.slice(7));
+    if (kind === 'd1') {
+      const r = await resolveD1(process.env, { name: String(cfg.d1Name ?? 'neuillechess'), create: mode === 'check' || request.createDatabase === true, log });
+      summary.cloudflare = { tokenStatus: r.tokenStatus, databaseCreated: r.created };
+      store = d1Store({ ...process.env, CLOUDFLARE_ACCOUNT_ID: r.account, D1_DATABASE_ID: r.database });
+    } else store = sqliteStore(kind.slice(7));
     const t0 = Date.now();
     await store.all(`SELECT 1 AS ok`);
     summary.database = { kind: store.kind, reachableMs: Date.now() - t0 };
@@ -67,7 +75,7 @@ async function main() {
 
     if (mode !== 'check') {
       if (request.collect !== false) {
-        const salt = process.env.REFERENCE_SALT || (mode === 'pilot' ? randomBytes(24).toString('hex') : undefined);
+        const salt = process.env.REFERENCE_SALT || (mode === 'pilot' ? randomBytes(24).toString('hex') : await storedSalt(store));
         const base = hasher(salt);
         const hash = (u: string) => { seen.add(u.toLowerCase()); return base(u); };
         const client = new RateLimitedClient({ userAgent: cfg.userAgent, minIntervalMs: cfg.minIntervalMs, log });
@@ -116,7 +124,7 @@ async function main() {
     // last check: no username of this run and no secret in what is kept
     const journal = await readFile(logFile, 'utf8').catch(() => '');
     const leaks = leaked([...seen], journal + text);
-    const secretLeak = SECRET_NAMES.some((k) => { const v = process.env[k]; return !!v && v.length >= 8 && (journal + text).includes(v); });
+    const secretLeak = [...SECRET_NAMES.map((k) => process.env[k]), ...hidden].some((v) => !!v && v.length >= 8 && (journal + text).includes(v));
     log(`Contrôle des journaux : ${seen.size} pseudos vus en mémoire, ${leaks} retrouvé(s) dans le journal ou le résumé, secret retrouvé : ${secretLeak ? 'OUI' : 'non'}.`);
     if (leaks || secretLeak) process.exitCode = 1;
     await writeFile(join(out, 'resume.json'), text);
@@ -127,6 +135,17 @@ async function main() {
 export function leaked(names: string[], text: string) {
   const lower = text.toLowerCase();
   return names.filter((u) => u.length >= 3 && new RegExp(`(^|[^a-z0-9_-])${u.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}([^a-z0-9_-]|$)`).test(lower)).length;
+}
+
+/** Without a REFERENCE_SALT secret, the salt is drawn once and kept in the database, so that no person has to create it. */
+async function storedSalt(store: Store) {
+  const [row] = await store.all<{ value: string }>(`SELECT value FROM ref_meta WHERE key = 'salt'`);
+  if (row) { hidden.push(row.value); return row.value; }
+  const salt = randomBytes(32).toString('hex');
+  await store.run(`INSERT INTO ref_meta (key, value) VALUES ('salt', ?) ON CONFLICT(key) DO NOTHING`, [salt]);
+  const [kept] = await store.all<{ value: string }>(`SELECT value FROM ref_meta WHERE key = 'salt'`);
+  hidden.push(kept.value);
+  return kept.value;
 }
 
 async function counts(store: Store) {

@@ -338,3 +338,26 @@ test('logs: collection never writes a username; the final check finds them if th
   assert.equal(leaked(['alice', 'bob'], 'joueur alice retenu'), 1);
   assert.equal(leaked(['bob'], 'bobsleigh'), 0, 'whole words only');
 });
+
+test('Cloudflare: one token is enough; the account is found and the database created once', async () => {
+  const { resolveD1 } = await import('../scripts/references/cloudflare');
+  const calls: string[] = [];
+  let exists = false;
+  const f = (async (url: string, init?: RequestInit) => {
+    const u = String(url).replace('https://api.cloudflare.com/client/v4', '');
+    calls.push(`${init?.method ?? 'GET'} ${u}`);
+    assert.equal((init?.headers as Record<string, string>).Authorization, 'Bearer tok-0123456789');
+    const ok = (result: unknown) => new Response(JSON.stringify({ success: true, result }), { status: 200 });
+    if (u === '/user/tokens/verify') return ok({ status: 'active' });
+    if (u.startsWith('/accounts?')) return ok([{ id: 'abc123', name: 'mine' }]);
+    if (u.startsWith('/accounts/abc123/d1/database?')) return ok(exists ? [{ uuid: 'db-1', name: 'neuillechess' }] : []);
+    if (u === '/accounts/abc123/d1/database' && init?.method === 'POST') { exists = true; return ok({ uuid: 'db-1' }); }
+    return new Response(JSON.stringify({ success: false, errors: [{ code: 10000, message: 'Authentication error' }] }), { status: 403 });
+  }) as unknown as typeof fetch;
+  const first = await resolveD1({ CLOUDFLARE_API_TOKEN: 'tok-0123456789' }, { name: 'neuillechess', create: true }, f);
+  assert.deepEqual(first, { account: 'abc123', database: 'db-1', created: true, tokenStatus: 'active' });
+  const second = await resolveD1({ CLOUDFLARE_API_TOKEN: 'tok-0123456789' }, { name: 'neuillechess', create: true }, f);
+  assert.equal(second.created, false, 'found, not created twice');
+  await assert.rejects(resolveD1({}, { name: 'x', create: true }, f), /seule configuration/);
+  await assert.rejects(resolveD1({ CLOUDFLARE_API_TOKEN: 'tok-0123456789', CLOUDFLARE_ACCOUNT_ID: 'zzz' }, { name: 'n', create: false }, f), (e: Error) => /Authentication error/.test(e.message) && !e.message.includes('tok-0123456789'));
+});
