@@ -72,21 +72,28 @@ export function FairPlay({ username, analyzed }: { username: string; analyzed: A
               {f.data.used} partie(s) analysée(s) de la même façon{f.data.method ? ` (moteur ${f.data.method.replace('|', ', profondeur ')})` : ''}
               {f.data.period ? `, du ${day(f.data.period[0])} au ${day(f.data.period[1])}` : ''} · {f.data.informative} position(s) informative(s) · référence : {f.data.baselineMoves} coup(s) d’adversaires dans {f.data.baselineGames} partie(s).
             </p>
-            {(f.data.dropped.provisional > 0 || f.data.dropped.otherMethod > 0 || f.data.short > 0 || f.data.excludedRating > 0) && (
+            {(f.data.dropped.provisional > 0 || f.data.dropped.shallow > 0 || f.data.dropped.otherMethod > 0 || f.data.excludedRating > 0) && (
               <p className="mt-1 text-sm text-zinc-400">
-                Écartées : {[f.data.dropped.provisional && `${f.data.dropped.provisional} analyse(s) rapide(s) ou incomplète(s)`, f.data.dropped.otherMethod && `${f.data.dropped.otherMethod} analyse(s) faite(s) avec un autre moteur ou une autre profondeur`, f.data.short && `${f.data.short} partie(s) trop courte(s)`, f.data.excludedRating && `${f.data.excludedRating} partie(s) sans adversaire de niveau comparable (±150 points) pour la référence`].filter(Boolean).join(' ; ')}.
+                Écartées : {[f.data.dropped.provisional && `${f.data.dropped.provisional} analyse(s) rapide(s) ou incomplète(s)`, f.data.dropped.shallow && `${f.data.dropped.shallow} analyse(s) qui n’ont pas atteint leur profondeur (appareil trop lent)`, f.data.dropped.otherMethod && `${f.data.dropped.otherMethod} analyse(s) faite(s) avec un autre moteur ou une autre profondeur`, f.data.excludedRating && `${f.data.excludedRating} partie(s) sans adversaire de niveau comparable (±150 points), gardées pour le joueur mais pas pour la référence`].filter(Boolean).join(' ; ')}.
               </p>
             )}
+            <p className="mt-1 text-sm text-zinc-400">
+              {f.data.ratingGap !== null && `Classement du joueur ${f.data.ratingGap >= 0 ? 'supérieur' : 'inférieur'} de ${Math.abs(Math.round(f.data.ratingGap))} points en moyenne à celui de la référence. `}
+              {f.data.coverage.player !== null && f.data.coverage.baseline !== null && `Positions informatives après l’ouverture : ${Math.round(100 * f.data.coverage.player)} % des coups du joueur, ${Math.round(100 * f.data.coverage.baseline)} % pour la référence. `}
+              {f.data.designEffect !== null && `Les coups d’une même partie se ressemblent (effet de grappe ×${f.data.designEffect.toFixed(1).replace('.', ',')}) : les calculs prennent la partie pour unité.`}
+            </p>
             {(f.status === 'examiner' || f.status === 'fort') && <p className="mt-2 text-sm">Un examen humain consiste à rejouer les parties et positions signalées, en tenant compte des explications ordinaires listées sous chaque mesure. Aucune conclusion ne doit être tirée de cette page seule.</p>}
           </div>
           <ul className="space-y-3">{f.signals.map((s) => <SignalCard key={s.key} s={s} />)}</ul>
           <details className="card !p-4 text-sm text-zinc-300">
             <summary className="cursor-pointer font-bold">Comment lire cette page</summary>
             <ul className="ml-5 mt-2 list-disc space-y-1">
-              <li>Seules comptent les positions <b>informatives</b> : après les 8 premiers coups de chaque camp, ni gagnées ni perdues d’avance (chances de gain entre 10 et 90 %), avec une alternative connue.</li>
+              <li>Seules comptent les positions <b>informatives</b> : après les 8 premiers coups de chaque camp, ni gagnées ni perdues d’avance (chances de gain entre 10 et 90 %), avec une alternative connue. Une partie décidée très vite laisse peu de positions informatives : la mesure « parties rapidement décidées » regarde ce que ce filtre cache.</li>
+              <li>Les coups d’une même partie ne sont pas indépendants (forme du jour, type de position) : chaque calcul prend la <b>partie</b> pour unité, et les intervalles sont obtenus en rééchantillonnant des parties entières.</li>
               <li>La référence est faite des <b>adversaires des mêmes parties</b>, classés à 150 points au plus du joueur : même moteur, même profondeur, mêmes cadences, niveau proche.</li>
-              <li>Neuf mesures sont regardées ensemble ; pour limiter les fausses alertes, un écart n’est signalé qu’à partir de {String(Z_DEVIATION).replace('.', ',')} écarts-types, et « marqué » à partir de {String(Z_MARKED).replace('.', ',')}.</li>
-              <li>Les mesures de qualité des coups sont liées entre elles : elles ne comptent que pour un seul indice dans la lecture d’ensemble.</li>
+              <li>Dix mesures sont regardées ensemble ; pour limiter les fausses alertes, un écart n’est signalé qu’à partir de {String(Z_DEVIATION).replace('.', ',')} écarts-types, et « marqué » à partir de {String(Z_MARKED).replace('.', ',')}.</li>
+              <li>Les mesures de qualité des coups sont liées entre elles : elles ne comptent que pour un seul indice dans la lecture d’ensemble, et une seule d’entre elles ne suffit jamais à demander un examen.</li>
+              <li>Un joueur nettement plus fort que son classement (compte récent, retour de pause, progression rapide) ressort au-dessus de ses adversaires sur presque toutes les mesures : c’est l’explication ordinaire la plus fréquente.</li>
               <li>Ces seuils n’ont pas été calibrés sur des cas connus : ils servent à trier ce qui mérite un regard, pas à conclure.</li>
               <li>La comparaison au classement attend des références par tranche Elo validées par une personne.</li>
             </ul>

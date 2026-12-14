@@ -28,7 +28,7 @@ test('analyses made differently are never compared over time', () => {
   const quick = an(game(10), 'best', 'standard', 'quick');
   const g = comparableGroup([...early, ...late, quick]);
   assert.equal(g.key, 'E|standard');
-  assert.deepEqual(g.dropped, { provisional: 1, otherMethod: 6 });
+  assert.deepEqual(g.dropped, { provisional: 1, shallow: 0, otherMethod: 6 });
   const all = [...early, ...late, quick];
   const w = wrapped(all.map((a) => a.game), all, { key: 'all', label: 'Tout', from: 0, to: NOW });
   // depth-10 games full of mistakes must not make the depth-14 games look like progress

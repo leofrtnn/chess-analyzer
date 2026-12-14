@@ -74,7 +74,7 @@ function build(name, o, seed) {
       must(o.expect.includes(status), `${view} ${name}: status ${status}, expected ${o.expect}`);
       const text = await page.textContent('body');
       must(!/tricheur|triche détectée/i.test(text), `${name}: wording`);
-      must((await page.locator('[data-signal]').count()) === 9, `${name}: nine signals`);
+      must((await page.locator('[data-signal]').count()) === 10, `${name}: ten signals`);
       if (name === 'mixte') must(/autre moteur ou une autre profondeur/.test(text), 'mixed analyses reported as left out');
       if (name === 'fort') must(/sans adversaire de niveau comparable/.test(text), 'rating gap explained');
       if (name === 'synthetique') {

@@ -77,7 +77,7 @@ test('a very regular player (same quality every game) is not flagged', () => {
 
 test('few games or short games: data insufficient, not normal and not suspicious', () => {
   assert.equal(fairPlay(games({ n: 4, player: { top1: 0.9 }, seed: 6 })).status, 'insuffisant');
-  assert.equal(fairPlay(games({ n: 60, moves: 24, player: { top1: 0.9 }, seed: 7 })).status, 'insuffisant', 'only 4 moves each past the opening: short games are left out');
+  assert.equal(fairPlay(games({ n: 25, moves: 24, player: { top1: 0.5 }, seed: 7 })).status, 'insuffisant', 'only 4 moves each past the opening');
   assert.equal(fairPlay([]).status, 'insuffisant');
 });
 
@@ -118,7 +118,7 @@ test('different engines and depths are never mixed', () => {
   const c = games({ n: 10, player: { top1: 0.95 }, stage: 'quick', seed: 17 });
   const f = fairPlay([...a, ...b, ...c]);
   assert.equal(f.data.method, 'sf16|standard');
-  assert.deepEqual(f.data.dropped, { provisional: 10, otherMethod: 20 });
+  assert.deepEqual(f.data.dropped, { provisional: 10, shallow: 0, otherMethod: 20 });
   assert.equal(f.data.used, 50);
 });
 
@@ -151,4 +151,47 @@ test('SYNTHETIC engine-like player: several converging deviations, human review,
 test('the rating-level signal stays insufficient until references are validated', () => {
   const f = fairPlay(games({ n: 60, player: { top1: 0.5 }, seed: 23 }));
   assert.equal(levels(f).level, 'insuffisant');
+});
+
+import { bootstrap, clusterRatio, designEffect, zClusters } from '../src/stats/fairplay';
+import { player } from '../scripts/fairplay/sim';
+
+test('cluster statistics: games are the units', () => {
+  // two games identical inside, opposite between: the robust variance sees it, the naive one does not
+  const cs = [{ k: 10, n: 10 }, { k: 0, n: 10 }, { k: 10, n: 10 }, { k: 0, n: 10 }];
+  const r = clusterRatio(cs);
+  assert.equal(r.value, 0.5);
+  assert.ok(designEffect(cs)! > 5, 'moves of a game are all alike: a game counts as about one observation');
+  const ci = bootstrap(cs, 2000)!;
+  assert.ok(ci[0] <= 0.25 && ci[1] >= 0.75, 'interval by whole games is wide');
+  assert.equal(zClusters([{ k: 1, n: 2 }], [{ k: 1, n: 2 }]), null, 'one game: no variance');
+  assert.deepEqual(bootstrap(cs, 500), bootstrap(cs, 500), 'reproducible');
+});
+
+test('analyses that did not reach their depth are left out', () => {
+  const list = games({ n: 50, player: { top1: 0.5 }, seed: 30 });
+  for (const a of list.slice(0, 10)) (a.analysis as { reached?: number }).reached = 9; // labelled standard (14), stopped at 9
+  const f = fairPlay(list);
+  assert.equal(f.data.dropped.shallow, 10);
+  assert.equal(f.data.used, 40);
+});
+
+test('simulations (synthetic): few false alarms for ordinary players, controlled anomalies are seen', () => {
+  const run = (sc: Parameters<typeof player>[0], n: number, seed: number) => {
+    let flagged = 0;
+    for (let k = 0; k < n; k++) { const s = fairPlay(player(sc, seed + k), { resamples: 0 }).status; if (s === 'examiner' || s === 'fort') flagged++; }
+    return flagged / n;
+  };
+  for (const [sc, seed] of [[{ rating: 800 }, 100], [{ rating: 1500, sigmaGame: 0.9 }, 200], [{ rating: 2200, sigmaGame: 0 }, 300], [{ progress: 300 }, 400], [{ missingGap: 0.3, otherDepth: 0.3, provisional: 0.2 }, 500]] as const)
+    assert.ok(run(sc, 60, seed) <= 0.05, JSON.stringify(sc));
+  assert.ok(run({ assistedMoves: 0.25, clocks: true }, 30, 600) >= 0.9);
+  // a player decided fast and an underrated player both stand out: that is why every signal lists ordinary explanations
+  const f = fairPlay(player({ strength: 1900, rating: 1500 }, 700), { resamples: 0 });
+  assert.ok(f.signals.find((s) => s.key === 'cpl')!.alternatives.some((a) => /classement/.test(a)));
+});
+
+test('a game decided fast is not dropped: the decided signal looks at what exclusion hides', () => {
+  const f = fairPlay(player({ assistedGames: 0.5, clocks: true }, 800), { resamples: 0 });
+  assert.notEqual(f.signals.find((s) => s.key === 'decided')!.level, 'normal');
+  assert.notEqual(f.signals.find((s) => s.key === 'decided')!.level, 'insuffisant');
 });
