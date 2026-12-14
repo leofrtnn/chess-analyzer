@@ -2,8 +2,14 @@ name: Real engine check
 on:
   push: { branches: [main] }
   workflow_dispatch:
+    inputs:
+      live_url:
+        description: 'Optional: check the PUBLISHED site at this address instead of a local build (changes nothing)'
+        required: false
+        default: ''
 jobs:
   smoke:
+    if: ${{ !inputs.live_url }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -20,3 +26,18 @@ jobs:
           node tests/e2e/smoke.cjs
       - name: Chess.com public API reachability (informative)
         run: curl -sS -o /dev/null -w "Chess.com API HTTP %{http_code}\n" -A "NeuilleChess CI" https://api.chess.com/pub/player/hikaru || true
+  live:
+    # read-only check of the published site: real Stockfish, routes, resources, errors, desktop and mobile
+    if: ${{ inputs.live_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-save playwright@1
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/e2e/live.cjs
+        env: { LIVE_URL: '${{ inputs.live_url }}' }
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: live-shots, path: live-shots }
