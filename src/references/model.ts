@@ -79,7 +79,8 @@ export function anomaly(f: SideFacts, engine: string, depth: number): string | n
   if (f.engine !== engine || f.depth !== depth) return 'autre moteur ou profondeur';
   if (f.moves * 2 < THRESHOLDS.minPlies) return 'partie trop courte';
   if (f.accuracy === null || f.accuracy < 0 || f.accuracy > 100 || !Number.isFinite(f.accuracy)) return 'précision invalide';
-  if (!(f.rating > 100 && f.rating < 3500) || !(f.opponentRating > 100 && f.opponentRating < 3500)) return 'classement anormal';
+  // 100 is Chess.com's floor: a real rating, not an anomaly
+  if (!(f.rating >= 100 && f.rating < 3500) || !(f.opponentRating >= 100 && f.opponentRating < 3500)) return 'classement anormal';
   if (f.cpLoss !== null && (f.cpLoss < 0 || f.cpLoss > 2000)) return 'perte anormale';
   return null;
 }

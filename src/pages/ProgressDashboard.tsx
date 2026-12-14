@@ -56,7 +56,7 @@ const Section = ({ id, title, aside, children }: { id: string; title: string; as
 
 /* ---------- rating ---------- */
 
-function RatingChart({ h, from, to, onPoint }: { h: RatingHistory; from: number; to: number; onPoint: (id: string) => void }) {
+function RatingChart({ h, from, to, onPoint, analysed }: { h: RatingHistory; from: number; to: number; onPoint: (id: string) => void; analysed: Set<string> }) {
   const [ref, W] = useWidth<HTMLDivElement>(), H = 280, L = 44, R = 12, T = 12, B = 26;
   const tip = useRef<HTMLDivElement | null>(null);
   const [hover, setHover] = useState<number | null>(null);
@@ -96,7 +96,7 @@ function RatingChart({ h, from, to, onPoint }: { h: RatingHistory; from: number;
           <b className="block text-sm">{p.rating}{p.before !== undefined && <span className={p.rating >= p.before ? 'text-mint' : 'text-rose-300'}> ({signed(p.rating - p.before)})</span>}</b>
           <span className="block text-zinc-300">{day(p.time)} · {RESULT[p.result]}</span>
           <span className="block text-zinc-400">contre {p.opponent} ({p.opponentRating})</span>
-          <span className="block text-electric">Touchez ou cliquez pour ouvrir la partie</span>
+          <span className="block text-electric">{analysed.has(p.id) ? 'Touchez ou cliquez pour ouvrir le bilan' : 'Pas encore analysée : touchez pour la retrouver'}</span>
         </div>
       )}
     </div>
@@ -250,9 +250,9 @@ function Others({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating: n
         <div className="border-l-2 border-edge pl-3"><b className="block">Références par tranche Elo</b><span className="text-xs text-zinc-400">Échantillon de parties publiques Chess.com analysées par NeuilleChess. Ce n’est pas une moyenne mondiale.</span></div>
       </div>
       <p className="text-xs text-zinc-500"><b className="text-zinc-400">Moyenne mondiale</b> : non disponible, aucune source publique ne donne ces mesures avec ce moteur et cette méthode.</p>
-      <Reference analyzed={analyzed} rating={rating} cadence={cadence} />
+      <h3 className="font-display text-lg">Moi face à mes adversaires</h3>
       {!opp ? <p className="text-sm text-zinc-500">Analysez au moins {MIN_COMPARE} parties pour comparer votre jeu à celui de vos adversaires.</p> : (
-        <ul className="divide-y divide-edge/60" aria-label="Moi face à mes adversaires">
+        <ul className="-mt-4 divide-y divide-edge/60" aria-label="Moi face à mes adversaires">
           <Versus label="Précision" me={opp.me.accuracy} other={opp.them.accuracy} unit=" %" higher scale={100} n={`${opp.games} parties`} />
           {shared && <Versus label="Précision (base de ma tranche)" me={opp.me.accuracy} other={shared.accuracy} unit=" %" higher scale={100} n={`base commune, ${shared.games} parties-joueur`} />}
           <Versus label="Erreurs et gaffes / partie" me={opp.me.errors} other={opp.them.errors} unit="" higher={false} scale={Math.max(4, (opp.me.errors ?? 0) * 1.4, (opp.them.errors ?? 0) * 1.4)} n={`${opp.games} parties`} />
@@ -264,7 +264,8 @@ function Others({ analyzed, rating, cadence }: { analyzed: Analyzed[]; rating: n
           {opp.cadences.map((c) => <Versus key={c.cadence} label={`Précision en ${(CADENCE_FR[c.cadence] ?? c.cadence).toLowerCase()}`} me={c.me} other={c.them} unit=" %" higher scale={100} n={c.me === null ? `${c.n} parties : il en faut ${MIN_COMPARE}` : `${c.n} parties`} />)}
         </ul>
       )}
-      <p className="text-xs text-zinc-500">Point : toi. Trait gris : la référence. Vert : mieux que la référence, rouge : moins bien. Les adversaires ne sont pas « la moyenne mondiale » : ce sont les joueurs que Chess.com t’a opposés, de niveau proche.</p>
+      <p className="text-xs text-zinc-500">Point : toi. Trait gris : la moyenne de tes adversaires. Vert : mieux que la référence, rouge : moins bien. Les adversaires ne sont pas « la moyenne mondiale » : ce sont les joueurs que Chess.com t’a opposés, de niveau proche.</p>
+      <Reference analyzed={analyzed} rating={rating} cadence={cadence} />
     </div>
   );
 }
@@ -351,6 +352,9 @@ export const ProgressDashboard = memo(function ProgressDashboard({ sel, period, 
   const trendOf = (k: PerfKey) => tr.find((t) => t.key === k);
   const pick = (title: string) => (p: BucketPoint) => explore({ title: `${title} · ${p.label}`, ids: p.ids });
   const chess = stats[`chess_${rc}`];
+  // an analysed game opens its review; another one is shown alone in the games list, ready to be analysed
+  const analysedIds = useMemo(() => new Set(sel.analyzed.map((a) => a.game.id)), [sel.analyzed]);
+  const openGame = (id: string) => (analysedIds.has(id) ? onOpen(id) : explore({ title: `Partie du ${day(sel.games.find((g) => g.id === id)?.endTime ?? 0)}`, ids: [id] }));
   const groups = (key: 'color' | 'timeClass') => [...new Set(sel.games.map((g) => g[key]))].map((k) => {
     const gs = sel.games.filter((g) => g[key] === k), an = sel.analyzed.filter((a) => a.game[key] === k), p = performance(gs, an);
     return { k, label: key === 'color' ? (k === 'w' ? 'Blancs' : 'Noirs') : CADENCE_FR[k] ?? k, gs, p };
@@ -387,11 +391,11 @@ export const ProgressDashboard = memo(function ProgressDashboard({ sel, period, 
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 self-start lg:grid-cols-1">
               <div><dt className="text-xs text-zinc-500">Après la dernière partie chargée</dt><dd className="font-display text-4xl tabular-nums">{history.last}</dd></div>
               <div><dt className="text-xs text-zinc-500">Sur la période</dt><dd className={`font-display text-2xl tabular-nums ${history.change === null ? '' : history.change >= 0 ? 'text-mint' : 'text-rose-300'}`}>{history.change === null ? '—' : signed(history.change)}</dd></div>
-              <div><dt className="text-xs text-zinc-500">Meilleur de la période</dt><dd className="tabular-nums"><button className="cursor-pointer underline decoration-edge underline-offset-4" onClick={() => onOpen(history.best!.id)}>{history.best!.rating}</button> <span className="text-xs text-zinc-500">{short(history.best!.time)}</span></dd></div>
+              <div><dt className="text-xs text-zinc-500">Meilleur de la période</dt><dd className="tabular-nums"><button className="cursor-pointer underline decoration-edge underline-offset-4" onClick={() => openGame(history.best!.id)}>{history.best!.rating}</button> <span className="text-xs text-zinc-500">{short(history.best!.time)}</span></dd></div>
               <div><dt className="text-xs text-zinc-500">Record Chess.com</dt><dd className="tabular-nums">{chess?.best?.rating ?? '—'} <span className="text-xs text-zinc-500">actuel : {chess?.last?.rating ?? '—'}</span></dd></div>
             </dl>
             <div className="min-w-0">
-              {history.points.length < 2 ? <p className="text-sm text-zinc-500">Une seule partie classée : pas de courbe.</p> : <RatingChart h={history} from={sel.from ?? history.points[0].time} to={sel.to} onPoint={(id) => onOpen(id)} />}
+              {history.points.length < 2 ? <p className="text-sm text-zinc-500">Une seule partie classée : pas de courbe.</p> : <RatingChart h={history} from={sel.from ?? history.points[0].time} to={sel.to} onPoint={openGame} analysed={analysedIds} />}
               <p className="mt-1 text-xs text-zinc-500">Escalier : le classement ne change qu’à chaque partie. Points verts, gris, rouges : victoire, nulle, défaite. Pointillés dorés : meilleur classement de la période. Zones hachurées : aucune partie jouée ou chargée.</p>
             </div>
           </div>

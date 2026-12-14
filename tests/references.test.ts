@@ -149,6 +149,7 @@ test('missing and abnormal data are excluded with a reason', () => {
   assert.equal(anomaly(fact({ accuracy: 140 }), 'E', 14), 'précision invalide');
   assert.equal(anomaly(fact({ moves: 3 }), 'E', 14), 'partie trop courte');
   assert.equal(anomaly(fact({ rating: 0 }), 'E', 14), 'classement anormal');
+  assert.equal(anomaly(fact({ rating: 100, opponentRating: 100 }), 'E', 14), null, 'the Chess.com floor is a real rating');
   assert.equal(anomaly(fact({ cpLoss: -5 }), 'E', 14), 'perte anormale');
   assert.equal(anomaly(fact({}), 'E', 14), null);
   const r = toRow({ ...raw(), white: { username: 'a', rating: 0, result: 'win' } }, hasher(KEY));

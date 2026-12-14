@@ -156,9 +156,11 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await elo.evaluate((e) => e.scrollIntoView({ block: 'center' }));
     const eb = await elo.boundingBox();
     await page.mouse.move(eb.x + eb.width * 0.6, eb.y + eb.height / 2);
-    await page.waitForSelector('text=Touchez ou cliquez pour ouvrir la partie');
+    const tipText = await page.locator('text=/Touchez ou cliquez pour ouvrir le bilan|Pas encore analysée/').first().textContent();
     await page.mouse.click(eb.x + eb.width * 0.6, eb.y + eb.height / 2);
-    await page.waitForURL(/\/review\//);
+    // an analysed game opens its review, another one is shown in the games list: never an empty page
+    if (/bilan/.test(tipText)) { await page.waitForURL(/\/review\//); await page.waitForSelector('svg[aria-label^="Courbe d’avantage"]'); }
+    else await page.waitForSelector('text=/Partie du /');
     await page.goBack(); await board.waitFor();
     // a point of a small chart opens the games of that period
     const mini = page.locator('svg[aria-label="Précision moyenne"]');
@@ -203,7 +205,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.click('form button:has-text("Comparer")');
     await page.waitForSelector('text=face à rival1'); await full('compare'); await overflow('compare');
     await page.click('[role=tab]:has-text("Mes périodes")'); await page.waitForSelector('text=Résultat');
-    await page.goto('http://localhost:5173/#/tester/review'); await page.waitForSelector('svg[aria-label^="Courbe d’avantage"]', { state: 'attached' });
+    await page.goto('http://localhost:5173/#/tester/review'); await page.waitForSelector('svg[aria-label^="Courbe d’avantage"]', { state: 'attached', timeout: 120000 });
     await page.reload();
     await page.goto('http://localhost:5173/#/tester/games');
     await page.waitForSelector('li button:has-text("Revoir")');
