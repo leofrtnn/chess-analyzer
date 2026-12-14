@@ -16,7 +16,10 @@ test('a complete, compatible analysis is never redone; deeper modes deepen shall
   assert.equal(complete(A({ depth: 'fast', reached: 10 }), 'standard'), false, 'fast analysis, standard campaign');
   assert.equal(complete(A({ depth: 'fast', reached: 10 }), 'fast'), true);
   assert.equal(complete(A({ depth: 'deep', reached: 18 }), 'standard'), true, 'deeper than asked');
-  assert.equal(complete(A({ stage: 'quick' }), 'fast'), false, 'a provisional pass is not an analysis');
+  assert.equal(complete(A({ stage: 'partial', depth: 'fast', reached: 10 }), 'fast'), false, 'a pass in progress is not an analysis');
+  // the fast mode ends on the quick pass: it must count as done, or the campaign analyses the same game forever
+  assert.equal(complete(A({ stage: 'quick', depth: 'fast', reached: 10 }), 'fast'), true, 'fast campaign, fast result');
+  assert.equal(complete(A({ stage: 'quick', depth: 'fast', reached: 10 }), 'standard'), false, 'standard campaign deepens it');
   assert.equal(complete(undefined, 'fast'), false);
 });
 

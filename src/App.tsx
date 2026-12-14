@@ -280,7 +280,8 @@ export function App() {
       }, { signal, priority });
       await saveResult(row.fp, final);
       if (id !== session.current) return final;
-      store(row.fp, final);
+      // the final result is stored at once (not batched): the campaign must see the game as done before picking the next
+      keep(row.fp, final);
       const status: Status = final.stage === 'quick' ? 'quick' : 'done';
       mark(row.id, status); await setStatus(row, status);
       if (game.source !== 'pgn') void publishAnalysis(game.pgn, final);
@@ -363,7 +364,7 @@ export function App() {
       active.set(row.id, abort);
       syncRunning();
       void run(row.game, row, mode, abort.signal, PRIORITY.background, (_a, p) => setLive((old) => new Map(old).set(row.id, p)))
-        .then((a) => { if (a && !isProvisional(a)) recordSpeed(mode, Date.now() - t0); })
+        .then((a) => { if (a && a.stage !== 'partial') recordSpeed(mode, Date.now() - t0); })
         .catch(() => undefined)
         .finally(() => {
           setLive((old) => { const next = new Map(old); next.delete(row.id); return next; });
