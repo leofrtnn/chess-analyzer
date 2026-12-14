@@ -35,6 +35,7 @@ const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Imp
 const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
 const Play = lazy(() => import('./pages/Play').then((m) => ({ default: m.Play })));
 const Global = lazy(() => import('./pages/Global').then((m) => ({ default: m.Global })));
+const Wrapped = lazy(() => import('./pages/Wrapped').then((m) => ({ default: m.Wrapped })));
 const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
 
 /** A function whose identity never changes but which always runs the latest code, so memoized pages do not redraw. */
@@ -393,6 +394,7 @@ export function App() {
     { key: 'compare', label: 'Comparer', href: to('compare') },
     { key: 'training', label: 'Entraînement', href: to('training') },
     { key: 'openings', label: 'Ouvertures', href: to('openings') },
+    { key: 'wrapped', label: 'Wrapped', href: to('wrapped') },
   ];
   const where = route === '@analyze' || route === '@import' ? 'analyze' : route.startsWith('@') && !local ? route.slice(1) : !username ? 'home' : tab === 'review' ? 'games' : tab;
 
@@ -437,6 +439,7 @@ export function App() {
                   : (tab === 'dashboard' || tab === 'progress' || tab === 'openings') && player ? <Profile section={tab} username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} loading={loading} sync={sync} onNeed={onNeed} onOpen={onOpen} />
                     : tab === 'compare' && player ? <Compare username={username} games={games} analyzed={analyzed} busy={!!job} version={results.size} onAnalyze={onCompare} />
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />
+                      : tab === 'wrapped' ? <Wrapped games={games} analyzed={analyzed} username={username} onOpen={onOpen} />
                         : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={months} loading={loading} busy={!!job} statuses={statuses} background={background} onBackground={onBackground} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} onRemove={onRemove} owner={username} />}
       </Suspense>
       <Neuille />

@@ -20,6 +20,7 @@ import { PHASES, accuracy, aggregate, fmt, groupBy, mean, openings, playerMoves,
 import { stdev, style } from '../stats/style';
 import { weaknesses } from '../stats/weaknesses';
 import { date } from './Games';
+import { archetypes } from '../stats/archetypes';
 import { Chips, ProgressDashboard } from './ProgressDashboard';
 import { select as selectProgress, type ColorFilter } from '../stats/progress';
 
@@ -120,6 +121,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
     const prevGames = period === 'all' ? [] : within(allGames.filter(byCadence), (g) => g.endTime, 2 * Number(period), Number(period));
     return { games, analyzed, previous, prevGames, a: aggregate(analyzed), r: record(games), ops: openings(games, analyzed), tips: coach(games, analyzed), weak: weaknesses(analyzed), style: style(analyzed) };
   }, [allGames, allAnalyzed, period, cadence, color]);
+  const archetypeList = useMemo(() => (tab === 'style' ? archetypes(v.analyzed) : []), [tab, v]);
   const progressSel = useMemo(() => (section === 'progress' ? selectProgress(allGames, allAnalyzed, { period, cadence, color }) : null), [section, allGames, allAnalyzed, period, cadence, color]);
   const { games, analyzed, previous, prevGames, a, r, ops, tips, weak } = v;
 
@@ -243,10 +245,14 @@ export const Profile = memo(function Profile({ section, username, profile, stats
 
       {tab === 'style' && (
         <div className="grid gap-4 lg:grid-cols-2">
-          <Card title="What kind of chess player are you?">
+          <Card title="Tes archétypes" note="Chaque archétype repose sur des indicateurs mesurés, des seuils et un nombre minimal de parties.">
             <Radar axes={v.style.dims.map((d) => ({ label: d.label, value: d.score }))} />
-            {v.style.profiles.length ? v.style.profiles.map((p) => <ChessCoach key={p.name} mood="proud" title={p.name} text={p.why} />)
-              : <Empty>{v.style.known < 3 ? 'Pas assez de données pour définir ton style. Analyse au moins 10 parties.' : 'Ton profil est équilibré : aucun trait ne ressort nettement.'}</Empty>}
+            {(() => {
+              const got = archetypeList.filter((a) => a.status === 'oui');
+              return got.length ? <ul className="mt-3 space-y-3">{got.map((a) => <li key={a.key}><b className="text-gold">{a.title}</b> <span className="text-xs text-zinc-400">confiance {a.confidence}</span><p className="text-sm text-zinc-300">{a.why}</p></li>)}</ul>
+                : <Empty>{archetypeList.every((a) => a.status === 'insuffisant') ? 'Données insuffisantes pour attribuer un archétype.' : 'Aucun archétype n’atteint ses seuils : ton jeu ne penche pas nettement d’un côté.'}</Empty>;
+            })()}
+            <a className="mt-3 inline-block text-sm text-electric underline" href={`#/${encodeURIComponent(username)}/wrapped`}>Détails, seuils et exemples dans ton Wrapped</a>
           </Card>
           <Card title="Les six traits" note="Ce sont des indicateurs calculés par NeuilleChess, pas une mesure officielle ni une analyse psychologique.">
             <ul className="space-y-4">{v.style.dims.map((d) => (

@@ -10,6 +10,7 @@ const P: Record<string, string> = {
   training: 'M12 3a9 9 0 100 18 9 9 0 000-18zM12 8a4 4 0 100 8 4 4 0 000-8zM12 12h.01', openings: 'M12 6c-2-2-5-2-9-1v14c4-1 7-1 9 1 2-2 5-2 9-1V5c-4-1-7-1-9 1zM12 6v14',
   more: 'M5 12h.01M12 12h.01M19 12h.01', global: 'M12 3a9 9 0 100 18 9 9 0 000-18zM3 12h18M12 3c6 6 6 12 0 18M12 3c-6 6-6 12 0 18', settings: 'M4 7h10M18 7h2M4 17h2M10 17h10M16 5v4M8 15v4',
   account: 'M12 3a4 4 0 100 8 4 4 0 000-8zM4 21c1-4 4-6 8-6s7 2 8 6',
+  wrapped: 'M4 9h16v11H4zM2 6h20v3H2zM12 6v14M12 6c-2-4-6-3-5 0M12 6c2-4 6-3 5 0',
 };
 export const Icon = ({ name, size = 20 }: { name: string; size?: number }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" className="shrink-0"><path d={P[name]} /></svg>
