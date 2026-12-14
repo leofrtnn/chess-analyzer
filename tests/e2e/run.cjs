@@ -12,7 +12,10 @@ const withClocks = (p) => { let t = [180, 180], i = 0; return p.replace(/(\d+\. 
 const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
   const meWhite = i % 2 === 0;
   const res = p.endsWith('1/2-1/2') ? ['agreed', 'agreed'] : p.endsWith('1-0') ? ['win', 'checkmated'] : ['checkmated', 'win'];
-  return { url: 'https://www.chess.com/game/live/' + i, pgn: withClocks(p), time_control: '180', time_class: 'blitz', end_time: now - (i + 1) * 86400, rated: true, rules: 'chess',
+  // headers as Chess.com writes them: they make each game distinct (the site counts one game per fingerprint)
+  const day = new Date((now - (i + 1) * 86400) * 1000).toISOString().slice(0, 10).replace(/-/g, '.');
+  const head = `[White "${meWhite ? 'tester' : 'rival' + i}"]\n[Black "${meWhite ? 'rival' + i : 'tester'}"]\n[UTCDate "${day}"]\n[Result "${p.split(' ').at(-1)}"]\n\n`;
+  return { url: 'https://www.chess.com/game/live/' + i, pgn: head + withClocks(p), time_control: '180', time_class: 'blitz', end_time: now - (i + 1) * 86400, rated: true, rules: 'chess',
     eco: 'https://www.chess.com/openings/' + ['Philidor-Defense', 'Bishops-Opening', 'Barnes-Opening', 'Queens-Gambit-Declined'][i % 4],
     white: { username: meWhite ? 'tester' : 'rival' + i, rating: 1200 + i * 7, result: res[0] }, black: { username: meWhite ? 'rival' + i : 'tester', rating: 1190, result: res[1] } };
 });
@@ -131,7 +134,11 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await full('review'); await overflow('review');
     if (name === 'mobile') { await page.click('[role=tab]:has-text("Résumé")'); await full('review-summary'); await overflow('summary'); await page.click('[role=tab]:has-text("Coups")'); }
     await page.click('button:has-text("Revoir mes erreurs")');
+    // the former dashboard address leads to the player profile; detailed statistics stay one click away
     await page.goto('http://localhost:5173/#/tester/dashboard');
+    await page.waitForFunction(() => location.hash === '#/tester/profile');
+    await page.waitForSelector('h2:has-text("Mon style")'); await full('profile'); await overflow('profile');
+    await page.goto('http://localhost:5173/#/tester/stats');
     await page.waitForSelector('text=Neuille connaît ton jeu'); await full('dashboard'); await overflow('dashboard');
     await page.goto('http://localhost:5173/#/tester/progress');
     // the dashboard: answer first, shared filters, every figure leads to games
@@ -180,9 +187,11 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     must(await page.locator('b:text-is("Moyenne mondiale")').count() === 1 && await page.locator('text=/non disponible, aucune source publique/').count() === 1, 'no invented world average');
     // no reference file is published on this branch: the comparison must say "données insuffisantes"
     await page.waitForSelector('[data-testid=reference-status]:has-text("données insuffisantes")');
-    // the mock has 4 distinct analysed games: under the minimum, the comparison must say so instead of showing figures
+    // the comparison shows figures or says why not
     must(await page.locator('text=Analysez au moins 5 parties pour comparer').count() === 1 || await page.locator('[aria-label="Moi face à mes adversaires"]').count() === 1, 'comparison or honest message');
-    must(await page.locator('text=/Il faut au moins 5 parties analysées dans la sélection/').count() === 1, 'no findings under the minimum');
+    // 10 distinct analysed games: above the minimum of 5, the section gives findings or says that nothing is clear
+    must(await page.locator('text=/Il faut au moins 5 parties analysées dans la sélection/').count() === 0, 'enough games for findings');
+    must(await page.locator('text=/Ce qui marche|Aucun écart assez net/').count() >= 1, 'findings or an honest message');
     await page.click('[role=tab]:has-text("Courbes")');
     const keys = await page.locator('select[aria-label="Graphique"] option').evaluateAll((o) => o.map((x) => x.value));
     must(keys.length >= 18, 'at least 18 charts, got ' + keys.length);
@@ -239,7 +248,8 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.locator('#board [data-square="a8"] rect').first().click();
     await page.click('button[aria-label="Cavalier"]');
     await page.waitForSelector('button:has-text("a8=C")');
-    await page.goto('http://localhost:5173/#/@global'); await page.waitForSelector('text=Pas encore disponible'); await shot('global');
+    // the global page (never activated) is gone: its address leads home
+    await page.goto('http://localhost:5173/#/@global'); await page.waitForFunction(() => location.hash === '#/'); await shot('home-after-global');
     console.log(name, errors.length ? errors : 'OK');
     await page.close();
   }

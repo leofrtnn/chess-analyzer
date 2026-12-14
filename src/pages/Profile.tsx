@@ -252,7 +252,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
               return got.length ? <ul className="mt-3 space-y-3">{got.map((a) => <li key={a.key}><b className="text-gold">{a.title}</b> <span className="text-xs text-zinc-400">confiance {a.confidence}</span><p className="text-sm text-zinc-300">{a.why}</p></li>)}</ul>
                 : <Empty>{archetypeList.every((a) => a.status === 'insuffisant') ? 'Données insuffisantes pour attribuer un archétype.' : 'Aucun archétype n’atteint ses seuils : ton jeu ne penche pas nettement d’un côté.'}</Empty>;
             })()}
-            <a className="mt-3 inline-block text-sm text-electric underline" href={`#/${encodeURIComponent(username)}/wrapped`}>Détails, seuils et exemples dans ton Wrapped</a>
+            <a className="mt-3 inline-block text-sm text-electric underline" href={`#/${encodeURIComponent(username)}/profile`}>Détails, seuils et exemples dans ton profil de joueur</a>
           </Card>
           <Card title="Les six traits" note="Ce sont des indicateurs calculés par NeuilleChess, pas une mesure officielle ni une analyse psychologique.">
             <ul className="space-y-4">{v.style.dims.map((d) => (

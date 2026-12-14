@@ -91,8 +91,9 @@ const results = games.slice(-ANALYSED).map((g) => {
     const counters = await page.evaluate(() => document.body.innerText.match(/\d+\/\d+ (analysées|mois chargés)/g));
     report.push({ view, route: `(chargement des 12 mois : ${counters})`, ms: allMs, errors: [...errors] });
     const id = games.at(-1).url;
-    const routes = ['#/', '#/@retro', `#/@retro/${'f01'}`, '#/@play', '#/@analyze', '#/@import', '#/@settings', '#/@account', '#/@global', '#/auditeur/games', '#/auditeur/progress', '#/auditeur/dashboard', '#/auditeur/compare',
-      '#/auditeur/training', '#/auditeur/openings', '#/auditeur/wrapped', '#/auditeur/fairplay', `#/auditeur/review/${encodeURIComponent(id)}/0`, '#/auditeur/nimportequoi', '#/@inconnu', '#/inconnu/games'];
+    const routes = ['#/', '#/@retro', '#/@retro/f01', '#/@import', '#/@account', '#/@settings', '#/auditeur/profile', '#/auditeur/analyze', '#/auditeur/games', '#/auditeur/stats',
+      '#/auditeur/progress', '#/auditeur/openings', '#/auditeur/compare', '#/auditeur/training', '#/auditeur/fairplay', `#/auditeur/review/${encodeURIComponent(id)}/0`,
+      '#/auditeur/nimportequoi', '#/@inconnu', '#/inconnu/games', '#/auditeur/wrapped', '#/@play', '#/@global'];
     const links = new Set();
     for (const route of routes) {
       errors = [];
