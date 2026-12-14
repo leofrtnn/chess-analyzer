@@ -1,5 +1,5 @@
 {
   "mode": "check",
   "why": "Contrôle avant toute collecte : secrets, accès à D1, schéma, persistance. Rien n'est collecté.",
-  "request": 1
+  "request": 2
 }
