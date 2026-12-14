@@ -10,7 +10,7 @@ import { PlayerBar } from '../components/Players';
 import { ask, onCommand, publish } from '../neuille/bus';
 import { toSquares } from '../neuille/tools';
 import { ErrorReview, toReview } from '../components/ErrorReview';
-import { GameSummary } from '../components/GameSummary';
+import { GameReport } from '../components/GameReport';
 import { notesFor } from '../components/annotations';
 import { fromSan, fromUci, lineToSan, makeMove, parseFen, toFen, toSan, toUci, type Move } from '../chess/chess';
 import { Board, type Arrow } from '../components/Board';
@@ -27,7 +27,7 @@ import { date } from './Games';
 
 const DEPTH_FR: Record<DepthKey, string> = { fast: 'Rapide', standard: 'Standard', deep: 'Profonde' };
 type Level = 'simple' | 'strategic' | 'expert';
-const MOMENT_COLOR: Record<Moment['kind'], string> = { turn: '#a78bfa', worst: '#f43f5e', missed: '#fbab3c', swing: '#60a5fa', conversion: '#22c55e', mate: '#f472b6' };
+const MOMENT_COLOR: Record<Moment['kind'], string> = { turn: '#a78bfa', worst: '#f43f5e', missed: '#fbab3c', swing: '#60a5fa', conversion: '#22c55e', mate: '#f472b6', lost: '#fb7185' };
 
 /** Positions reached by following a SAN line from `fen`. */
 function walk(fen: string, sans: string[]) {
@@ -178,6 +178,14 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
   };
   const show = (sans: string[]) => { if (move && sans.length) { setPlaying(false); setLine({ base: move.fenBefore, sans, step: 0 }); } };
   const goReview = (n: number) => { go(n); setTab('analysis'); document.getElementById('board')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); };
+  // stable callbacks: the report is heavy and must not redraw on every move
+  const report = useRef({ go: goReview, errors: () => {} });
+  report.current = { go: goReview, errors: () => { setReview(true); setPlaying(false); const m = toReview(moves, game.color)[0]; if (m) go(m.ply); setTab('analysis'); document.getElementById('board')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } };
+  const goStableReview = useMemo(() => (n: number) => report.current.go(n), []);
+  const openErrors = useMemo(() => () => report.current.errors(), []);
+  const train = useMemo(() => () => { location.hash = `#/${encodeURIComponent(username)}/training`; }, [username]);
+  const lookup = useMemo(() => (c: 'w' | 'b') => game.source !== 'pgn' && game.source !== 'lichess' && !(c === game.color && username === 'Toi'), [game, username]);
+  const nameW = names.w, nameB = names.b, stableNames = useMemo(() => ({ w: nameW, b: nameB }), [nameW, nameB]);
   const only = (t: typeof tab) => (tab === t ? '' : 'max-lg:hidden');
 
   // the advantage curve: index = number of half-moves played
@@ -340,22 +348,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
           note={`Méthode : évaluation de ${analysis.engine} à chaque position, échelle limitée à ±${limit}. Traits en bas : tes erreurs. Pointillés : moments décisifs.`}>
           <LazyMount height={340}><TimeChart name={`Courbe d’avantage, ${game.id}`} points={curve} min={-limit} max={limit} baseline={0} split format={(v) => signed(+v.toFixed(1))} cursor={ply} markers={markers} zones={zones} height={280} onSelect={(i) => { setPlaying(false); go(i); setTab((t) => (t === 'summary' ? 'summary' : t)); }} /></LazyMount>
         </Card>
-        <Card title="En bref"><GameSummary moves={moves} me={game.color} won={game.result === 'win'} onGo={goReview} /></Card>
-        <Card title="Moments décisifs">
-          {!moments.length ? <p className="text-sm text-zinc-500">Partie linéaire : aucun moment ne ressort.</p> : (
-            <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{moments.map((m) => <button key={m.kind + m.ply} className="btn flex items-center gap-2 text-left" onClick={() => goReview(m.ply)}><i className="size-2.5 shrink-0 rounded-full" style={{ background: MOMENT_COLOR[m.kind] }} /><span className="min-w-0 flex-1">{m.label}</span><span className="text-zinc-400">{labels[m.ply - 1]}</span></button>)}</div>
-          )}
-        </Card>
-        <Card title="Résumé de la partie" note={game.officialAccuracy !== undefined ? `Précision officielle Chess.com pour toi : ${game.officialAccuracy} % (méthode différente).` : 'Chess.com n’a pas publié de précision pour cette partie.'}>
-          <table className="w-full text-sm tabular-nums">
-            <thead><tr className="text-zinc-500"><th /><th className="max-w-24 truncate text-right">♔ Blancs · {names.w}</th><th className="max-w-24 truncate text-right">♚ Noirs · {names.b}</th></tr></thead>
-            <tbody>
-              <tr><td>Précision<Info text="Note de 0 à 100 basée sur les chances de gain perdues à chaque coup." /></td>{sides.map((s) => <td key={s.c} className="text-right text-xl font-bold">{fmt(s.accuracy, ' %')}</td>)}</tr>
-              {CATEGORIES.map((c) => <tr key={c}><td style={{ color: CAT[c].color }}>{CAT[c].icon} {CAT[c].label}</td>{sides.map((s) => <td key={s.c} className="text-right">{s.counts[c] ? <button className="cursor-pointer px-2 underline decoration-edge underline-offset-2" aria-label={`${CAT[c].label}, ${s.c === 'w' ? 'Blancs' : 'Noirs'} : voir`} onClick={() => { const t = following(moves.filter((m) => m.color === s.c && m.category === c)); if (t) goReview(t.ply); }}>{s.counts[c]}</button> : 0}</td>)}</tr>)}
-              {PHASES.map((p) => <tr key={p} className="border-t border-edge"><td className="text-zinc-400">{PHASE_FR[p]}</td>{sides.map((s) => <td key={s.c} className="text-right">{fmt(accuracy(moves.filter((m) => m.color === s.c && m.phase === p)), ' %')}</td>)}</tr>)}
-            </tbody>
-          </table>
-        </Card>
+        <GameReport game={game} moves={moves} names={stableNames} moments={moments} flipped={flipped} onGo={goStableReview} onErrors={openErrors} onTrain={train} lookup={lookup} />
         <details className="card text-sm text-zinc-400">
           <summary className="cursor-pointer font-semibold text-zinc-200">Comment les coups sont classés</summary>
           <p className="mt-2">Ces étiquettes viennent de NeuilleChess et de {analysis.engine} (profondeur {DEPTHS[analysis.depth].depth}). Ce ne sont pas les classements officiels de Chess.com, absents de son API publique. Les commentaires sont générés par des règles, sans IA.</p>

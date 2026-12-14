@@ -1,3 +1,4 @@
+import { keyMoments } from '../src/analysis/moments';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { START_FEN, parseFen, perft, toFen } from '../src/chess/chess';
@@ -47,4 +48,11 @@ test('Chess.com game mapping', () => {
   assert.equal(games[0].ratingBefore, 1000);
   assert.equal(games[0].result, 'win');
   assert.equal(openingName(raw(1, 1).eco), 'Sicilian Defense');
+});
+
+test('key moments: a thrown-away winning position and the first big mistake are named', () => {
+  const m = (ply: number, winBefore: number, winAfter: number) => ({ ply, color: ply % 2 ? 'w' : 'b', winBefore, winAfter, uci: 'a2a3', bestUci: 'b2b3', before: { cp: 0 }, after: { cp: 0 } }) as never;
+  const labels = keyMoments([m(1, 85, 55), m(2, 55, 55), m(3, 55, 10)], 'w', false).map((x) => x.label).join(' | ');
+  assert.match(labels, /Position gagnante perdue/);
+  assert.match(labels, /Première grosse erreur/);
 });
