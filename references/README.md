@@ -23,8 +23,10 @@ Par partie : empreinte, source, date, cadence, cadence brute, Elo des deux joueu
 
 ## Exécution (GitHub Actions, `.github/workflows/references.yml`)
 
-- Pilote : modifier `references/pilot.json` sur `refonte-resume`, ou lancement manuel en mode `pilot`. Base SQLite jetée à la fin, sel tiré pour l'exécution.
-- Exécution persistante : lancement manuel en mode `run`. Nécessite les secrets `REFERENCE_SALT`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`.
-- Planification quotidienne : inactive tant que la variable de dépôt `REFERENCES_SCHEDULE` ne vaut pas `on` (et ne tourne que sur la branche par défaut).
-- Protections : groupe de concurrence GitHub, verrou à bail dans la base, reprise des parties interrompues (bail expiré), trois essais par partie, budget de temps, une requête à la fois vers Chess.com avec pause et respect de `Retry-After`.
-- Le workflow ne peut pas écrire dans le dépôt (`contents: read`) et ne déploie rien. Les résultats sortent en artefact et dans le journal.
+- Aucune planification : chaque exécution est demandée en modifiant `references/request.json` sur `refonte-resume` (ou, une fois le workflow sur la branche par défaut, par un lancement manuel).
+- `{"mode": "check"}` : présence des secrets (jamais leur valeur), accès à D1, migrations du schéma, tables et index, historique des exécutions précédentes. Rien n'est collecté.
+- `{"mode": "pilot"}` : base SQLite jetée à la fin, sel tiré pour l'exécution.
+- `{"mode": "run", "config": {...}}` : base D1 persistante, dans les limites écrites dans la demande (`maxNewGames`, `maxGames`, `maxPlayers`, `budgetMinutes`). Nécessite les secrets `REFERENCE_SALT`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID`, `D1_DATABASE_ID`.
+- Protections : groupe de concurrence GitHub, verrou dans la base (10 min renouvelées toutes les 2 min ; une exécution tuée le perd au plus tard 10 min après), reprise des parties interrompues (bail de 8 min), trois essais par partie, budget de temps, une requête à la fois vers Chess.com avec pause et respect de `Retry-After`.
+- Contrôle final de chaque exécution : aucun pseudo vu pendant l'exécution ni aucun secret ne doit apparaître dans le journal ou le résumé, sinon l'exécution échoue.
+- Le workflow ne peut pas écrire dans le dépôt (`contents: read`) et ne déploie rien. Les résultats sortent dans le journal et en artefact.

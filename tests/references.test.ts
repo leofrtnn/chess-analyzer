@@ -10,7 +10,8 @@ import { aggregate, anomaly, band, cellFor, comparable, METHOD_VERSION, quantile
 import { RateLimitedClient } from '../scripts/references/client';
 import { analyse, buildReference, cadenceOf, claim, collect, fingerprint, hasher, shuffle, toRow, type RawGame } from '../scripts/references/pipeline';
 import { redactor } from '../scripts/references/secrets';
-import { acquire, d1Store, release, SCHEMA, sqliteStore } from '../scripts/references/store';
+import { acquire, acquireWaiting, d1Store, EXPECTED, inspect, migrate, MIGRATIONS, release, SCHEMA, sqliteStore } from '../scripts/references/store';
+import { leaked } from '../scripts/references/run';
 
 const UA = 'NeuilleChess-tests (+https://github.com/leofrtnn/chess-analyzer)';
 const KEY = 'test-key-0123456789abcdef';
@@ -276,4 +277,64 @@ test('rate limits: one request at a time, a pause between them, 429 honoured, no
 test('sampling order is reproducible from its seed', () => {
   assert.deepEqual(shuffle([1, 2, 3, 4, 5], 42), shuffle([1, 2, 3, 4, 5], 42));
   assert.notDeepEqual(shuffle([1, 2, 3, 4, 5, 6, 7, 8], 1), shuffle([1, 2, 3, 4, 5, 6, 7, 8], 2));
+});
+
+test('schema: migrations are applied once, recorded, and every table and index is there', async () => {
+  const store = sqliteStore(tmpDb());
+  const first = await migrate(store);
+  assert.deepEqual(first, { version: MIGRATIONS.length, applied: [1] });
+  assert.deepEqual(await migrate(store), { version: MIGRATIONS.length, applied: [] }, 'idempotent');
+  const shape = await inspect(store);
+  assert.deepEqual(shape.missing, []);
+  for (const t of EXPECTED.tables) assert.ok(shape.tables.includes(t), t);
+  // a database made by the first version (without ref_meta) is brought up to date without losing anything
+  const old = sqliteStore(tmpDb());
+  await old.exec(SCHEMA);
+  await old.run(`INSERT INTO ref_runs (id, started, mode) VALUES ('old', 1, 'pilot')`);
+  await migrate(old);
+  assert.equal((await old.all(`SELECT id FROM ref_runs`)).length, 1);
+  assert.deepEqual((await inspect(old)).missing, []);
+});
+
+test('usage: queries, rows read and written are counted', async () => {
+  const store = await freshStore();
+  const before = { ...store.usage };
+  await store.run(`INSERT INTO ref_runs (id, started, mode) VALUES ('a', 1, 'run'), ('b', 2, 'run')`);
+  await store.all(`SELECT * FROM ref_runs`);
+  assert.equal(store.usage.rowsWritten - before.rowsWritten, 2);
+  assert.equal(store.usage.rowsRead - before.rowsRead, 2);
+  let meta = 0;
+  const d1 = d1Store({ CLOUDFLARE_ACCOUNT_ID: 'a', D1_DATABASE_ID: 'b', CLOUDFLARE_API_TOKEN: 'c' }, (async () => { meta++; return new Response(JSON.stringify({ success: true, result: [{ results: [{ n: 1 }], meta: { rows_read: 5, rows_written: 1, size_after: 40960, changes: 1 } }] }), { status: 200 }); }) as unknown as typeof fetch);
+  await d1.all('SELECT 1');
+  assert.deepEqual(d1.usage, { queries: 1, rowsRead: 5, rowsWritten: 1, sizeBytes: 40960 });
+  assert.equal(meta, 1);
+});
+
+test('collect: stops at the requested number of new games', async () => {
+  const store = await freshStore();
+  const { f } = fakeApi({ alice: [raw(), raw(), raw()], bob: [raw(), raw()] }, ['alice', 'bob']);
+  const s = await collect({ store, client: fastClient(f), hash: hasher(KEY), cfg: { ...cfg, maxNewGames: 2 }, seed: 1, run: 't', now: () => NOW });
+  assert.equal(s.added, 2);
+  assert.equal((await store.all(`SELECT fp FROM ref_games`)).length, 2);
+});
+
+test('lock: a run waits for a killed run’s lock to expire, then goes on', async () => {
+  const store = await freshStore();
+  assert.equal(await acquire(store, 'killed', 50), true);
+  let waited = 0;
+  const ok = await acquireWaiting(store, 'next', 60000, 10000, () => {}, async () => { waited++; await new Promise((r) => setTimeout(r, 60)); });
+  assert.equal(ok, true); assert.ok(waited >= 1);
+  assert.equal(await acquireWaiting(store, 'third', 60000, 0, () => {}), false, 'no waiting when asked not to');
+});
+
+test('logs: collection never writes a username; the final check finds them if they leak', async () => {
+  const store = await freshStore();
+  const lines: string[] = [];
+  const { f } = fakeApi({ alice: [raw({}, 'alice', 'bob')], bob: [raw({}, 'carol', 'bob')] }, ['alice', 'bob']);
+  const client = new RateLimitedClient({ userAgent: UA, fetch: f, minIntervalMs: 0, sleep: async () => {}, log: (m) => lines.push(m) });
+  await collect({ store, client, hash: hasher(KEY), cfg, seed: 1, run: 't', now: () => NOW, log: (m) => lines.push(m) });
+  const text = lines.join('\n');
+  assert.equal(leaked(['alice', 'bob', 'carol'], text), 0);
+  assert.equal(leaked(['alice', 'bob'], 'joueur alice retenu'), 1);
+  assert.equal(leaked(['bob'], 'bobsleigh'), 0, 'whole words only');
 });

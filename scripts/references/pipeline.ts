@@ -47,7 +47,7 @@ export function toRow(g: RawGame, hash: (u: string) => string): Row | string {
   return { fp: fingerprint(g.url), played_at: g.end_time, cadence, time_control: g.time_control, white: hash(g.white.username), black: hash(g.black.username), white_elo: g.white.rating, black_elo: g.black.rating, result: res, moves: parsed.moves.map((m) => m.san).join(' ') };
 }
 
-export interface CollectConfig { countries: string[]; maxPlayers: number; gamesPerPlayer: number; targetPerCell: number; maxAgeDays: number; monthsBack: number; deadline: number; }
+export interface CollectConfig { countries: string[]; maxPlayers: number; maxNewGames?: number; gamesPerPlayer: number; targetPerCell: number; maxAgeDays: number; monthsBack: number; deadline: number; }
 export interface CollectSummary { requests: number; throttled: number; candidates: number; players: number; used: number; added: number; duplicates: number; rejected: Record<string, number>; stoppedBy: string; }
 
 /** Deterministic shuffle, so that a run can be reproduced from its seed. */
@@ -80,6 +80,7 @@ export async function collect(d: { store: Store; client: RateLimitedClient; hash
   const sampled = new Set((await d.store.all<{ player: string }>(`SELECT player FROM ref_players`)).map((r) => r.player));
   for (const user of pool) {
     if (s.players >= d.cfg.maxPlayers) { s.stoppedBy = 'nombre de joueurs atteint'; break; }
+    if (d.cfg.maxNewGames !== undefined && s.added >= d.cfg.maxNewGames) { s.stoppedBy = 'nombre de parties atteint'; break; }
     if (now() > d.cfg.deadline) { s.stoppedBy = 'temps écoulé'; break; }
     const me = d.hash(user);
     if (sampled.has(me)) continue;
@@ -94,7 +95,7 @@ export async function collect(d: { store: Store; client: RateLimitedClient; hash
       if (!month.startsWith('https://api.chess.com/pub/player/')) continue;
       const data = await d.client.get<{ games: RawGame[] }>(month);
       for (const g of [...(data?.games ?? [])].sort((a, b) => b.end_time - a.end_time)) {
-        if (taken >= d.cfg.gamesPerPlayer) break;
+        if (taken >= d.cfg.gamesPerPlayer || (d.cfg.maxNewGames !== undefined && s.added >= d.cfg.maxNewGames)) break;
         if (now() / 1000 - g.end_time > d.cfg.maxAgeDays * 86400) { s.rejected['trop ancienne'] = (s.rejected['trop ancienne'] ?? 0) + 1; continue; }
         const row = toRow(g, d.hash);
         if (typeof row === 'string') { s.rejected[row] = (s.rejected[row] ?? 0) + 1; continue; }
@@ -120,7 +121,8 @@ export async function collect(d: { store: Store; client: RateLimitedClient; hash
 }
 
 export interface AnalyseSummary { analysed: number; failed: number; retried: number; shallow: number; stoppedBy: string; errors: string[]; }
-const LEASE_MS = 20 * 60 * 1000;
+/** Longer than one game's analysis (about 30 s), short enough for a stuck game to come back within the next run. */
+export const LEASE_MS = 8 * 60 * 1000;
 /** Takes one game to analyse. A game whose lease expired (a run that died) is taken again. */
 export async function claim(store: Store, now: number) {
   const [row] = await store.all<Row & { attempts: number }>(`UPDATE ref_games SET status = 'running', lease_until = ?, attempts = attempts + 1
