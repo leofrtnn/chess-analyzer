@@ -48,7 +48,7 @@ async function setup(file = tmp(), fake = fakeChess(), keepClock = false) {
   await migrate(db);
   const svc = new AccountService({ db, chess: (budget) => new ChessCom({ fetch: fake.f, budget, minIntervalMs: 0 }), now: () => clock });
   const call = async (method: string, path: string, body?: unknown, token?: string, origin: string | null = ORIGIN, ip = '1.2.3.4') => {
-    const headers: Record<string, string> = { 'content-type': 'application/json' };
+    const headers: Record<string, string> = { 'content-type': 'application/json', 'x-neuille-session': 'bearer' };
     if (origin) headers.origin = origin;
     if (token) headers.authorization = `Bearer ${token}`;
     const res = await handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body) }), svc, { origins: [ORIGIN], ip });
@@ -151,7 +151,11 @@ test('persistence: a new database connection, a new device by transfer code or b
   const proof = await s2.call('POST', '/api/account/verify', { challenge: c.body.challenge.id });
   assert.equal(proof.status, 200);
   assert.equal((await s2.call('GET', '/api/account/me', undefined, proof.body.token)).body.links[0].status, 'verified');
-  assert.equal((await s2.call('POST', '/api/account/challenges', { username: 'bob', purpose: 'login' })).body.error, 'not_verified_anywhere');
+  // a sign-in challenge does not tell whether a profile uses NeuilleChess: only its owner learns it, after the proof
+  const cb = await s2.call('POST', '/api/account/challenges', { username: 'bob', purpose: 'login' });
+  assert.equal(cb.status, 200);
+  fake.profiles.bob.location = cb.body.challenge.code;
+  assert.equal((await s2.call('POST', '/api/account/verify', { challenge: cb.body.challenge.id })).body.error, 'not_verified_anywhere');
 });
 
 test('sessions expire; logout ends a session', async () => {
@@ -298,4 +302,36 @@ test('the Worker’s D1 adapter runs the same migrations and flows (D1 binding i
   const id = await svc.authenticate(token!);
   assert.equal((await svc.me(id)).links[0].sync.games, 4);
   assert.ok(statements.length > 20);
+});
+
+test('cookie sessions: HttpOnly cookie, no token in the answer, protected against other sites', async () => {
+  const s = await setup();
+  const raw = (method: string, path: string, headers: Record<string, string>, body?: unknown) =>
+    handle(new Request(`https://api.test${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) }), s.svc, { origins: [ORIGIN], ip: '9.9.9.9' });
+  const res = await raw('POST', '/api/account/follow', { origin: ORIGIN, 'content-type': 'application/json' }, { username: 'alice' });
+  const body = await res.json() as Record<string, unknown>;
+  assert.equal(body.token, undefined, 'the token is not readable by page scripts');
+  const cookie = res.headers.get('set-cookie')!;
+  assert.match(cookie, /^__Host-neuille_session=[A-Za-z0-9_-]{40,}; Path=\/; HttpOnly; Secure; SameSite=Lax/);
+  const value = cookie.split(';')[0];
+  assert.equal(res.headers.get('access-control-allow-credentials'), 'true');
+  const me = await raw('GET', '/api/account/me', { origin: ORIGIN, cookie: value });
+  assert.equal(me.status, 200);
+  // a request that changes something, sent with the cookie but without an allowed origin, is refused
+  assert.equal((await raw('POST', '/api/account/transfer', { cookie: value, 'content-type': 'application/json' })).status, 403);
+  assert.equal((await raw('POST', '/api/account/transfer', { cookie: value, origin: 'https://evil.example', 'content-type': 'application/json' })).status, 403);
+  // a form post (no JSON) is refused before anything happens
+  assert.equal((await raw('POST', '/api/account/transfer', { cookie: value, origin: ORIGIN, 'content-type': 'text/plain' })).status, 415);
+  // signing out everywhere ends every session and clears the cookie
+  const out = await raw('POST', '/api/account/logout-all', { cookie: value, origin: ORIGIN, 'content-type': 'application/json' });
+  assert.match(out.headers.get('set-cookie')!, /Max-Age=0/);
+  assert.equal((await raw('GET', '/api/account/me', { origin: ORIGIN, cookie: value })).status, 401);
+});
+
+test('housekeeping removes expired sessions, codes and old rate windows', async () => {
+  const s = await setup();
+  await s.call('POST', '/api/account/follow', { username: 'alice' });
+  clock += LIMITS.sessionTtl + 2 * 86_400_000;
+  await s.svc.cleanup();
+  for (const t of ['sessions', 'rate']) assert.equal((await s.db.first<{ n: number }>(`SELECT COUNT(*) AS n FROM ${t}`))!.n, 0, t);
 });

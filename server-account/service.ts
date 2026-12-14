@@ -68,6 +68,20 @@ export class AccountService {
     return s.account_id;
   }
   async logout(token: string) { await this.db.run(`DELETE FROM sessions WHERE token_hash = ?`, await sha256(token)); }
+  /** Signs out every device (for a lost phone or a token that may have leaked). */
+  async logoutAll(accountId: string) { await this.db.run(`DELETE FROM sessions WHERE account_id = ?`, accountId); }
+  /**
+   * Housekeeping for the scheduled job: expired sessions and codes, old rate-limit windows, a 90-day history of
+   * synchronisations. Nothing personal is kept longer than it is useful.
+   */
+  async cleanup() {
+    const t = this.now(), day = 86_400_000;
+    await this.db.run(`DELETE FROM sessions WHERE expires_at < ?`, t);
+    await this.db.run(`DELETE FROM transfer_codes WHERE expires_at < ?`, t - day);
+    await this.db.run(`DELETE FROM challenges WHERE expires_at < ?`, t - day);
+    await this.db.run(`DELETE FROM rate WHERE window_start < ?`, t - day);
+    await this.db.run(`DELETE FROM sync_runs WHERE started < ?`, t - 90 * day);
+  }
 
   /* ---------- profiles ---------- */
 
@@ -106,8 +120,7 @@ export class AccountService {
   /** A one-time code to write in the public profile. A new challenge replaces the previous one for the same profile. */
   async startChallenge(accountId: string | null, username: unknown, purpose: 'link' | 'login') {
     const u = this.valid(username);
-    if (purpose === 'login' && !(await this.db.first(`SELECT 1 AS x FROM links WHERE username = ? AND verified = 1`, u)))
-      throw new Fail(404, 'not_verified_anywhere', 'Aucun compte NeuilleChess n’a encore prouvé la propriété de ce profil : associez-le d’abord.');
+    // a sign-in challenge is given for any profile: whether it is linked to an account is only told to its owner, after the proof
     const p = await this.profile(u);
     let token: string | undefined;
     if (purpose === 'link' && !accountId) ({ id: accountId, token } = await this.createAccount());
@@ -150,7 +163,7 @@ export class AccountService {
     const t = this.now();
     if (c.purpose === 'login') {
       const owner = await this.db.first<{ account_id: string }>(`SELECT account_id FROM links WHERE username = ? AND verified = 1 ORDER BY verified_at DESC LIMIT 1`, c.username);
-      if (!owner) throw new Fail(404, 'not_verified_anywhere', 'Plus aucun compte n’est associé à ce profil.');
+      if (!owner) throw new Fail(404, 'not_verified_anywhere', 'Aucun compte NeuilleChess n’a prouvé la propriété de ce profil : associez-le d’abord depuis « Mon compte ».');
       return { token: await this.issueSession(owner.account_id), username: c.username };
     }
     // the latest proof wins: another account that had verified this profile keeps only a "followed" link

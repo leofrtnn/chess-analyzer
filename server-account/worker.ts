@@ -26,6 +26,7 @@ export default {
   async scheduled(_event: unknown, env: Env): Promise<void> {
     const { svc } = service(env);
     await migrated;
+    await svc.cleanup();
     await svc.syncDue(3);
   },
 };

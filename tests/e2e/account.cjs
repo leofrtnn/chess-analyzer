@@ -46,6 +46,9 @@ const API = 'http://localhost:8788';
     await page.click('button:has-text("Vérifier")');
     await page.waitForSelector('[data-testid=status-verified]');
     must(await page.locator('[data-testid=status-followed]').count() === 0, 'verified is not shown as followed');
+    // same site: the session is an HttpOnly cookie, out of reach of page scripts
+    const stored = await page.evaluate(() => ({ token: localStorage.getItem('neuille-session'), cookie: document.cookie }));
+    must(stored.token === null && !/neuille_session/.test(stored.cookie), 'session not readable by scripts ' + JSON.stringify(stored));
     // synchronisation by the server
     await page.click('button:has-text("Synchroniser")');
     await page.waitForSelector('text=/4 nouvelle\\(s\\) partie\\(s\\)/');

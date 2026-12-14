@@ -161,6 +161,7 @@ export function Account({ onOpen }: { onOpen: (username: string) => void }) {
           <div className="flex flex-wrap items-center gap-2">
             <button className="btn" disabled={busy} onClick={() => void run(async () => setTransfer(await api.transferCode()))}>Connecter un autre appareil</button>
             <button className="btn" onClick={() => void api.logout().then(() => setLinks([]))}>Se déconnecter</button>
+            <button className="btn" onClick={() => void run(async () => { await api.logoutAll(); setLinks([]); })}>Déconnecter tous mes appareils</button>
             {!confirmDelete ? <button className="btn" onClick={() => setConfirmDelete(true)}>Supprimer mon compte</button>
               : <button className="btn !border-rose-500 !text-rose-200" onClick={() => void run(async () => { await api.deleteAccount(); setLinks([]); setConfirmDelete(false); })}>Confirmer : tout supprimer</button>}
           </div>
