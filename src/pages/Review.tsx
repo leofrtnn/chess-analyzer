@@ -1,16 +1,19 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { DEPTHS, CATEGORIES, formatScore, toEvaluated, terminal, type DepthKey, type Score } from '../analysis/analyze';
+import { DEPTHS, formatScore, toEvaluated, terminal, type DepthKey, type Score } from '../analysis/analyze';
 import type { CachedSearch } from '../analysis/position';
 import type { Progress as Job } from '../analysis/progressive';
 import { explain, frSan } from '../analysis/explain';
 import { KIND_FR, difficulty, kinds, why as whyText } from '../analysis/diagnose';
 import { describeMove, mateNote } from '../analysis/mate';
-import { keyMoments, type Moment } from '../analysis/moments';
+import { keyMoments } from '../analysis/moments';
 import { PlayerBar } from '../components/Players';
 import { ask, onCommand, publish } from '../neuille/bus';
 import { toSquares } from '../neuille/tools';
 import { ErrorReview, toReview } from '../components/ErrorReview';
 import { GameReport } from '../components/GameReport';
+import { GameProfile } from '../components/GameProfile';
+import { EvalCurve, type CurveMark, type CurveZone } from '../components/EvalCurve';
+import { dynamics, evalCurve, gameProfile, isMissed, outcomeOf, phaseReport } from '../analysis/curve';
 import { notesFor } from '../components/annotations';
 import { fromSan, fromUci, lineToSan, makeMove, parseFen, toFen, toSan, toUci, type Move } from '../chess/chess';
 import { Board, type Arrow } from '../components/Board';
@@ -18,16 +21,13 @@ import { useFullscreen } from '../components/useFullscreen';
 import { setPrefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { ChessCoach } from '../components/ChessCoach';
-import { LazyMount } from '../components/LazyMount';
-import { TimeChart, type Marker } from '../components/TimeChart';
-import { EvalBar, leader, pawns, signed } from '../components/eval';
-import { CAT, Card, CopyButton, Info, PHASE_FR, Progress, Select, Tabs } from '../components/ui';
-import { PHASES, accuracy, fmt, isError, isOptimal, summarize, type Analyzed } from '../stats/stats';
+import { EvalBar, leader } from '../components/eval';
+import { CAT, CopyButton, Info, PHASE_FR, Progress, Select, Tabs } from '../components/ui';
+import { isError, isOptimal, type Analyzed } from '../stats/stats';
 import { date } from './Games';
 
 const DEPTH_FR: Record<DepthKey, string> = { fast: 'Rapide', standard: 'Standard', deep: 'Profonde' };
 type Level = 'simple' | 'strategic' | 'expert';
-const MOMENT_COLOR: Record<Moment['kind'], string> = { turn: '#a78bfa', worst: '#f43f5e', missed: '#fbab3c', swing: '#60a5fa', conversion: '#22c55e', mate: '#f472b6', lost: '#fb7185' };
 
 /** Positions reached by following a SAN line from `fen`. */
 function walk(fen: string, sans: string[]) {
@@ -132,7 +132,6 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
   const mate = useMemo(() => (move ? mateNote(move) : null), [move]);
   const points = (c: 'w' | 'b') => (game.unfinished ? '*' : game.result === 'draw' ? '½' : (game.result === 'win') === (c === game.color) ? '1' : '0');
   const bar = (c: 'w' | 'b') => <PlayerBar name={names[c]} color={c} rating={c === game.color ? game.rating : game.opponentRating} score={points(c)} you={c === game.color} lookup={game.source !== 'pgn' && game.source !== 'lichess' && !(c === game.color && username === 'Toi')} />;
-  const sides = (['w', 'b'] as const).map((c) => ({ c, ...summarize(moves.filter((m) => m.color === c)) }));
   const moments = useMemo(() => keyMoments(moves, game.color, game.result === 'win'), [moves, game]);
   const errors = moves.filter((m) => m.color === game.color && (isError(m) || m.category === 'inaccuracy'));
   const bests = moves.filter((m) => m.color === game.color && isOptimal(m));
@@ -188,21 +187,27 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
   const nameW = names.w, nameB = names.b, stableNames = useMemo(() => ({ w: nameW, b: nameB }), [nameW, nameB]);
   const only = (t: typeof tab) => (tab === t ? '' : 'max-lg:hidden');
 
-  // the advantage curve: index = number of half-moves played
-  const peak = Math.max(0, ...moves.flatMap((m) => (m.after.cp !== undefined ? [Math.abs(m.after.cp) / 100] : [])));
-  const limit = Math.min(10, Math.max(3, Math.ceil(peak)));
-  const first = moves[0].before;
-  const curve = useMemo(() => [{ label: 'Départ', value: pawns(first, limit), note: signed(+pawns(first, limit).toFixed(2)) }, ...moves.map((m, i) => ({ label: labels[i], value: pawns(m.after, limit), note: formatScore(m.after) }))], [moves, limit]);
-  const markers: Marker[] = useMemo(() => [
-    ...errors.map((m): Marker => ({ index: m.ply, color: CAT[m.category].color, kind: 'error', title: `${CAT[m.category].label} : ${labels[m.ply - 1]}` })),
-    ...moments.map((m): Marker => ({ index: m.ply, color: MOMENT_COLOR[m.kind], kind: 'moment', title: m.label })),
-  ], [moves, moments, game]);
-  const zones = PHASES.flatMap((p) => { const ms = moves.filter((m) => m.phase === p); return ms.length > 2 ? [{ label: PHASE_FR[p], from: ms[0].ply - 1, to: ms[ms.length - 1].ply }] : []; });
+  // the advantage curve: index = number of half-moves played, values seen from White, nothing interpolated
+  const curve = useMemo(() => evalCurve(moves, total), [moves, total]);
+  const dyn = useMemo(() => dynamics(curve, moves), [curve, moves]);
+  const phases = useMemo(() => phaseReport(moves, curve), [moves, curve]);
+  const traits = useMemo(() => gameProfile(moves, curve, outcomeOf(game.result, game.color, game.unfinished)), [moves, curve, game]);
+  const marks = useMemo(() => moves.flatMap((m): CurveMark[] => {
+    const who = m.color === 'w' ? 'Blancs' : 'Noirs', title = `${labels[m.ply - 1]} · ${who} · ${CAT[m.category].label}`;
+    const size = { inaccuracy: 3, mistake: 4, blunder: 5 } as Record<string, number>;
+    return [
+      ...(size[m.category] ? [{ ply: m.ply, color: CAT[m.category].color, shape: 'dot' as const, size: size[m.category] + (m.color === game.color ? 0.5 : 0), title }] : []),
+      ...(m.category === 'brilliant' || m.category === 'great' ? [{ ply: m.ply, color: CAT[m.category].color, shape: 'star' as const, size: 4, title }] : []),
+      ...(isMissed(m) ? [{ ply: m.ply, color: '#fbbf24', shape: 'ring' as const, size: 3, title: `${labels[m.ply - 1]} · ${who} · occasion manquée (${frSan(m.bestSan)})` }] : []),
+    ];
+  }), [moves, game]);
+  const zones: CurveZone[] = useMemo(() => phases.filter((r) => r.plies > 2).map((r) => ({ label: PHASE_FR[r.phase], from: r.from - 1, to: r.to })), [phases]);
+  const selectPly = useMemo(() => (i: number) => { setPlaying(false); latestGo.current(i); }, []);
   const running = job && job.phase !== 'done';
 
   return (
     <div className="space-y-4">
-      <div className="board-grid three">
+      <div className="board-grid three with-curve">
         <div className="g-top min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn" onClick={onBack}>← Parties</button>
@@ -240,7 +245,6 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
             <button className="btn !px-0" aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} aria-pressed={full} onClick={toggleFull}>{full ? '✕' : '⛶'}</button>
           </div>
           <p className="mt-1 text-center text-xs text-zinc-400">{score ? `${formatScore(score)} · ${leader(score)}` : 'Stockfish réfléchit…'}</p>
-          <div className="mt-1 pl-8"><TimeChart compact height={70} name={`Évolution de l’avantage, ${game.id}`} points={curve} min={-limit} max={limit} baseline={0} split cursor={ply} onSelect={(i) => { setPlaying(false); go(i); }} /></div>
           <div className="mt-1 grid grid-cols-3 gap-1">
             {([['Erreur', errors, '#f9703e'], ['Meilleur', bests, '#22c55e'], ['Moment', moments, '#a78bfa']] as const).map(([label, list, color]) => (
               <div key={label} className="flex items-center justify-between rounded-xl border border-edge">
@@ -280,8 +284,13 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
               <p className="w-full text-xs text-zinc-500 max-sm:hidden">Clavier : ← → coups · E erreur · B meilleur coup · M moment (avec Maj : précédent) · F retourner · Échap revenir à la partie · Ctrl+Z annuler.</p>
             </div>
           )}
-          <div className="mt-3 lg:hidden"><Tabs label="Sections de la revue" value={tab} onChange={setTab} options={[['analysis', 'Analyse'], ['moves', 'Coups'], ['summary', 'Résumé']]} /></div>
         </div>
+
+        <div className="g-curve min-w-0">
+          <EvalCurve curve={curve} moves={moves} labels={labels} marks={marks} dyn={dyn} zones={zones} cursor={ply} onSelect={selectPly} name={`Courbe d’avantage, ${game.id}`} engine={`${analysis.engine}, profondeur ${DEPTHS[analysis.depth].depth}`} />
+          {line && <p className="mt-1 text-xs text-electric">Variante en cours : la courbe reste sur le coup {ply ? labels[ply - 1] : 'de départ'} de la partie.</p>}
+        </div>
+        <div className="g-tabs lg:hidden"><Tabs label="Sections de la revue" value={tab} onChange={setTab} options={[['analysis', 'Analyse'], ['moves', 'Coups'], ['summary', 'Résumé']]} /></div>
 
         <div className={`g-moves min-w-0 ${only('moves')}`}>
           <div className="card !p-3">
@@ -344,11 +353,8 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
       </div>
 
       <div className={`space-y-4 ${only('summary')}`}>
-        <Card title="Courbe d’avantage" info="Avantage en pions après chaque coup, vu des Blancs : +3, les Blancs ont environ trois pions d’avance ; −2, les Noirs en ont deux. Les mats sont collés au bord."
-          note={`Méthode : évaluation de ${analysis.engine} à chaque position, échelle limitée à ±${limit}. Traits en bas : tes erreurs. Pointillés : moments décisifs.`}>
-          <LazyMount height={340}><TimeChart name={`Courbe d’avantage, ${game.id}`} points={curve} min={-limit} max={limit} baseline={0} split format={(v) => signed(+v.toFixed(1))} cursor={ply} markers={markers} zones={zones} height={280} onSelect={(i) => { setPlaying(false); go(i); setTab((t) => (t === 'summary' ? 'summary' : t)); }} /></LazyMount>
-        </Card>
         <GameReport game={game} moves={moves} names={stableNames} moments={moments} flipped={flipped} onGo={goStableReview} onErrors={openErrors} onTrain={train} lookup={lookup} />
+        <GameProfile curve={curve} dyn={dyn} phases={phases} traits={traits} labels={labels} moves={moves} onGo={goStableReview} />
         <details className="card text-sm text-zinc-400">
           <summary className="cursor-pointer font-semibold text-zinc-200">Comment les coups sont classés</summary>
           <p className="mt-2">Ces étiquettes viennent de NeuilleChess et de {analysis.engine} (profondeur {DEPTHS[analysis.depth].depth}). Ce ne sont pas les classements officiels de Chess.com, absents de son API publique. Les commentaires sont générés par des règles, sans IA.</p>

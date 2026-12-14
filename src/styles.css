@@ -90,18 +90,22 @@ html.neuille-open body { padding-bottom: 52dvh; }
 /* the board comes first: as tall as the window allows, the panels take what is left */
 .board-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 1rem; --chrome: 11.5rem; --gutter: 2.1rem; }
 @media (min-width: 1024px) {
-  .board-grid { grid-template-columns: minmax(0, calc(max(100dvh - var(--chrome), 26rem) + var(--gutter))) minmax(17rem, 1fr); grid-template-rows: auto auto 1fr; align-items: start; }
-  .board-grid > .g-board { grid-column: 1; grid-row: 1 / span 3; position: sticky; top: .5rem; }
+  .board-grid { grid-template-columns: minmax(0, calc(max(100dvh - var(--chrome), 26rem) + var(--gutter))) minmax(17rem, 1fr); grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .board-grid > .g-board { grid-column: 1; grid-row: 1 / span 4; position: sticky; top: .5rem; }
   .board-grid > .g-top { grid-column: 2; grid-row: 1; }
-  .board-grid > .g-moves { grid-column: 2; grid-row: 2; }
-  .board-grid > .g-main { grid-column: 2; grid-row: 3; }
+  .board-grid > .g-curve { grid-column: 2; grid-row: 2; }
+  .board-grid > .g-moves { grid-column: 2; grid-row: 3; }
+  .board-grid > .g-main { grid-column: 2; grid-row: 4; }
+  /* the review keeps a wide column for its advantage curve: the board gives up a little width */
+  .board-grid.with-curve { grid-template-columns: minmax(0, calc(max(100dvh - var(--chrome), 26rem) + var(--gutter))) minmax(min(26rem, 34vw), 1fr); }
 }
 @media (min-width: 1680px) {
-  .board-grid.three { grid-template-columns: minmax(0, calc(max(100dvh - var(--chrome), 26rem) + var(--gutter))) 14rem minmax(18rem, 1fr); grid-template-rows: auto 1fr; }
-  .board-grid.three > .g-board { grid-row: 1 / span 2; }
+  .board-grid.three, .board-grid.three.with-curve { grid-template-columns: minmax(0, calc(max(100dvh - var(--chrome), 26rem) + var(--gutter))) 14rem minmax(18rem, 1fr); grid-template-rows: auto auto 1fr; }
+  .board-grid.three > .g-board { grid-row: 1 / span 3; }
   .board-grid.three > .g-top { grid-column: 2 / span 2; }
-  .board-grid.three > .g-moves { grid-column: 2; grid-row: 2; }
-  .board-grid.three > .g-main { grid-column: 3; grid-row: 2; }
+  .board-grid.three > .g-curve { grid-column: 2 / span 2; grid-row: 2; }
+  .board-grid.three > .g-moves { grid-column: 2; grid-row: 3; }
+  .board-grid.three > .g-main { grid-column: 3; grid-row: 3; }
 }
 .g-board.full { position: fixed !important; inset: 0; z-index: 40; background: var(--color-ink); overflow-y: auto; padding: .5rem max(.5rem, calc((100vw - max(100dvh - 11rem, 20rem) - 2.1rem) / 2)); }
 html.board-is-full .neuille-fab, html.board-is-full .bottom-nav { display: none; }

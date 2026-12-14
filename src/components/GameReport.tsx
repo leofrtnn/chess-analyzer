@@ -8,10 +8,10 @@ import type { Game } from '../api/chesscom';
 import { parseFen, colorOf, typeOf } from '../chess/chess';
 import { BOARD_THEMES } from '../prefs';
 import { usePrefs } from '../usePrefs';
-import { PHASES, accuracy, summarize } from '../stats/stats';
+import { summarize } from '../stats/stats';
 import { PieceShape } from './pieces';
 import { Avatar, publicProfile } from './Players';
-import { CAT, CADENCE_FR, PHASE_FR } from './ui';
+import { CAT, CADENCE_FR } from './ui';
 
 type C = 'w' | 'b';
 const NAME = { w: 'Blancs', b: 'Noirs' } as const;
@@ -136,17 +136,6 @@ export const GameReport = memo(function GameReport({ game, moves, names, moments
               {bar('b', cat)}
             </div>
           ))}
-          <h3 className="mb-1 mt-4 text-center text-sm text-zinc-400">Précision par phase</h3>
-          {PHASES.map((p) => {
-            const of = (c: C) => accuracy(moves.filter((m) => m.color === c && m.phase === p));
-            const half = (c: C) => { const v = of(c); return (
-              <div className={`flex items-center gap-2 ${c === 'w' ? 'flex-row-reverse' : ''}`}>
-                <span className={`h-2.5 flex-1 ${c === 'w' ? 'flex justify-end' : ''}`}><i className="block h-full rounded-full" style={{ width: `${v ?? 0}%`, background: c === 'w' ? '#f4f4f5' : '#9554fb' }} /></span>
-                <b className="w-10 text-sm tabular-nums">{v === null ? '—' : Math.round(v)}</b>
-              </div>
-            ); };
-            return <div key={p} className="grid min-h-7 grid-cols-[1fr_7.5rem_1fr] items-center gap-2">{half('w')}<span className="text-center text-xs text-zinc-400">{PHASE_FR[p]}</span>{half('b')}</div>;
-          })}
           {game.officialAccuracy !== undefined && <p className="mt-3 text-center text-xs text-zinc-500">Précision officielle Chess.com pour toi : {game.officialAccuracy} % (autre méthode).</p>}
         </div>
       </section>

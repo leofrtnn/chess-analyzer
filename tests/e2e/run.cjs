@@ -67,19 +67,63 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.click('text=Revenir à la partie');
     for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
     const selected = () => page.locator('ol li button.bg-violet\\/35').first().textContent().catch(() => '');
-    // the big curve moves the board and the move list
-    if (name === 'mobile') await page.click('[role=tab]:has-text("Résumé")');
+    // the central curve, the board and the move list stay in step, in both directions
     const curve = page.locator('svg[aria-label^="Courbe d’avantage"]');
+    const boardLabel = () => page.locator('#board svg[aria-label^="Échiquier"]').first().getAttribute('aria-label');
+    const readout = () => page.locator('[data-testid=curve-move]').textContent();
+    const caretAt = () => page.locator('.chart-caret').first().evaluate((e) => e.style.transform);
+    const sanOf = (t) => (t || '').split(' · ')[0].replace(/^\d+[.…]\s*/, '');
+    must(sanOf(await readout()) && (await selected()).startsWith(sanOf(await readout())), 'readout follows the keyboard: ' + (await readout()) + ' / ' + (await selected()));
     await curve.evaluate((e) => e.scrollIntoView({ block: 'center' }));
-    const cb = await curve.boundingBox();
-    const before = await page.locator('#board svg[aria-label^="Échiquier"]').first().getAttribute('aria-label');
+    let cb = await curve.boundingBox();
+    const before = await boardLabel(), caret0 = await caretAt();
     await page.mouse.click(cb.x + cb.width * 0.75, cb.y + cb.height / 2);
-    must(before !== (await page.locator('#board svg[aria-label^="Échiquier"]').first().getAttribute('aria-label')), 'curve click moves the board');
-    // zoom: button, wheel and drag selection, then reset
+    must(before !== (await boardLabel()), 'curve click moves the board');
+    must(caret0 !== (await caretAt()), 'curve click moves the caret');
+    must((await selected()).startsWith(sanOf(await readout())), 'curve click selects the move in the list: ' + (await readout()) + ' / ' + (await selected()));
+    // the explanation follows too
+    // navigation from the move list
+    if (name === 'mobile') await page.click('[role=tab]:has-text("Coups")');
+    const rows = page.locator('ol li button');
+    await rows.nth(2).click();
+    const listPick = sanOf(await readout());
+    must((await rows.nth(2).textContent()).startsWith(listPick), 'list click moves the curve readout: ' + listPick);
+    const caret1 = await caretAt();
+    await page.keyboard.press('ArrowRight');
+    must(caret1 !== (await caretAt()), 'keyboard moves the caret');
+    must((await rows.nth(3).textContent()).startsWith(sanOf(await readout())), 'keyboard moves the readout');
+    // hovering reads a value without moving the board (mouse only), and leaving brings back the game's move
+    if (name === 'desktop') {
+      const b0 = await boardLabel(), r0 = await readout();
+      cb = await curve.boundingBox();
+      await page.mouse.move(cb.x + cb.width * 0.9, cb.y + cb.height / 2);
+      must(r0 !== (await readout()) && b0 === (await boardLabel()), 'hover reads without moving the board');
+      await page.mouse.move(cb.x + cb.width / 2, cb.y - 80);
+      must(r0 === (await readout()), 'leaving the curve shows the game move again');
+    }
+    // a variation explored on the board does not move the game's position on the curve
+    if (name === 'mobile') await page.click('[role=tab]:has-text("Analyse")');
+    await page.click('button[aria-label="Début"]');
+    const r1 = await readout(), c1 = await caretAt();
+    await page.locator('#board [data-square="e2"] rect').first().click();
+    await page.locator('#board [data-square="e4"] rect').first().click();
+    await page.waitForSelector('text=Ta variante');
+    if (await page.locator('text=Variante en cours').count()) {
+      must(r1 === (await readout()) && c1 === (await caretAt()), 'a variation leaves the curve on the game move');
+      await page.click('text=Revenir à la partie');
+      must(r1 === (await readout()), 'back to the game, same move');
+    } else errors.push('CHECK no variation could be played to test the curve');
+    // zoom: button and drag selection, then reset
+    await curve.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    cb = await curve.boundingBox();
     await page.click('button[aria-label="Zoom avant"]'); await page.waitForSelector('text=Reset zoom');
     await page.click('text=Reset zoom');
     await page.mouse.move(cb.x + cb.width * 0.2, cb.y + 60); await page.mouse.down(); await page.mouse.move(cb.x + cb.width * 0.6, cb.y + 60, { steps: 5 }); await page.mouse.up();
     await page.waitForSelector('text=Reset zoom'); await full('curve-zoom'); await page.click('text=Reset zoom');
+    // the profile is there, under the report
+    if (name === 'mobile') await page.click('[role=tab]:has-text("Résumé")');
+    await page.waitForSelector('[aria-label="Profil de la partie"]');
+    await page.locator('[aria-label="Profil de la partie"] button').first().click();
     if (name === 'mobile') await page.click('[role=tab]:has-text("Analyse")');
     await page.click('button[aria-label="Erreur suivant"]').catch(() => {});
     await page.click('button:has-text("Pourquoi ?")');
@@ -111,7 +155,7 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.click('form button:has-text("Comparer")');
     await page.waitForSelector('text=face à rival1'); await full('compare'); await overflow('compare');
     await page.click('[role=tab]:has-text("Mes périodes")'); await page.waitForSelector('text=Résultat');
-    await page.goto('http://localhost:5173/#/tester/review'); await page.waitForSelector('text=Courbe d’avantage', { state: 'attached' });
+    await page.goto('http://localhost:5173/#/tester/review'); await page.waitForSelector('svg[aria-label^="Courbe d’avantage"]', { state: 'attached' });
     await page.reload();
     await page.goto('http://localhost:5173/#/tester/games');
     await page.waitForSelector('li button:has-text("Revoir")');
