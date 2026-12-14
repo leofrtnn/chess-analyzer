@@ -16,13 +16,7 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
-      # Optional shared database, deployed once the two Cloudflare secrets exist (see README).
-      - name: Deploy the shared analysis database
-        continue-on-error: true
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: bash scripts/deploy-server.sh
+      # Static site only: no Worker, no database and no Cloudflare secret here, whatever secrets exist.
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist }
       - uses: actions/deploy-pages@v4

@@ -20,7 +20,15 @@ export interface AnalyzedMove extends PgnMove {
 }
 /** 'partial': first pass still running. 'quick': first pass done (provisional). 'final': target depth reached. */
 export type Stage = 'partial' | 'quick' | 'final';
-export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; stage?: Stage; total?: number; }
+/** reached: median depth Stockfish actually reached (the search is also capped in time, so a slow device may stop short). */
+export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; stage?: Stage; total?: number; reached?: number; }
+/** Median depth reached over the searched positions (mates and stalemates need no search). */
+export function reachedDepth(evals: (Evaluated | undefined)[]): number | undefined {
+  const d = evals.map((e) => e?.result?.lines[0]?.depth).filter((x): x is number => typeof x === 'number' && x > 0).sort((a, b) => a - b);
+  return d.length ? d[Math.floor(d.length / 2)] : undefined;
+}
+/** Below this, an analysis did not reach the depth it is labelled with. */
+export const shallow = (a: Analysis) => a.reached !== undefined && a.reached < DEPTHS[a.depth].depth - 2;
 export const isProvisional = (a: Analysis) => a.stage === 'partial' || a.stage === 'quick';
 
 /** White winning chances in percent (logistic model published by Lichess). */
@@ -145,5 +153,5 @@ export async function analyzeGame(engine: Engine, game: ParsedGame, depth: Depth
     evals.push(terminal(fen) ?? toEvaluated(fen, await engine.search(fen, DEPTHS[depth].depth, DEPTHS[depth].maxMs, signal)));
     onProgress(evals.length, fens.length);
   }
-  return { version: 1, engine: engine.name, depth, date: Date.now(), moves: buildMoves(game, evals), stage: 'final', total: game.moves.length };
+  return { version: 1, engine: engine.name, depth, date: Date.now(), moves: buildMoves(game, evals), stage: 'final', total: game.moves.length, reached: reachedDepth(evals) };
 }

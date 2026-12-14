@@ -6,6 +6,8 @@ const game = { url: 'https://www.chess.com/game/live/1', pgn: '1. f3 e5 2. g4 Qh
   const browser = await chromium.launch();
   const page = await browser.newPage();
   page.on('pageerror', (e) => { console.error(e.message); process.exitCode = 1; });
+  // a Content-Security-Policy refusal (engine, worker, wasm, fallback) must fail the check
+  page.on('console', (m) => { if (m.type() === 'error' && /Content Security Policy|Refused to/i.test(m.text())) { console.error('CSP:', m.text()); process.exitCode = 1; } });
   await page.addInitScript(() => localStorage.setItem('onboarded', '1'));
   await page.route('https://api.chess.com/**', (route) => {
     const u = route.request().url();
@@ -24,6 +26,7 @@ const game = { url: 'https://www.chess.com/game/live/1', pgn: '1. f3 e5 2. g4 Qh
   if (!/Stockfish 19/.test(engine ?? '')) throw new Error('Stockfish 19 did not load');
   if (!moves[2].includes('[Gaffe]')) throw new Error('g4 should be a blunder');
   if (!/\[(Meilleur|Très bon)\]/.test(moves[3])) throw new Error('Qh4# should be the best move');
+  if (process.exitCode) throw new Error('errors in the page (see above)');
   console.log('REAL ENGINE OK');
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

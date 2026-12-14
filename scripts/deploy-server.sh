@@ -14,5 +14,6 @@ $wrangler deploy
 sub=$(curl -sf -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN" "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/workers/subdomain" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>console.log(JSON.parse(s).result.subdomain))')
 url="https://neuillechess-api.$sub.workers.dev"
 curl -sf --retry 8 --retry-all-errors --retry-delay 5 "$url/api/health"
-echo "{\"apiUrl\": \"$url\"}" > dist/config.json
+# keep the other settings of config.json (accountApi): only apiUrl changes
+API_URL="$url" node -e 'const f="dist/config.json",fs=require("fs");let c={};try{c=JSON.parse(fs.readFileSync(f,"utf8"))}catch{};c.apiUrl=process.env.API_URL;fs.writeFileSync(f,JSON.stringify(c,null,1))'
 echo "Shared database: $url"

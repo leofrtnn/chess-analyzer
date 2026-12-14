@@ -13,7 +13,7 @@ type Range = [number, number];
 const L = 36, R = 8, T = 10;
 
 /** Monotone cubic path: smooth, and never overshoots the data. */
-function smooth(p: [number, number][]): string {
+export function smooth(p: [number, number][]): string {
   if (p.length < 2) return '';
   const n = p.length, d = p.slice(1).map((q, i) => (q[1] - p[i][1]) / (q[0] - p[i][0] || 1));
   const m = p.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : 2 / (1 / d[i - 1] + 1 / d[i])));
@@ -23,7 +23,7 @@ function smooth(p: [number, number][]): string {
   }, `M${p[0][0]},${p[0][1]}`);
 }
 
-const niceStep = (span: number) => { const raw = span / 5, mag = 10 ** Math.floor(Math.log10(raw || 1)); return [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= raw)!; };
+export const niceStep = (span: number) => { const raw = span / 5, mag = 10 ** Math.floor(Math.log10(raw || 1)); return [1, 2, 2.5, 5, 10].map((x) => x * mag).find((x) => x >= raw)!; };
 
 export function TimeChart({ points, min, max, baseline, format = (v) => String(Math.round(v)), cursor, onSelect, markers = [], zones = [], trend, split, compact, height = 240, color = '#a78bfa', name, second }: {
   points: Point[]; min?: number; max?: number; baseline?: number; format?: (v: number) => string; cursor?: number; onSelect?: (i: number) => void;

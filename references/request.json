@@ -1,0 +1,5 @@
+{
+  "mode": "check",
+  "why": "Contrôle avant la mise en production : secrets (présence seulement), accès à D1, schéma, zone DNS neuillechess.com, sous-domaine workers.dev. Rien n'est collecté ni déployé.",
+  "request": 3
+}

@@ -275,7 +275,7 @@ async function one(question: string, views: Views, level: Level, signal: AbortSi
   if (is('help')) return say('Je suis l’IA d’échecs de NeuilleChess, écrite pour ce site : rien à installer, aucune limite.\n• Sur une partie : « pk c’est une gaffe ? », « et si je joue Cf3 ? », « j’avais un mat ? », « quel plan ? »\n• Sur tes parties : « pourquoi je stagne ? », « avec les noirs ? »\n• Pour apprendre : règles, tactique, stratégie, ouvertures, finales.');
 
   if (views.playing && !review && !lesson && (is('best', 'why', 'threats', 'plan', 'whatif', 'mate', 'hanging', 'win') || written)) {
-    return say('Partie normale en cours : je ne donne aucune aide pendant que tu joues. Après la partie, on la revoit ensemble (ou lance une partie en mode assisté).');
+    return say('Défi RetroChess en cours : je ne donne aucune aide pour la solution. Le bouton « Indice » du défi propose un coup, et « Voir une solution » montre un chemin complet.');
   }
 
   if (exercise && !exercise.solved && (is('hint', 'why', 'best', 'whatif', 'more', 'mate', 'show', 'win', 'forcemate') || /indice|exercice|solution|marche/.test(q) || (past.intent === 'hint' && words <= 4))) {

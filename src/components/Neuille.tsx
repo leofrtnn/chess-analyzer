@@ -28,7 +28,7 @@ function Reply({ text }: { text: string }) {
 /** Three or four openers that fit the screen; after an answer, its own follow-ups come first. */
 function suggestions() {
   if (views.exercise) return views.exercise.solved ? ['Explique la solution', 'Quel thème travailler ?'] : ['Donne-moi un indice', 'Explique-moi cet exercice'];
-  if (views.playing) return ['Comment gérer mon temps ?', 'Explique le clouage'];
+  if (views.playing) return ['Comment marche RetroChess ?', 'Explique le roque'];
   if (views.review) return ['Pourquoi ce coup ?', 'Quel était le meilleur coup ?', 'Quelle menace surveiller ?', 'Quel est le plan ici ?'];
   if (views.app?.page === 'openings') return ['Quelle ouverture apprendre ?', 'Mes ouvertures', 'Explique la sicilienne'];
   if (views.app?.games.length) return ['Ma plus grande faiblesse ?', 'Pourquoi je stagne ?', 'Est-ce que je progresse ?', 'Ma semaine'];

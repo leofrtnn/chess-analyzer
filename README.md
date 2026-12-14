@@ -10,9 +10,10 @@ A game can also be brought in by its link. Lichess exports it directly. Chess.co
 link, so the game is searched in the monthly archives of one of its players (`src/library/link.ts`). The history
 stays on the device.
 
-The *Jouer* page plays against Stockfish (`src/play/`): weak levels pick among shallow candidate moves within a
-margin, middle levels use `UCI_Elo`, the top one is unlimited. The *Bot levels* workflow plays them against each other.
-Bot games are kept apart from real games.
+*RetroChess* (`#/@retro`, `src/retro/`) replaces play against bots: rebuild a target position from the initial
+position in an exact number of half-moves, playing both sides; every legal sequence that reaches it exactly is accepted.
+Puzzles are generated and verified offline (`scripts/retro/generate.ts`: an exhaustive solver counts every solution).
+Games played against bots in earlier versions stay in the library under "Mes imports".
 
 ## Run it
 Needs Node 22.13+.
@@ -36,7 +37,10 @@ available to every visitor and every device. To switch it on:
 1. Create a free account on cloudflare.com and open **Workers & Pages** once (this registers your `workers.dev` name).
 2. Create an API token (My Profile → API Tokens → template **Edit Cloudflare Workers**, then add the permission **Account · D1 · Edit**).
 3. In the GitHub repository: Settings → Secrets and variables → Actions, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
-4. Actions → *Deploy to GitHub Pages* → Run workflow.
+4. Run `bash scripts/deploy-server.sh` by hand with those two variables set, then publish the site with the `apiUrl`
+   it writes into `dist/config.json`.
+
+No workflow deploys it any more: publishing the site (`pages.yml`) never touches a Worker or a database.
 
 Limits: analyses are computed in visitors' browsers, so the server can check that an upload matches its game but not
 that its scores are genuine. PGN imports are never sent. Without the secrets, analyses stay in the browser; the
