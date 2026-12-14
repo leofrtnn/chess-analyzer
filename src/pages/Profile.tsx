@@ -20,11 +20,13 @@ import { PHASES, accuracy, aggregate, fmt, groupBy, mean, openings, playerMoves,
 import { stdev, style } from '../stats/style';
 import { weaknesses } from '../stats/weaknesses';
 import { date } from './Games';
+import { Chips, ProgressDashboard } from './ProgressDashboard';
+import { select as selectProgress, type ColorFilter } from '../stats/progress';
 
 /** The three pages built from the same selection of games. */
 export type Section = 'dashboard' | 'progress' | 'openings';
 export type Period = 'all' | '7' | '30' | '90' | '180' | '365';
-type Tab = 'overview' | 'progress' | 'style' | 'openings' | 'errors' | 'performance';
+type Tab = 'board' | 'overview' | 'progress' | 'style' | 'openings' | 'errors' | 'performance';
 const CLASSES = ['chess_bullet', 'chess_blitz', 'chess_rapid', 'chess_daily'] as const;
 const accOf = (a: Analyzed) => accuracy(playerMoves(a));
 const accMean = (l: Analyzed[]) => mean(l.map(accOf).filter((x): x is number => x !== null));
@@ -98,12 +100,13 @@ export const Profile = memo(function Profile({ section, username, profile, stats
   section: Section; sync: string; username: string; profile: ChessProfile; stats: Stats; games: Game[]; analyzed: Analyzed[]; loading: boolean;
   onOpen: (id: string, ply?: number) => void; onNeed: (days: number | null) => void;
 }) {
-  const [chosen, setTab] = useState<Tab>('progress');
+  const [chosen, setTab] = useState<Tab>('board');
   const tab: Tab = section === 'dashboard' ? 'overview' : section === 'openings' ? 'openings' : chosen;
   const [period, setPeriod] = useState<Period>('all');
   const [cadence, setCadence] = useState('all');
+  const [color, setColor] = useState<ColorFilter>('all');
   const [opening, setOpening] = useState('');
-  const byCadence = (g: Game) => cadence === 'all' || g.timeClass === cadence;
+  const byCadence = (g: Game) => (cadence === 'all' || g.timeClass === cadence) && (section !== 'progress' || color === 'all' || g.color === color);
 
   // a period needs its months and those of the period before; retried once the current loading ends
   useEffect(() => { if (period !== 'all' && !loading) onNeed(2 * Number(period)); }, [period, loading]);
@@ -116,7 +119,8 @@ export const Profile = memo(function Profile({ section, username, profile, stats
     const previous = period === 'all' ? [] : within(pool, (a) => a.game.endTime, 2 * Number(period), Number(period));
     const prevGames = period === 'all' ? [] : within(allGames.filter(byCadence), (g) => g.endTime, 2 * Number(period), Number(period));
     return { games, analyzed, previous, prevGames, a: aggregate(analyzed), r: record(games), ops: openings(games, analyzed), tips: coach(games, analyzed), weak: weaknesses(analyzed), style: style(analyzed) };
-  }, [allGames, allAnalyzed, period, cadence]);
+  }, [allGames, allAnalyzed, period, cadence, color]);
+  const progressSel = useMemo(() => (section === 'progress' ? selectProgress(allGames, allAnalyzed, { period, cadence, color }) : null), [section, allGames, allAnalyzed, period, cadence, color]);
   const { games, analyzed, previous, prevGames, a, r, ops, tips, weak } = v;
 
   const current = CLASSES.map((k) => ({ k: k.slice(6), r: stats[k] })).filter((x) => x.r?.last);
@@ -184,16 +188,24 @@ export const Profile = memo(function Profile({ section, username, profile, stats
           <Stat onClick={() => explore({ title: 'Parties analysées', ids: allAnalyzed.map((a) => a.game.id) })} label="Analysées" value={allAnalyzed.length} hint={`sur ${allGames.length}`} color="#34d399" />
           <Stat label="Précision" value={fmt(accMean(allAnalyzed), ' %')} hint={`${allAnalyzed.length} parties`} color="#a78bfa" info="Moyenne par partie, sur les parties analysées par NeuilleChess." />
         </div>
-      </div> : <h1 className="text-xl font-black">{section === 'progress' ? 'Progrès' : 'Ouvertures'}</h1>}
+      </div> : <h1 className="text-xl font-black">{section === 'progress' ? 'Progression' : 'Ouvertures'}</h1>}
 
-      {section === 'progress' && <Tabs label="Sections des progrès" value={tab} onChange={setTab} options={[['progress', 'Courbes'], ['style', 'Style de jeu'], ['errors', 'Erreurs'], ['performance', 'Performances']]} />}
-      <div className="flex flex-wrap items-center gap-2">
+      {section === 'progress' && <Tabs label="Sections des progrès" value={tab} onChange={setTab} options={[['board', 'Tableau de bord'], ['progress', 'Courbes'], ['style', 'Style de jeu'], ['errors', 'Erreurs'], ['performance', 'Performances']]} />}
+      {section === 'progress' && <div className="z-20 -mx-1 flex flex-wrap items-center gap-2 bg-ink/95 px-1 py-2 sm:sticky sm:top-0">
+        <Chips label="Période" value={period} onChange={setPeriod} options={[['7', '7 j'], ['30', '30 j'], ['90', '3 mois'], ['180', '6 mois'], ['365', '1 an'], ['all', 'Tout']]} />
+        <Chips label="Cadence" value={cadence} onChange={setCadence} options={[['all', 'Toutes'], ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['daily', 'Différé']]} />
+        <Chips label="Couleur" value={color} onChange={setColor} options={[['all', 'Les deux'], ['w', 'Blancs'], ['b', 'Noirs']]} />
+        {period === 'all' && <button className="btn !py-1 !text-xs" disabled={loading} onClick={() => onNeed(null)}>Charger 6 mois de plus</button>}
+        <span className="text-xs text-zinc-500">{loading ? 'Chargement…' : `${games.length} parties, ${analyzed.length} analysées`}</span>
+      </div>}
+      {section !== 'progress' && <div className="flex flex-wrap items-center gap-2">
         <Select label="Période" value={period} onChange={setPeriod} options={[['all', 'Tout le chargé'], ['7', '7 jours'], ['30', '30 jours'], ['90', '90 jours'], ['180', '6 mois'], ['365', '1 an']]} />
         <Select label="Cadence" value={cadence} onChange={setCadence} options={[['all', 'Toutes cadences'], ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['daily', 'Différé']]} />
         {period === 'all' && <button className="btn !py-1 !text-xs" disabled={loading} onClick={() => onNeed(null)}>Charger 6 mois de plus</button>}
         <span className="text-xs text-zinc-500">{loading ? 'Chargement…' : `${games.length} parties, ${analyzed.length} analysées`}</span>
-      </div>
-      {analyzed.length > 0 && analyzed.length < 5 && <p className="text-sm text-amber-300">Petit échantillon ({analyzed.length}) : ces chiffres sont indicatifs.</p>}
+      </div>}
+      {tab === 'board' && progressSel && <ProgressDashboard sel={progressSel} period={period} cadence={cadence} stats={stats} allGames={allGames} onOpen={onOpen} onNeed={onNeed} loading={loading} />}
+      {tab !== 'board' && analyzed.length > 0 && analyzed.length < 5 && <p className="text-sm text-amber-300">Petit échantillon ({analyzed.length}) : ces chiffres sont indicatifs.</p>}
 
       {tab === 'overview' && <>
         <DataStatus games={games} analyzed={analyzed} />

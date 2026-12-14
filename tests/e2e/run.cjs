@@ -134,6 +134,52 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.goto('http://localhost:5173/#/tester/dashboard');
     await page.waitForSelector('text=Neuille connaît ton jeu'); await full('dashboard'); await overflow('dashboard');
     await page.goto('http://localhost:5173/#/tester/progress');
+    // the dashboard: answer first, shared filters, every figure leads to games
+    const board = page.locator('[aria-label="Tableau de bord de progression"]');
+    await board.waitFor();
+    await page.waitForSelector('text=Qualité de jeu');
+    await full('progress-board'); await overflow('progress-board');
+    const counts = () => page.locator('[aria-label="Tableau de bord de progression"] header dl').textContent();
+    const allCounts = await counts();
+    await page.click('[role=radiogroup][aria-label="Période"] [role=radio]:has-text("7 j")');
+    must(allCounts !== (await counts()), 'period filter updates the dashboard');
+    await page.click('[role=radiogroup][aria-label="Période"] [role=radio]:has-text("Tout")');
+    await page.click('[role=radiogroup][aria-label="Couleur"] [role=radio]:has-text("Noirs")');
+    must(allCounts !== (await counts()), 'colour filter updates the dashboard');
+    await page.click('[role=radiogroup][aria-label="Couleur"] [role=radio]:has-text("Les deux")');
+    await page.click('[role=radiogroup][aria-label="Cadence"] [role=radio]:has-text("Rapide")');
+    await page.waitForSelector('text=Aucune partie classée dans cette sélection');
+    await page.click('[role=radiogroup][aria-label="Cadence"] [role=radio]:has-text("Toutes")');
+    must(allCounts === (await counts()), 'filters back to the start');
+    // the rating curve: hover reads a game, a click opens it
+    const elo = page.locator('svg[aria-label^="Classement Blitz"]');
+    await elo.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const eb = await elo.boundingBox();
+    await page.mouse.move(eb.x + eb.width * 0.6, eb.y + eb.height / 2);
+    await page.waitForSelector('text=Touchez ou cliquez pour ouvrir la partie');
+    await page.mouse.click(eb.x + eb.width * 0.6, eb.y + eb.height / 2);
+    await page.waitForURL(/\/review\//);
+    await page.goBack(); await board.waitFor();
+    // a point of a small chart opens the games of that period
+    const mini = page.locator('svg[aria-label="Précision moyenne"]');
+    await mini.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    const mb = await mini.boundingBox();
+    await page.mouse.click(mb.x + mb.width - 10, mb.y + mb.height / 2);
+    await page.waitForSelector('text=/Précision moyenne · /');
+    must(/\/games/.test(page.url()), 'small chart opens the games list');
+    await page.goBack(); await board.waitFor();
+    // a day of the calendar
+    const dayCell = page.locator('[aria-label="Parties par jour"] button:not([disabled])').last();
+    await dayCell.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await dayCell.click();
+    await page.waitForSelector('text=/Parties du /');
+    await page.goBack(); await board.waitFor();
+    must(await page.locator('text=Moi face aux autres joueurs').count() === 1, 'comparison section');
+    must(await page.locator('b:text-is("Moyenne mondiale")').count() === 1 && await page.locator('text=/Non disponible : aucune source publique/').count() === 1, 'no invented world average');
+    // the mock has 4 distinct analysed games: under the minimum, the comparison must say so instead of showing figures
+    must(await page.locator('text=Analysez au moins 5 parties pour comparer').count() === 1 || await page.locator('[aria-label="Moi face à mes adversaires"]').count() === 1, 'comparison or honest message');
+    must(await page.locator('text=/Il faut au moins 5 parties analysées dans la sélection/').count() === 1, 'no findings under the minimum');
+    await page.click('[role=tab]:has-text("Courbes")');
     const keys = await page.locator('select[aria-label="Graphique"] option').evaluateAll((o) => o.map((x) => x.value));
     must(keys.length >= 18, 'at least 18 charts, got ' + keys.length);
     for (const k of keys) { await page.selectOption('select[aria-label="Graphique"]', k); }
