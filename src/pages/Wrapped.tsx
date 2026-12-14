@@ -147,6 +147,7 @@ function build(w: W, openGame: (id: string) => void, username: string): Screen[]
   if (w.games >= 10) { const max = Math.max(...w.volume.grid.flat()); s.push({ key: 'habits', bg: '#1b1240', kicker: 'Habitudes', title: w.volume.topHour !== null ? `Ton heure : ${w.volume.topHour} h` : 'Tes habitudes', sample: sample(w.games),
     body: <>
       <div className="overflow-x-auto"><div className="grid w-max grid-cols-[4.5rem_repeat(24,14px)] gap-[3px] text-[10px]" role="img" aria-label="Parties par jour de la semaine et par heure">
+        <span />{Array.from({ length: 24 }, (_, h) => <span key={`h${h}`} className="text-center opacity-60">{h % 6 === 0 ? `${h}h` : ''}</span>)}
         {w.volume.grid.map((row, d) => [<span key={`l${d}`} className="pr-1 opacity-70">{DAYS[d]}</span>, ...row.map((v, h) => <i key={`${d}-${h}`} title={`${DAYS[d]} ${h} h : ${v}`} className="size-[14px] rounded-[3px]" style={{ background: v ? `color-mix(in oklab, ${GOLD} ${20 + (80 * v) / max}%, #1b1636)` : '#2a2350' }} />)])}
       </div></div>
       <p className="text-lg">Ton jour le plus joué : <b>{DAYS[w.habits.weekdays.indexOf(Math.max(...w.habits.weekdays))]}</b>. {w.volume.perWeek !== null ? `${n1(w.volume.perWeek)} parties par semaine en moyenne.` : ''}</p>
