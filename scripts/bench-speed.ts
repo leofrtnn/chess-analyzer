@@ -63,3 +63,14 @@ const a = await time(`avant : passe rapide + approfondie, ${old} moteur(s)`, old
 const b = await time(`passe approfondie seule, ${old} moteur(s)`, old, true, pgns);
 const c = await time(`passe approfondie seule, ${now} moteur(s)`, now, true, pgns);
 console.log(`Gain : ×${(a / b).toFixed(2)} sans la passe rapide, ×${(a / c).toFixed(2)} avec les moteurs en plus.`);
+
+// cost of the number of lines (MultiPV) asked at depth 14, on the positions of the first two games, one engine
+const fens = pgns.slice(0, 2).flatMap((p) => parsePgn(p).moves.map((m) => m.fenAfter));
+for (const mpv of [1, 2, 3]) {
+  const e = await createProcessEngine(FILE);
+  const t0 = Date.now();
+  let depth = 0;
+  for (const f of fens) depth += (await e.search(f, 14, 2000, undefined, mpv)).lines[0]?.depth ?? 0;
+  e.quit();
+  console.log(`MultiPV ${mpv} : ${((Date.now() - t0) / fens.length).toFixed(0)} ms par position (profondeur moyenne ${(depth / fens.length).toFixed(1)})`);
+}
