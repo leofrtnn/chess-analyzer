@@ -230,11 +230,10 @@ export const PlayerProfile = memo(function PlayerProfile({ username, profile, st
         <Reference analyzed={analyzed} rating={ratingNow ?? null} cadence={cadence} color={side} />
       </section>
 
-      <nav className="grid grid-cols-2 gap-2 border-t border-edge pt-4 text-sm sm:grid-cols-4" aria-label="Aller plus loin">
+      <nav className="grid grid-cols-2 gap-2 border-t border-edge pt-4 text-sm sm:grid-cols-3" aria-label="Aller plus loin">
         <a className="btn" href={`#/${u}/training`}>🏋️ Rejouer mes erreurs</a>
         <a className="btn" href={`#/${u}/compare`}>🆚 Comparer</a>
         <a className="btn" href={`#/${u}/stats`}>📊 Statistiques</a>
-        <a className="btn" href={`#/${u}/fairplay`}>🛡️ Anti-triche</a>
       </nav>
     </div>
   );

@@ -37,7 +37,6 @@ const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m
 const RetroChess = lazy(() => import('./pages/RetroChess').then((m) => ({ default: m.RetroChess })));
 const PlayerProfile = lazy(() => import('./pages/PlayerProfile').then((m) => ({ default: m.PlayerProfile })));
 const AnalyzeAll = lazy(() => import('./pages/AnalyzeAll').then((m) => ({ default: m.AnalyzeAll })));
-const FairPlay = lazy(() => import('./pages/FairPlay').then((m) => ({ default: m.FairPlay })));
 const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
 
 /** A function whose identity never changes but which always runs the latest code, so memoized pages do not redraw. */
@@ -64,9 +63,9 @@ const nav = (...p: string[]) => { location.hash = '/' + p.map(encodeURIComponent
 
 /** Pages with no player in the address, and the pages of a player: anything else is a 404. */
 const SPECIAL = new Set(['@retro', '@play', '@settings', '@account', '@analyze', '@import', '@global', LOCAL_OWNER]);
-const TABS = new Set(['profile', 'stats', 'analyze', 'progress', 'openings', 'compare', 'training', 'fairplay', 'games', 'review', 'dashboard', 'wrapped']);
+const TABS = new Set(['profile', 'stats', 'analyze', 'progress', 'openings', 'compare', 'training', 'games', 'review', 'dashboard', 'wrapped']);
 /** Former pages and their new place (old links keep working). */
-const MOVED: Record<string, string> = { dashboard: 'profile', wrapped: 'profile', '': 'profile' };
+const MOVED: Record<string, string> = { dashboard: 'profile', wrapped: 'profile', fairplay: 'profile', '': 'profile' };
 
 function NotFound() {
   return (
@@ -459,7 +458,7 @@ export function App() {
     { key: 'retro', label: 'RetroChess', href: '#/@retro' },
   ];
   const where = route === '@import' ? 'import' : route === '@analyze' ? 'analyze' : route.startsWith('@') && !local ? route.slice(1) : !username ? 'home'
-    : tab === 'review' || tab === 'training' ? 'games' : ['stats', 'progress', 'openings', 'compare', 'fairplay'].includes(tab) ? 'profile' : tab;
+    : tab === 'review' || tab === 'training' ? 'games' : ['stats', 'progress', 'openings', 'compare'].includes(tab) ? 'profile' : tab;
 
   // what Neuille can see of the current screen
   useEffect(() => {
@@ -503,7 +502,6 @@ export function App() {
                   : (tab === 'stats' || tab === 'progress' || tab === 'openings') && player ? <Profile section={tab === 'stats' ? 'dashboard' : tab} username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} loading={loading} sync={sync} onNeed={onNeed} onOpen={onOpen} />
                     : tab === 'compare' && player ? <Compare username={username} games={games} analyzed={analyzed} busy={!!job} version={results.size} onAnalyze={onCompare} />
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />
-                      : tab === 'fairplay' ? <FairPlay username={username} analyzed={analyzed} />
                         : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={covered} loading={loading} busy={!!job} statuses={statuses} queued={!!campaign && !campaign.paused} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} onRemove={onRemove} owner={username} />}
       </Suspense>
       <Neuille />
