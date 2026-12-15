@@ -11,7 +11,7 @@ import { usePrefs } from '../usePrefs';
 import { summarize } from '../stats/stats';
 import { PieceShape } from './pieces';
 import { Avatar, publicProfile } from './Players';
-import { CAT, CADENCE_FR } from './ui';
+import { CAT, CADENCE_FR, TRICKY } from './ui';
 import { QualityBar, grade } from './visual';
 
 type C = 'w' | 'b';
@@ -133,6 +133,16 @@ export const GameReport = memo(function GameReport({ game, moves, names, moments
         </div>
         <p className="-mt-1 mb-3 text-center text-xs text-zinc-500">Touche un nombre pour voir les coups.</p>
         <div className="mx-auto max-w-2xl">
+          <div className="grid grid-cols-[1fr_7.5rem_1fr] items-center gap-2">
+            {(['w', 'b'] as const).map((c) => {
+              const list = moves.filter((m) => m.color === c && m.tricky), n = list.length, top = Math.max(1, ...SHOWN.flatMap((k) => [stats.w.counts[k], stats.b.counts[k]]));
+              const cell = <button key={c} type="button" disabled={!n} onClick={() => list[0] && onGo(list[0].ply)} aria-label={`Délicat, ${NAME[c]} : ${n}`} className={`flex min-h-7 items-center gap-2 enabled:cursor-pointer ${c === 'w' ? 'flex-row-reverse' : ''}`}>
+                <span className={`h-2.5 flex-1 ${c === 'w' ? 'flex justify-end' : ''}`}><i className="block h-full rounded-full" style={{ width: `${(100 * n) / top}%`, background: TRICKY.color }} /></span>
+                <b className={`w-6 text-sm tabular-nums ${n ? '' : 'text-zinc-600'}`}>{n}</b>
+              </button>;
+              return c === 'w' ? [cell, <span key="l" className="text-center text-xs" style={{ color: TRICKY.color }}><b>{TRICKY.icon}</b> {TRICKY.label}</span>] : cell;
+            })}
+          </div>
           {SHOWN.map((cat) => (
             <div key={cat} className="grid grid-cols-[1fr_7.5rem_1fr] items-center gap-2">
               {bar('w', cat)}

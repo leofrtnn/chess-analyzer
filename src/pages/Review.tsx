@@ -1,5 +1,5 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
-import { DEPTHS, formatScore, toEvaluated, terminal, type DepthKey, type Score } from '../analysis/analyze';
+import { DEPTHS, formatScore, toEvaluated, terminal, withTricky, type DepthKey, type Score } from '../analysis/analyze';
 import type { CachedSearch } from '../analysis/position';
 import type { Progress as Job } from '../analysis/progressive';
 import { explain, frSan } from '../analysis/explain';
@@ -22,7 +22,7 @@ import { setPrefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
 import { ChessCoach } from '../components/ChessCoach';
 import { EvalBar, leader } from '../components/eval';
-import { CAT, CopyButton, Info, PHASE_FR, Progress, Select, Tabs } from '../components/ui';
+import { CAT, CopyButton, Info, PHASE_FR, Progress, Select, TRICKY, Tabs, shown } from '../components/ui';
 import { isError, isOptimal, type Analyzed } from '../stats/stats';
 import { date } from './Games';
 
@@ -44,7 +44,8 @@ type Live = { fen: string; result?: CachedSearch; score?: Score; thinking: boole
 /** One half-move of the list: only the two rows whose selection changes are redrawn. */
 const MoveRow = memo(function MoveRow({ move: m, active, onGo }: { move: Analyzed['analysis']['moves'][number]; active: boolean; onGo: (ply: number) => void }) {
   const special = isError(m) || m.category === 'inaccuracy' || m.category === 'brilliant' || m.category === 'great';
-  return <li><button title={CAT[m.category].label} onClick={() => onGo(m.ply)} className={`flex w-full cursor-pointer justify-between rounded px-1.5 py-1 text-left ${active ? 'bg-violet/35' : 'hover:bg-raised'}`}><span style={{ color: special ? CAT[m.category].color : undefined }}>{frSan(m.san)}</span><b style={{ color: CAT[m.category].color }}>{CAT[m.category].icon}</b></button></li>;
+  const c = shown(m);
+  return <li><button title={c.label} onClick={() => onGo(m.ply)} className={`flex w-full cursor-pointer justify-between rounded px-1.5 py-1 text-left ${active ? 'bg-violet/35' : 'hover:bg-raised'}`}><span style={{ color: special || m.tricky ? c.color : undefined }}>{frSan(m.san)}</span><b style={{ color: c.color }}>{c.icon}</b></button></li>;
 });
 
 export function Review({ data, job, username, startPly, errorsOnly, onBack, onReanalyze, search, peek, prefetch, busy }: {
@@ -53,7 +54,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
   peek: (fen: string) => Promise<CachedSearch | undefined>;
   prefetch: (fens: string[], signal: AbortSignal) => void;
 }) {
-  const { game, analysis } = data, { moves } = analysis;
+  const { game, analysis } = data, moves = useMemo(() => withTricky(analysis.moves), [analysis.moves]);
   const total = analysis.total ?? moves.length;
   const [ply, setPly] = useState(() => (errorsOnly ? toReview(moves, game.color)[0]?.ply ?? 0 : Math.min(startPly, moves.length)));
   const [flipped, setFlipped] = useState(game.color === 'b');
@@ -232,7 +233,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
           <div className="mb-1">{bar(flipped ? 'w' : 'b')}</div>
           <div className="flex gap-1.5">
             <EvalBar score={score} flipped={flipped} />
-            <div className="min-w-0 flex-1"><Board fen={fen} flipped={flipped} arrows={drawn ? [...arrows, ...drawn.arrows.map((uci) => ({ uci, color: '#22d3ee' }))] : arrows} last={line ? step : move} badge={!line && move ? CAT[move.category] : undefined} marks={[...(!line && info && why ? info.marks : []), ...toSquares(drawn?.squares ?? []).map((square) => ({ square, color: '#22d3ee' }))]} onMove={explore} annotate /></div>
+            <div className="min-w-0 flex-1"><Board fen={fen} flipped={flipped} arrows={drawn ? [...arrows, ...drawn.arrows.map((uci) => ({ uci, color: '#22d3ee' }))] : arrows} last={line ? step : move} badge={!line && move ? shown(move) : undefined} marks={[...(!line && info && why ? info.marks : []), ...toSquares(drawn?.squares ?? []).map((square) => ({ square, color: '#22d3ee' }))]} onMove={explore} annotate /></div>
           </div>
                     <div className="mt-1">{bar(flipped ? 'b' : 'w')}</div>
           <div className="mt-2 grid grid-cols-7 gap-1">
@@ -313,7 +314,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
             <ChessCoach mood="neutral" title="Prêt ?" text="Avance avec ▶, ton clavier ou la courbe. Tu peux aussi glisser une pièce pour essayer tes propres idées." />
           ) : (
             <>
-              <ChessCoach mood={info.mood} title={`${CAT[move.category].icon} ${frSan(move.san)} · ${CAT[move.category].label}`} color={CAT[move.category].color}
+              <ChessCoach mood={info.mood} title={`${shown(move).icon} ${frSan(move.san)} · ${shown(move).label}`} color={shown(move).color}
                 text={`${info.headline} ${info.simple}`} open={why} onWhy={() => setWhy(!why)} onShow={move.pv.length ? () => { show(move.pv); document.getElementById('board')?.scrollIntoView({ block: 'nearest' }); } : undefined}>
                 <div className="mt-3 space-y-2 border-t border-edge pt-2 text-sm">
                   <Select label="Niveau d’explication" value={level} onChange={setLevel} options={[['simple', 'Niveau 1 · Simple'], ['strategic', 'Niveau 2 · Stratégique'], ['expert', 'Niveau 3 · Expert']]} />
@@ -321,6 +322,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
                   {level === 'expert' && info.expert.map((t) => <p key={t} className="text-zinc-400">{t}</p>)}
                   {level === 'expert' && <p className="text-xs text-zinc-500">{analysis.engine}, profondeur {DEPTHS[analysis.depth].depth}.</p>}
                   <p className="text-zinc-300"><b>Pourquoi « {CAT[move.category].label} » :</b> {whyText(move)} {difficulty(move)}</p>
+                  {move.tricky && <p className="text-zinc-300"><b style={{ color: TRICKY.color }}>!? Délicat :</b> après ce coup, l’adversaire n’a qu’une seule bonne réponse{move.replyPv?.[0] ? ` (${frSan(move.replyPv[0])})` : ''} ; les autres lui coûtent cher.</p>}
                   {kinds(move).length > 0 && <div className="flex flex-wrap gap-1">{kinds(move).map((k) => <span key={k} className="rounded-full bg-raised px-2 py-0.5 text-xs text-amber-200">{KIND_FR[k]}</span>)}</div>}
                   <p><b className="text-electric">La prochaine fois :</b> {info.advice}</p>
                 </div>

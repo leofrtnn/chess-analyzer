@@ -15,6 +15,8 @@ export interface AnalyzedMove extends PgnMove {
   cpLoss: number; accuracy: number; category: Category; phase: Phase;
   bestUci: string; bestSan: string; pv: string[]; altSan?: string; altPv: string[]; replyPv?: string[];
   missedMate: boolean; missedTactic: boolean;
+  /** « Délicat » (!?): a sound move after which the opponent has only one good reply (see `isTricky`) */
+  tricky?: boolean;
   /** Win-chance points between the best and second-best moves (absent in older analyses). */
   gap?: number;
 }
@@ -83,6 +85,32 @@ export function classify(v: Verdict): Category {
   if (loss <= 10) return 'inaccuracy';
   if (loss <= 20) return 'mistake';
   return 'blunder';
+}
+
+/**
+ * « Délicat » (!?), inspired by the « Tricky » label Chess.com added in December 2026 without publishing its definition.
+ * NeuilleChess's own rule: the move costs little (at most 5 points of winning chances), the game is still open
+ * (between 20 and 90 % for the mover), and afterwards the opponent has one good reply only: their best reply is worth
+ * at least 20 points more than their second choice. Obvious replies do not count: fewer than 3 legal moves (a check
+ * with one way out) or a best reply that captures (taking back a piece is no puzzle). The move keeps its own quality
+ * for every statistic; « Délicat » is shown on top of it.
+ */
+export function isTricky(o: { loss: number; winPlayed: number; isTop: boolean; replyGap: number | undefined; replyLegal: number; replyCaptures: boolean }) {
+  return !o.isTop && o.loss <= 5 && o.winPlayed >= 20 && o.winPlayed <= 90 && o.replyGap !== undefined && o.replyGap >= 20 && o.replyLegal >= 3 && !o.replyCaptures;
+}
+
+/** Marks the « Délicat » moves of a game from its analysed moves alone (works for analyses made before the label). */
+export function withTricky(moves: AnalyzedMove[]): AnalyzedMove[] {
+  return moves.map((m, i) => {
+    const next = moves[i + 1], mine = (w: number) => (m.color === 'w' ? w : 100 - w);
+    if (!next) return m.tricky ? { ...m, tricky: false } : m;
+    const after = parseFen(next.fenBefore), reply = fromUci(after, next.bestUci);
+    const tricky = isTricky({
+      loss: Math.max(0, mine(m.winBefore) - mine(m.winAfter)), winPlayed: mine(m.winAfter), isTop: m.category === 'brilliant' || m.category === 'great',
+      replyGap: next.gap, replyLegal: legalMoves(after).length, replyCaptures: !!reply?.captured,
+    });
+    return tricky === !!m.tricky ? m : { ...m, tricky };
+  });
 }
 
 export interface Evaluated { scores: Score[]; result?: SearchResult; }
