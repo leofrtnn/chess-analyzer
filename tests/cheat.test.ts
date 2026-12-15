@@ -48,3 +48,25 @@ test('a game too short to judge, and both sides of the game judged are left out 
   const s = side('same', 1500, game(r, 0.5, 0.5).analysis.moves)!;
   assert.equal(indexOf(s, Array.from({ length: 30 }, () => ({ ...s }))).index, null, 'only its own game: nothing to compare with');
 });
+
+test('five levels: an honest player is never above « suspect », one game never reaches the top level', async () => {
+  const { playerLevel, gameLevel } = await import('../src/stats/cheat');
+  assert.equal(playerLevel(50, 80), 'normal');
+  assert.equal(playerLevel(30, 80), 'clean');
+  assert.equal(playerLevel(70, 80), 'suspect');
+  assert.equal(playerLevel(80, 20), 'potentiel');
+  assert.equal(playerLevel(92, 20), 'cheater');
+  assert.equal(playerLevel(99, 1), 'suspect', 'one game alone');
+  assert.equal(playerLevel(92, 5), 'potentiel', 'too few games for the top level');
+  assert.equal(gameLevel(99), 'potentiel');
+  assert.equal(gameLevel(85), 'suspect');
+  // honest players, many synthetic profiles of 10 games: none reaches « potentiel cheater »
+  const r = rng(21);
+  let worst = 0;
+  for (let p = 0; p < 200; p++) {
+    const games = Array.from({ length: 10 }, () => r() * 100), avg = games.reduce((s, x) => s + x, 0) / 10;
+    worst = Math.max(worst, avg);
+    assert.notEqual(playerLevel(Math.round(avg), 10), 'cheater');
+  }
+  assert.ok(worst < 85, `highest honest average ${worst.toFixed(0)}`);
+});
