@@ -87,7 +87,9 @@ for (const mpv of [1, 2, 3]) {
   const check = createScheduler(async () => e, 1, memoryCache());
   let ok = 0;
   const t0 = Date.now();
-  for (const a of last) if (await spotCheck(a, (fen) => check.search(fen, 'standard', PRIORITY.background))) ok++;
+  const reasons: string[] = [];
+  for (const a of last) if (await spotCheck(a, (fen) => check.search(fen, 'standard', PRIORITY.background), Math.random, (r) => reasons.push(r))) ok++;
+  console.log(`Écarts : ${reasons.join(', ') || 'aucun'}`);
   e.quit();
   console.log(`Vérification d'analyses reçues : ${ok}/${last.length} acceptées, ${((Date.now() - t0) / last.length / 1000).toFixed(1)} s par partie (1 moteur)`);
 }

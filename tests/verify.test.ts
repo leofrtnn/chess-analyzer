@@ -44,3 +44,17 @@ test('one small disagreement (another build of the engine) is tolerated', async 
   // only position 5 disagrees; if drawn it is the single disagreement allowed
   assert.equal(await spotCheck(analysis(moves), engine, random), true);
 });
+
+test('a best move that is not among the two lines but keeps the evaluation is accepted; a bad one is not', async () => {
+  // start position: the "engine" gives the same +30 after any move, except after a2a3 (-200 for White)
+  const start = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
+  const search = async (f: string): Promise<SearchResult> => {
+    if (f === start) return truth();
+    const black = f.split(' ')[1] === 'b', bad = f.startsWith('rnbqkbnr/pppppppp/8/8/8/P7/');
+    return { best: 'e7e5', lines: [{ cp: (bad ? 200 : -30) * (black ? 1 : -1), depth: 14, pv: ['e7e5'] }] };
+  };
+  // the same position twice: one disagreement alone is tolerated, two are not
+  const a = (best: string) => analysis([1, 2].map((ply) => ({ ply, fenBefore: start, bestUci: best, winBefore: 52.8, category: 'good' }) as AnalyzedMove));
+  assert.equal(await spotCheck(a('g1f3'), search, random), true, 'equal alternative');
+  assert.equal(await spotCheck(a('a2a3'), search, random), false, 'a losing move called best');
+});

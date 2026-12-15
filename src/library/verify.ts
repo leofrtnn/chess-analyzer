@@ -6,12 +6,13 @@
  */
 import { toEvaluated, winChance, type Analysis } from '../analysis/analyze';
 import type { SearchResult } from '../engine/stockfish';
+import { fromUci, makeMove, parseFen, toFen } from '../chess/chess';
 
 /** Gap allowed between two searches at the same depth (other engine build, other hash contents). */
 export const WIN_TOLERANCE = 12;
 const SAMPLE = 6, ERRORS = 3;
 
-export async function spotCheck(a: Analysis, search: (fen: string) => Promise<SearchResult>, random = Math.random): Promise<boolean> {
+export async function spotCheck(a: Analysis, search: (fen: string) => Promise<SearchResult>, random = Math.random, why: (reason: string) => void = () => undefined): Promise<boolean> {
   const moves = a.moves;
   if (!moves.length) return false;
   const errors = moves.map((_, i) => i).filter((i) => moves[i].category === 'blunder' || moves[i].category === 'mistake');
@@ -20,9 +21,16 @@ export async function spotCheck(a: Analysis, search: (fen: string) => Promise<Se
   const check = async (i: number) => {
     const m = moves[i], r = await search(m.fenBefore);
     const ev = toEvaluated(m.fenBefore, r), win = winChance(ev.scores[0]);
-    const firsts = r.lines.filter(Boolean).slice(0, 2).map((l) => l.pv[0]);
-    // same evaluation, and the move given as best is one of the engine's two choices here
-    return Math.abs(win - m.winBefore) <= WIN_TOLERANCE && firsts.includes(m.bestUci);
+    if (Math.abs(win - m.winBefore) > WIN_TOLERANCE) { why(`évaluation ${m.ply}`); return false; }
+    // the move given as best is one of the engine's two choices here…
+    if (r.lines.filter(Boolean).slice(0, 2).some((l) => l.pv[0] === m.bestUci)) return true;
+    // …or, when several moves are worth the same, it keeps the evaluation once played
+    const pos = parseFen(m.fenBefore), best = fromUci(pos, m.bestUci);
+    if (!best) { why(`coup ${m.ply}`); return false; }
+    const next = toFen(makeMove(pos, best)), after = winChance(toEvaluated(next, await search(next)).scores[0]);
+    const ok = (pos.turn === 'w' ? win - after : after - win) <= WIN_TOLERANCE / 2;
+    if (!ok) why(`meilleur coup ${m.ply}`);
+    return ok;
   };
   // the moves called errors must all be confirmed; among the others, one disagreement is allowed
   for (const i of pickErrors) if (!(await check(i))) return false;
