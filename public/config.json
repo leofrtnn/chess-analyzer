@@ -1,4 +1,6 @@
 {
  "apiUrl": "",
- "accountApi": ""
+ "accountApi": "",
+ "supabaseUrl": "",
+ "supabaseKey": ""
 }

@@ -13,7 +13,8 @@ Audit des workflows : `docs/workflows.md`.
 |---|---|---|---|---|
 | Site | application (React, Stockfish dans le navigateur) | GitHub Pages, domaine neuillechess.com | `pages.yml` à chaque push sur `main` | en production (version de `main`) |
 | Moteur | Stockfish 19 lite (GPL-3.0) servi par le site ; secours Stockfish 10 sur cdnjs | GitHub Pages | téléchargé au build (`npm run build`) | en production |
-| Base partagée d'analyses | `server-cf/` : Worker `neuillechess-api`, tables `shared`, `sync`. Chaque analyse reçue est revérifiée par l'appareil qui la reçoit (`src/library/verify.ts` : 6 positions au hasard + les erreurs annoncées) | Cloudflare Workers + D1 `neuillechess` | `shared.yml`, manuel uniquement ; puis `apiUrl` dans `public/config.json` | jamais déployée |
+| Base partagée d'analyses (Supabase, choisie) | `supabase/shared.sql` : table `shared_analyses` lisible par tous, écriture seulement par la fonction `publish_analysis` ; le navigateur y accède avec la clé publique du projet | Supabase (projet de l'utilisateur) | une fois : exécuter le SQL, puis `supabaseUrl` et `supabaseKey` (clé publique) dans `public/config.json` | pas encore branchée |
+| Base partagée d'analyses (variante Cloudflare, non utilisée) | `server-cf/` : Worker `neuillechess-api`, tables `shared`, `sync`. Chaque analyse reçue est revérifiée par l'appareil qui la reçoit (`src/library/verify.ts` : 6 positions au hasard + les erreurs annoncées) | Cloudflare Workers + D1 `neuillechess` | `shared.yml`, manuel uniquement ; puis `apiUrl` dans `public/config.json` | jamais déployée |
 | Serveur de comptes | `server-account/` : sessions, profils associés, synchronisation | Worker `neuillechess-account` + D1 `neuillechess-accounts` + tâche planifiée toutes les 30 min | `account.yml`, manuel uniquement | jamais déployé |
 | Références par tranche Elo | collecte et agrégation | GitHub Actions + D1 `neuillechess` (tables `ref_*`) | `references.yml` : commit de `references/request.json` sur `refonte-resume`, ou manuel | pilotes jetables faits ; aucune référence validée |
 | API publique Chess.com | parties, profils | Chess.com | — | utilisée (lecture seule, sans compte) |
@@ -26,6 +27,7 @@ La publication du site ne déploie plus jamais de Worker ni de base, quels que s
 
 | Clé | Valeur | Effet si vide |
 |---|---|---|
+| `supabaseUrl`, `supabaseKey` | projet Supabase et sa clé publique (« publishable » / « anon », faite pour être dans le navigateur ; jamais la clé `service_role`) | prioritaires sur `apiUrl` |
 | `apiUrl` | adresse de la base partagée (écrite automatiquement par `deploy-server.sh`, qui garde désormais les autres clés) | analyses gardées sur chaque appareil |
 | `accountApi` | adresse du serveur de comptes, idéalement `https://api.neuillechess.com` | page « Mon compte » : « comptes pas encore activés » |
 
