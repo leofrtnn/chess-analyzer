@@ -12,6 +12,10 @@ export const CAT: Record<Category, { label: string; color: string; icon: string 
   mistake: { label: 'Erreur', color: '#f9703e', icon: '?' },
   blunder: { label: 'Gaffe', color: '#f43f5e', icon: '??' },
 };
+/** « Délicat » is shown on top of the move's own quality (see analysis/analyze.ts isTricky). */
+export const TRICKY = { label: 'Délicat', color: '#c084fc', icon: '!?' };
+/** What to show for a move: « Délicat » when it is one, its quality otherwise. */
+export const shown = (m: { category: Category; tricky?: boolean }) => (m.tricky ? TRICKY : CAT[m.category]);
 export const PHASE_FR: Record<Phase, string> = { opening: 'Ouverture', middlegame: 'Milieu de jeu', endgame: 'Finale' };
 export const CADENCE_FR: Record<string, string> = { bullet: 'Bullet', blitz: 'Blitz', rapid: 'Rapide', daily: 'Différé' };
 export const RESULT_FR = { win: 'Victoire', loss: 'Défaite', draw: 'Nulle' } as const;
