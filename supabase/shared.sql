@@ -1,4 +1,6 @@
 -- NeuilleChess: shared analysis database on Supabase.
+-- Applied to the Supabase project « neuillechess » (haphlfhhbumihlihczih) on 15 December 2026.
+-- The security advisor warns that anon may call a SECURITY DEFINER function: intended, it is the only way to write.
 -- Run once in the Supabase SQL editor (Project > SQL Editor > New query > paste > Run). Running it again is harmless.
 --
 -- Anyone may read analyses. Nobody may write the table directly: uploads go through publish_analysis(), which checks
@@ -18,7 +20,8 @@ create table if not exists public.shared_analyses (
 alter table public.shared_analyses enable row level security;
 drop policy if exists "anyone reads" on public.shared_analyses;
 create policy "anyone reads" on public.shared_analyses for select to anon, authenticated using (true);
-revoke insert, update, delete on public.shared_analyses from anon, authenticated;
+-- Supabase grants every right on new tables to anon by default: read only here
+revoke all on public.shared_analyses from anon, authenticated;
 grant select on public.shared_analyses to anon, authenticated;
 
 create or replace function public.publish_analysis(p_fp text, p_analysis jsonb)
