@@ -117,7 +117,7 @@ const state = (page) => page.textContent('[data-testid=campaign-state]');
   // the profile now has data
   await page.goto('http://localhost:5173/#/massif/profile');
   await page.waitForSelector('h2:has-text("Mon style")');
-  const shown = await page.textContent('[data-stat="Parties"] span');
+  const shown = await page.textContent('[data-stat="Parties"] b');
   must(shown === String(N), `the duplicate counts once on the profile: ${shown}`);
   await page.screenshot({ path: '/tmp/shots-campaign/profile.png', fullPage: true });
   // mobile layout of the page

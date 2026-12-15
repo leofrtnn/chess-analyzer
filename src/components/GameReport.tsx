@@ -12,6 +12,7 @@ import { summarize } from '../stats/stats';
 import { PieceShape } from './pieces';
 import { Avatar, publicProfile } from './Players';
 import { CAT, CADENCE_FR } from './ui';
+import { QualityBar, grade } from './visual';
 
 type C = 'w' | 'b';
 const NAME = { w: 'Blancs', b: 'Noirs' } as const;
@@ -46,7 +47,7 @@ function Gauge({ value, color }: { value: number | null; color: C }) {
         <circle cx="50" cy="50" r={r} fill="none" stroke={color === 'w' ? '#f4f4f5' : '#9554fb'} strokeWidth="9" strokeDasharray={`${(v / 100) * len} ${len}`} transform="rotate(-90 50 50)" />
         <text x="50" y="56" textAnchor="middle" fontSize="21" fontWeight="800" fill="currentColor">{value === null ? '—' : value.toFixed(1)}</text>
       </svg>
-      <figcaption className="text-xs text-zinc-400">Précision {NAME[color]}</figcaption>
+      <figcaption className="text-center text-xs text-zinc-400"><b className="block text-sm" style={{ color: grade(value).color }}>{grade(value).label}</b>Précision {NAME[color]}</figcaption>
     </figure>
   );
 }
@@ -127,7 +128,10 @@ export const GameReport = memo(function GameReport({ game, moves, names, moments
       <section id="face-a-face" aria-label="Face à face">
         <h2 className="mb-3 text-xl">Face à face</h2>
         <div className="mb-4 flex justify-center gap-6 sm:gap-20"><Gauge value={stats.w.accuracy} color="w" /><Gauge value={stats.b.accuracy} color="b" /></div>
-        <p className="-mt-2 mb-3 text-center text-xs text-zinc-500">Précision : de 0 à 100, selon les chances de gain perdues à chaque coup. Touche un nombre pour voir les coups.</p>
+        <div className="mx-auto mb-4 grid max-w-2xl gap-3 sm:grid-cols-2">
+          {(['w', 'b'] as const).map((c) => <div key={c}><p className="mb-1 text-xs text-zinc-400">{c === 'w' ? '♔' : '♚'} {names[c]}</p><QualityBar moves={moves.filter((m) => m.color === c)} legend={false} /></div>)}
+        </div>
+        <p className="-mt-1 mb-3 text-center text-xs text-zinc-500">Touche un nombre pour voir les coups.</p>
         <div className="mx-auto max-w-2xl">
           {SHOWN.map((cat) => (
             <div key={cat} className="grid grid-cols-[1fr_7.5rem_1fr] items-center gap-2">

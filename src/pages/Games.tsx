@@ -1,4 +1,5 @@
 /** « Mes parties » : every game of the profile, filtered, sorted, selected. Thirty cards are drawn at a time. */
+import { QualityBar, grade } from '../components/visual';
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { DEPTHS, isProvisional, type DepthKey } from '../analysis/analyze';
 import type { Game } from '../api/chesscom';
@@ -195,8 +196,9 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
               <div className="mt-2 truncate text-xs text-zinc-500">{g.opening}</div>
               <div className="mt-1 flex items-center justify-between gap-2 text-xs">
                 <span style={{ color: STATUS_COLOR[shown] }} title={statuses.get(g.id)?.error}><i className="mr-1 inline-block size-2 rounded-full" style={{ background: STATUS_COLOR[shown] }} />{STATUS_FR[shown]}</span>
-                {a?.accuracy !== null && a && <span title={provisional ? 'Précision provisoire' : 'Précision calculée par Stockfish'}>Précision <b className="text-sm">{provisional ? '~' : ''}{a.accuracy!.toFixed(0)} %</b></span>}
+                {a?.accuracy !== null && a && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: `${grade(a.accuracy).color}26`, color: grade(a.accuracy).color }} title={provisional ? 'Précision provisoire' : 'Précision calculée par Stockfish'}>🎯 {provisional ? '~' : ''}{a.accuracy!.toFixed(0)} % · {grade(a.accuracy).label}</span>}
               </div>
+              {a && <div className="mt-2"><QualityBar moves={a.a.analysis.moves.filter((m) => m.color === g.color)} legend={false} /></div>}
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {a ? (
                   <>
