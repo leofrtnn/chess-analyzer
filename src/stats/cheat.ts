@@ -23,7 +23,11 @@ export interface GameIndex {
   missing?: 'courte' | 'référence';
   top1: number; loss: number; n: number;
 }
-export interface CheatReport { games: GameIndex[]; average: number | null; high: number; judged: number; level: Level | null }
+export interface CheatReport {
+  games: GameIndex[]; average: number | null; high: number; judged: number; level: Level | null;
+  /** games at 90 % or more an honest player would have, and the chance of having as many by luck */
+  expectedHigh: number; chance: number | null;
+}
 
 /**
  * Five levels, from the clearest to the most suspicious. An honest player averages about 50 %. The top level needs at
@@ -39,6 +43,23 @@ export function playerLevel(average: number, games: number): Level {
   if (average >= 65) return 'suspect';
   return average >= 40 ? 'normal' : 'clean';
 }
+/** Chance that an honest player has at least k games out of n at 90 % or more (each has a 10 % chance). */
+export function excessTail(k: number, n: number, p = 0.1) {
+  let sum = 0, term = (1 - p) ** n;
+  for (let i = 0; i <= n; i++) { if (i >= k) sum += term; term *= ((n - i) / (i + 1)) * (p / (1 - p)); }
+  return Math.min(1, sum);
+}
+/**
+ * Too many near-perfect games: a player who uses an engine in some games only keeps an ordinary average, but has far
+ * more games at 90 % or more than the 1 in 10 an honest player gets by chance.
+ */
+export function excessLevel(high: number, n: number): Level | null {
+  if (n < 10) return null;
+  const t = excessTail(high, n);
+  return t < 0.001 && n >= 20 ? 'cheater' : t < 0.01 ? 'potentiel' : t < 0.05 ? 'suspect' : null;
+}
+const worse = (a: Level, b: Level | null) => (b && LEVELS.indexOf(b) > LEVELS.indexOf(a) ? b : a);
+
 export function gameLevel(index: number): Level {
   return index >= 95 ? 'potentiel' : index >= 80 ? 'suspect' : index >= 40 ? 'normal' : 'clean';
 }
@@ -101,6 +122,7 @@ export function cheatReport(list: Analyzed[]): CheatReport {
     return { gameId: game.id, ...r, ...(r.index === null ? { missing: 'référence' as const } : {}), top1: s.top1, loss: s.loss, n: s.n };
   });
   const judged = games.filter((g) => g.index !== null).map((g) => g.index!);
-  const average = judged.length ? Math.round(mean(judged)) : null;
-  return { games, average, high: judged.filter((x) => x >= 90).length, judged: judged.length, level: average === null ? null : playerLevel(average, judged.length) };
+  const average = judged.length ? Math.round(mean(judged)) : null, high = judged.filter((x) => x >= 90).length;
+  return { games, average, high, judged: judged.length, expectedHigh: Math.round(judged.length / 10), chance: judged.length >= 10 ? excessTail(high, judged.length) : null,
+    level: average === null ? null : worse(playerLevel(average, judged.length), excessLevel(high, judged.length)) };
 }
