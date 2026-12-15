@@ -7,7 +7,8 @@
  */
 import { DEPTHS, shallow, type Analysis, type DepthKey } from './analyze';
 
-export type Mode = 'fast' | 'standard';
+/** Only the deep mode is offered: fast analyses are not used by the profile, the comparisons or Fair Play. */
+export type Mode = 'standard';
 export interface Campaign { mode: Mode; paused: boolean; started: number; redoErrors: boolean; redoObsolete: boolean; }
 export type State = 'done' | 'pending' | 'running' | 'error' | 'obsolete';
 export interface Item { id: string; fp: string; endTime: number; status: string; error?: string; manual?: boolean }
@@ -21,8 +22,8 @@ export function obsolete(a: Analysis) { return shallow(a) || engineMajor(a.engin
  * depth. The fast mode ends on the "quick" pass: for that mode it is the finished analysis, not a provisional one.
  */
 export const finished = (a: Analysis) => a.stage !== 'partial';
-export function complete(a: Analysis | undefined, mode: Mode) {
-  return !!a && finished(a) && DEPTHS[a.depth].depth >= DEPTHS[mode as DepthKey].depth && !obsolete(a);
+export function complete(a: Analysis | undefined, mode: DepthKey = 'standard') {
+  return !!a && finished(a) && DEPTHS[a.depth].depth >= DEPTHS[mode].depth && !obsolete(a);
 }
 
 export function stateOf(item: Item, result: Analysis | undefined, mode: Mode, running: Set<string>): State {
@@ -61,10 +62,11 @@ const KEY = 'campaign', SPEED = 'campaign-speed';
 export function readCampaign(): Campaign | null {
   try {
     const v = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    if (v && (v.mode === 'fast' || v.mode === 'standard')) return { paused: false, started: 0, redoErrors: false, redoObsolete: false, ...v };
+    // a campaign started in the former fast mode goes on in the deep mode
+    if (v && (v.mode === 'fast' || v.mode === 'standard')) return { paused: false, started: 0, redoErrors: false, redoObsolete: false, ...v, mode: 'standard' };
     // the former "analyse en arrière-plan" setting becomes a campaign
     const old = localStorage.getItem('background');
-    if (old === 'fast' || old === 'standard') return { mode: old, paused: false, started: Date.now(), redoErrors: false, redoObsolete: false };
+    if (old === 'fast' || old === 'standard') return { mode: 'standard', paused: false, started: Date.now(), redoErrors: false, redoObsolete: false };
   } catch { /* storage unavailable */ }
   return null;
 }
@@ -73,7 +75,7 @@ export function writeCampaign(c: Campaign | null) {
 }
 /** Average seconds per game seen on this device, per mode, for an honest time estimate (none before a few games). */
 export function readSpeed(): Record<Mode, { n: number; ms: number }> {
-  try { return { fast: { n: 0, ms: 0 }, standard: { n: 0, ms: 0 }, ...JSON.parse(localStorage.getItem(SPEED) ?? '{}') }; } catch { return { fast: { n: 0, ms: 0 }, standard: { n: 0, ms: 0 } }; }
+  try { return { standard: { n: 0, ms: 0 }, ...JSON.parse(localStorage.getItem(SPEED) ?? '{}') }; } catch { return { standard: { n: 0, ms: 0 } }; }
 }
 export function recordSpeed(mode: Mode, ms: number) {
   const s = readSpeed(), cur = s[mode], n = Math.min(cur.n + 1, 50);

@@ -88,7 +88,7 @@ export function Import({ defaultName, busy, onAdd, onSearch, onLinks, onOpenLink
                   <div className="text-xs text-zinc-500">{imp.parsed.moves.length} demi-coups · {imp.unfinished ? 'partie inachevée (hors taux de victoire)' : imp.headers.Result} {imp.headers.Date ? `· ${imp.headers.Date}` : ''}</div>
                 </div>
                 <Select label="Analyser" value="" onChange={(d) => d && void onAdd(ownerOf(imp, me), [toImportedGame(imp, me)], d as DepthKey)}
-                  options={[['', busy ? 'Analyse en cours…' : 'Analyser…'], ...(busy ? [] : Object.keys(DEPTHS).map((k): [string, string] => [k, { fast: 'Rapide', standard: 'Standard', deep: 'Profonde' }[k as DepthKey]]))]} />
+                  options={[['', busy ? 'Analyse en cours…' : 'Analyser…'], ...(busy ? [] : Object.keys(DEPTHS).filter((k) => k !== 'fast').map((k): [string, string] => [k, { fast: 'Rapide', standard: 'Standard', deep: 'Profonde' }[k as DepthKey]]))]} />
               </li>
             ))}
           </ul>

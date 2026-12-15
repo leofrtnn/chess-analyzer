@@ -3,6 +3,15 @@ import { DEPTHS, type DepthKey } from '../analysis/analyze';
 import { positionKey, type CachedSearch, type PositionCache } from '../analysis/position';
 import type { Engine } from './stockfish';
 
+/**
+ * How many Stockfish engines run side by side (one per core, each single-threaded: independent positions spread over
+ * engines better than threads inside one engine). One core is left to the page; phones keep a second one free and stop
+ * at 3 engines (their slower cores must still reach the depth within the time limit), and devices that report little memory keep 2.
+ */
+export function engineCount(cores: number, phone: boolean, memoryGb?: number) {
+  const n = phone ? Math.min(3, cores - 2) : Math.min(8, cores - 1);
+  return Math.max(1, memoryGb !== undefined && memoryGb <= 2 ? Math.min(2, n) : n);
+}
 export const PRIORITY = { interactive: 0, game: 1, precompute: 2, background: 3 } as const;
 export type Priority = (typeof PRIORITY)[keyof typeof PRIORITY];
 

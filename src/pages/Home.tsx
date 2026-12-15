@@ -9,7 +9,7 @@ import { dayOf, readDays, streakOf } from '../stats/week';
 
 const STEPS: [Mood, string, string][] = [
   ['happy', 'Salut, moi c’est Neuille !', 'Je suis ton coach. Donne-moi ton pseudo Chess.com : aucun compte à créer.'],
-  ['analysis', 'Analyse tout d’un coup', 'Stockfish analyse toutes tes parties sur ton appareil, en mode rapide ou approfondi.'],
+  ['analysis', 'Analyse tout d’un coup', 'Stockfish analyse toutes tes parties sur ton appareil, en profondeur.'],
   ['proud', 'Découvre ton profil', 'Ton style, tes forces, tes faiblesses et ton évolution, calculés sur tes vraies parties.'],
 ];
 

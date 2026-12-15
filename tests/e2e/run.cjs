@@ -248,8 +248,9 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.goto('http://localhost:5173/#/@import');
     await page.fill('textarea[aria-label="PGN"]', '[White "P"]\n[Black "K"]\n[SetUp "1"]\n[FEN "8/P6k/8/8/8/8/8/K7 w - - 0 1"]\n[Result "*"]\n\n1. Kb2 Kg7 *');
     await page.click('text=Vérifier le PGN');
-    await page.selectOption('select[aria-label="Analyser"]', 'fast');
-    await page.waitForSelector('text=Analyse provisoire', { timeout: 30000 });
+    must(!(await page.locator('select[aria-label="Analyser"] option[value=fast]').count()), 'no fast mode offered');
+    await page.selectOption('select[aria-label="Analyser"]', 'standard');
+    await page.waitForSelector('text=/Analyse complète|Analyse terminée/', { timeout: 30000 });
     await page.click('button[aria-label="Fin"]');
     await page.locator('#board [data-square="a7"] rect').first().click();
     await page.locator('#board [data-square="a8"] rect').first().click();

@@ -6,7 +6,7 @@ import { DEPTHS, buildMoves, reachedDepth, positionsOf, terminal, toEvaluated, w
 export interface Progress { phase: 'quick' | 'deep' | 'done'; done: number; total: number; depth: number; }
 
 export async function analyzeProgressive(scheduler: Scheduler, game: ParsedGame, target: DepthKey, onUpdate: (a: Analysis, p: Progress) => void,
-  { signal, priority = PRIORITY.game }: { signal?: AbortSignal; priority?: Priority } = {}): Promise<Analysis> {
+  { signal, priority = PRIORITY.game, direct = false }: { signal?: AbortSignal; priority?: Priority; direct?: boolean } = {}): Promise<Analysis> {
   if (!game.moves.length) throw new Error('This game has no moves to analyze.');
   const fens = positionsOf(game), evals: (Evaluated | undefined)[] = fens.map(() => undefined);
   let engine = 'Stockfish';
@@ -29,6 +29,19 @@ export async function analyzeProgressive(scheduler: Scheduler, game: ParsedGame,
   };
 
   const all = fens.map((_, i) => i);
+  if (direct && target !== 'fast') {
+    // nobody is watching this game (analysis of all games): no shallow preview, every search goes to the final depth.
+    // The result is the same as with the preview, which only changes the order of the searches.
+    let last = 0;
+    await pass(target, all, (done) => {
+      if (done < fens.length && Date.now() - last < 500) return;
+      last = Date.now();
+      onUpdate(snapshot('partial', target), { phase: 'deep', done, total: fens.length, depth: DEPTHS[target].depth });
+    });
+    const final = snapshot('final', target);
+    onUpdate(final, { phase: 'done', done: fens.length, total: fens.length, depth: DEPTHS[target].depth });
+    return final;
+  }
   await pass('fast', all, (done) => {
     // a few updates per second are enough to feel live
     if (done < fens.length && done > 2 && Date.now() - shown < 250) return;

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Analysis } from '../src/analysis/analyze';
+import { engineCount } from '../src/engine/scheduler';
 import { complete, eta, engineMajor, obsolete, plan, readCampaign, recordSpeed, writeCampaign, type Item } from '../src/analysis/campaign';
 
 // a tiny localStorage for the persistence tests
@@ -58,13 +59,25 @@ test('the campaign survives a reload; the old background setting becomes a campa
   store.clear();
   assert.equal(readCampaign(), null);
   store.set('background', 'fast');
-  assert.equal(readCampaign()!.mode, 'fast', 'former automatic analysis kept');
+  assert.equal(readCampaign()!.mode, 'standard', 'former automatic analysis kept, now in the deep mode');
   writeCampaign({ mode: 'standard', paused: true, started: 5, redoErrors: false, redoObsolete: true });
   assert.equal(store.has('background'), false);
   assert.deepEqual(readCampaign(), { mode: 'standard', paused: true, started: 5, redoErrors: false, redoObsolete: true });
+  store.set('campaign', JSON.stringify({ mode: 'fast', paused: false, started: 7 }));
+  assert.equal(readCampaign()!.mode, 'standard', 'a campaign left in the former fast mode goes on in the deep mode');
   writeCampaign(null);
   assert.equal(readCampaign(), null, 'cancelled');
-  assert.equal(eta(10, 'fast', 2), null, 'no estimate before a few timed games');
-  for (const ms of [4000, 6000, 5000]) recordSpeed('fast', ms);
-  assert.equal(eta(10, 'fast', 2), 25000);
+  assert.equal(eta(10, 'standard', 2), null, 'no estimate before a few timed games');
+  for (const ms of [4000, 6000, 5000]) recordSpeed('standard', ms);
+  assert.equal(eta(10, 'standard', 2), 25000);
+});
+
+test('engines: one per core minus the page, fewer on phones and small-memory devices', () => {
+  assert.equal(engineCount(2, false), 1);
+  assert.equal(engineCount(8, false), 7);
+  assert.equal(engineCount(16, false), 8);
+  assert.equal(engineCount(8, true), 3);
+  assert.equal(engineCount(4, true), 2);
+  assert.equal(engineCount(2, true), 1);
+  assert.equal(engineCount(8, false, 2), 2);
 });

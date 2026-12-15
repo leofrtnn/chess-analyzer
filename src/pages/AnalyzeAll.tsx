@@ -3,17 +3,13 @@
  * exactly what is done, running, waiting or failed.
  */
 import { DEPTHS } from '../analysis/analyze';
-import { eta, type Campaign, type Mode, type Plan } from '../analysis/campaign';
+import { eta, type Campaign, type Plan } from '../analysis/campaign';
 import type { Progress as JobProgress } from '../analysis/progressive';
 import type { Game } from '../api/chesscom';
 import { Mascot } from '../components/Mascot';
 import { Progress } from '../components/ui';
 import type { Row } from '../storage/db';
 
-const MODES: [Mode, string, string][] = [
-  ['fast', 'Rapide', `profondeur ${DEPTHS.fast.depth} · pour tout voir vite`],
-  ['standard', 'Approfondie', `profondeur ${DEPTHS.standard.depth} · plus juste, plus lente`],
-];
 const duration = (ms: number) => { const m = Math.round(ms / 60000); return m < 1 ? 'moins d’une minute' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 const label = (g: Game) => `vs ${g.opponent} · ${new Date(g.endTime * 1000).toLocaleDateString('fr-FR')}`;
 
@@ -24,7 +20,7 @@ export function AnalyzeAll({ owner, rows, plan, campaign, live, parallel, missin
 }) {
   const byId = new Map(rows.map((r) => [r.id, r]));
   const c = plan?.counts, total = plan?.total ?? rows.length;
-  const start = (mode: Mode) => onCampaign({ mode, paused: false, started: Date.now(), redoErrors: campaign?.redoErrors ?? false, redoObsolete: campaign?.redoObsolete ?? false });
+  const start = () => onCampaign({ mode: 'standard', paused: false, started: Date.now(), redoErrors: campaign?.redoErrors ?? false, redoObsolete: campaign?.redoObsolete ?? false });
   const left = plan ? plan.queue.length + plan.running.length : 0;
   const time = campaign && left ? eta(left, campaign.mode, parallel) : null;
   const state = !campaign ? 'Arrêtée' : campaign.paused ? 'En pause' : busy ? 'En attente : une analyse que vous avez lancée passe d’abord' : left ? 'En cours' : 'Terminée';
@@ -35,7 +31,7 @@ export function AnalyzeAll({ owner, rows, plan, campaign, live, parallel, missin
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-gold">{owner}</p>
           <h1 className="font-display text-3xl sm:text-4xl">Analyser toutes mes parties</h1>
-          <p className="text-sm text-zinc-400" data-testid="campaign-state">{state}{campaign ? ` · mode ${campaign.mode === 'fast' ? 'rapide' : 'approfondi'}` : ''}{time !== null && campaign && !campaign.paused ? ` · reste environ ${duration(time)}` : ''}</p>
+          <p className="text-sm text-zinc-400" data-testid="campaign-state">{state}{time !== null && campaign && !campaign.paused ? ` · reste environ ${duration(time)}` : ''}</p>
         </div>
       </header>
 
@@ -46,20 +42,19 @@ export function AnalyzeAll({ owner, rows, plan, campaign, live, parallel, missin
           ))}
         </div>
         <div className="mt-4"><Progress value={total && c ? c.done / total : 0} /></div>
-        <p className="mt-1 text-xs text-zinc-500">{c ? `${c.done} sur ${total} partie${total > 1 ? 's' : ''} de cet appareil analysée${c.done > 1 ? 's' : ''} ${campaign ? `en mode ${campaign.mode === 'fast' ? 'rapide' : 'approfondi'} ou mieux` : ''}.` : `${total} partie(s) sur cet appareil. Choisissez un mode pour commencer.`}</p>
+        <p className="mt-1 text-xs text-zinc-500">{c ? `${c.done} sur ${total} partie${total > 1 ? 's' : ''} de cet appareil analysée${c.done > 1 ? 's' : ''} en profondeur ${DEPTHS.standard.depth} ou plus.` : `${total} partie(s) sur cet appareil.`}</p>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <div className="flex flex-wrap gap-2">
-          {!campaign && MODES.map(([m, name, hint]) => (
-            <button key={m} className={`btn ${m === 'fast' ? 'btn-primary' : ''} !py-3 text-left`} onClick={() => start(m)} data-mode={m}>
-              <b className="block">Analyser en mode {name.toLowerCase()}</b><span className="text-xs opacity-80">{hint}</span>
+          {!campaign && (
+            <button className="btn btn-primary !py-3 text-left" onClick={start} data-mode="standard">
+              <b className="block">Lancer l’analyse</b><span className="text-xs opacity-80">Stockfish, profondeur {DEPTHS.standard.depth} : les résultats servent au profil, aux comparaisons et à Fair Play</span>
             </button>
-          ))}
+          )}
           {campaign && !campaign.paused && <button className="btn btn-primary" onClick={() => onCampaign({ ...campaign, paused: true })}>⏸ Mettre en pause</button>}
           {campaign?.paused && <button className="btn btn-primary" onClick={() => onCampaign({ ...campaign, paused: false })}>▶ Reprendre</button>}
           {campaign && <button className="btn" onClick={() => onCampaign(null)}>Annuler les analyses en attente</button>}
-          {campaign && <button className="btn" onClick={() => onCampaign({ ...campaign, mode: campaign.mode === 'fast' ? 'standard' : 'fast' })}>Passer en mode {campaign.mode === 'fast' ? 'approfondi' : 'rapide'}</button>}
         </div>
       </section>
 
@@ -91,7 +86,7 @@ export function AnalyzeAll({ owner, rows, plan, campaign, live, parallel, missin
           <h2 className="mb-2 font-bold">En cours</h2>
           <ul className="space-y-2">
             {plan.running.map((i) => { const r = byId.get(i.id), p = live.get(i.id); return r && (
-              <li key={i.id}><button className="w-full text-left text-sm" onClick={() => onOpen(r.game.id)}>{label(r.game)} <span className="text-zinc-500">{p ? `${p.phase === 'quick' ? 'passe rapide' : `profondeur ${p.depth}`} · ${p.done}/${p.total}` : 'démarrage'}</span></button>
+              <li key={i.id}><button className="w-full text-left text-sm" onClick={() => onOpen(r.game.id)}>{label(r.game)} <span className="text-zinc-500">{p ? `profondeur ${p.depth} · ${p.done}/${p.total} positions` : 'démarrage'}</span></button>
                 <Progress value={p ? p.done / Math.max(1, p.total) : 0} /></li>
             ); })}
           </ul>
