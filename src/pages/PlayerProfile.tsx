@@ -212,7 +212,7 @@ export const PlayerProfile = memo(function PlayerProfile({ username, profile, st
         <a className="btn" href={`#/${u}/stats`}>Statistiques détaillées</a>
         <a className="btn" href={`#/${u}/training`}>Rejouer mes erreurs</a>
         <a className="btn" href={`#/${u}/compare`}>Comparer avec un autre joueur</a>
-        <a className="btn" href={`#/${u}/fairplay`}>Examen statistique (privé)</a>
+        <a className="btn" href={`#/${u}/fairplay`}>Anti-triche (privé)</a>
       </nav>
     </div>
   );
