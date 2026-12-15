@@ -5,7 +5,7 @@
  * and the campaign resumes by itself when the site is opened again, because both the campaign and the status of every
  * game are stored on the device. Nothing runs while the browser is closed: there is no analysis server.
  */
-import { DEPTHS, isProvisional, shallow, type Analysis, type DepthKey } from './analyze';
+import { DEPTHS, shallow, type Analysis, type DepthKey } from './analyze';
 
 export type Mode = 'fast' | 'standard';
 export interface Campaign { mode: Mode; paused: boolean; started: number; redoErrors: boolean; redoObsolete: boolean; }
@@ -16,15 +16,19 @@ export interface Item { id: string; fp: string; endTime: number; status: string;
 export const CURRENT_MAJOR = 17;
 export const engineMajor = (name: string) => Number(name.match(/Stockfish\s+(\d+)/i)?.[1] ?? 0);
 export function obsolete(a: Analysis) { return shallow(a) || engineMajor(a.engine) < CURRENT_MAJOR; }
-/** A finished analysis at least as deep as the mode asks, made by a current engine that reached its depth. */
+/**
+ * A finished pass (not one still in progress) at least as deep as the mode asks, made by a current engine that reached its
+ * depth. The fast mode ends on the "quick" pass: for that mode it is the finished analysis, not a provisional one.
+ */
+export const finished = (a: Analysis) => a.stage !== 'partial';
 export function complete(a: Analysis | undefined, mode: Mode) {
-  return !!a && !isProvisional(a) && DEPTHS[a.depth].depth >= DEPTHS[mode as DepthKey].depth && !obsolete(a);
+  return !!a && finished(a) && DEPTHS[a.depth].depth >= DEPTHS[mode as DepthKey].depth && !obsolete(a);
 }
 
 export function stateOf(item: Item, result: Analysis | undefined, mode: Mode, running: Set<string>): State {
   if (running.has(item.id)) return 'running';
   if (complete(result, mode)) return 'done';
-  if (result && !isProvisional(result) && obsolete(result)) return 'obsolete';
+  if (result && finished(result) && obsolete(result)) return 'obsolete';
   // an older, shallower but valid analysis is kept and shown; the campaign deepens it
   if (item.status === 'error') return 'error';
   return 'pending';

@@ -4,7 +4,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const { fingerprint } = require('/tmp/pgnfile.cjs');
-const N = Number(process.env.GAMES || 40), SEEDED = 10;
+const N = Number(process.env.GAMES || 120), SEEDED = 10;
 const now = Math.floor(Date.now() / 1000);
 const pgns = [
   '1. e4 e5 2. Nf3 Nc6 3. Bc4 Bc5 4. c3 Nf6 5. d4 exd4 6. cxd4 Bb4+ 7. Nc3 Nxe4 8. O-O Nxc3 9. bxc3 Bxc3 10. Qb3 d5 1-0',
@@ -68,7 +68,16 @@ const state = (page) => page.textContent('[data-testid=campaign-state]');
   must(c.done === SEEDED && c.pending === N - SEEDED, `before: ${SEEDED} done, the rest waiting, the duplicate counted once ${JSON.stringify(c)}`);
   must((await state(page)).startsWith('Arrêtée'), 'nothing runs before the player asks');
   await page.screenshot({ path: '/tmp/shots-campaign/before.png', fullPage: true });
-  // start in deep mode
+  // fast mode first: every game ends up done, and a finished game is never taken again (it used to loop forever)
+  await page.click('[data-mode=fast]');
+  await page.waitForFunction((n) => Number(document.querySelector('[data-count=done] p').textContent) === n, N, { timeout: 240000 }).catch(() => errors.push('fast campaign did not finish'));
+  await page.waitForTimeout(4000);
+  c = await counts(page);
+  must(c.done === N && c.pending === 0 && c.running === 0, `fast mode finished and stays finished ${JSON.stringify(c)}`);
+  must((await state(page)).startsWith('Terminée'), `fast mode: finished state (${await state(page)})`);
+  await page.screenshot({ path: '/tmp/shots-campaign/fast-finished.png', fullPage: true });
+  await page.click('text=Annuler les analyses en attente');
+  // then the deeper mode deepens the fast analyses
   await page.click('[data-mode=standard]');
   await page.waitForFunction((d) => Number(document.querySelector('[data-count=done] p').textContent) >= d + 3, SEEDED, { timeout: 60000 }).catch(() => errors.push('analyses do not progress'));
   await page.screenshot({ path: '/tmp/shots-campaign/running.png', fullPage: true });
@@ -93,8 +102,8 @@ const state = (page) => page.textContent('[data-testid=campaign-state]');
   must(priority, 'the game on screen is analysed first');
   // close the browser, open it again: the campaign continues by itself
   await page.goto('http://localhost:5173/#/massif/analyze');
-  await page.waitForTimeout(1000);
-  const beforeClose = (await counts(page)).done;
+  const beforeClose = (await counts(page)).done; console.log('before close', JSON.stringify(await counts(page)));
+  must(beforeClose < N, 'test needs games left when the browser closes');
   await ctx.close();
   ctx = await chromium.launchPersistentContext(dir, { viewport: { width: 1280, height: 900 } });
   page = ctx.pages()[0] ?? await ctx.newPage();
