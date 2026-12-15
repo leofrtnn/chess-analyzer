@@ -14,6 +14,8 @@ import { createScheduler, engineCount, PRIORITY } from '../src/engine/scheduler'
 import { START_FEN, fromUci, makeMove, parseFen, toFen, toSan, legalMoves } from '../src/chess/chess';
 import { parsePgn } from '../src/chess/pgn';
 import type { Engine } from '../src/engine/stockfish';
+import type { Analysis } from '../src/analysis/analyze';
+import { spotCheck } from '../src/library/verify';
 
 const FILE = 'public/engine/stockfish-19-lite-single.js';
 const N = Number(process.argv[2] ?? 4), cores = cpus().length;
@@ -42,15 +44,19 @@ async function time(label: string, engines: number, direct: boolean, pgns: strin
   // two games at a time, as the page does
   const list = pgns.map((p) => parsePgn(p));
   let reached = 0;
+  const analyses: Analysis[] = [];
   for (let k = 0; k < list.length; k += 2) {
     const done = await Promise.all(list.slice(k, k + 2).map((g) => analyzeProgressive(scheduler, g, 'standard', () => undefined, { priority: PRIORITY.background, direct })));
+    analyses.push(...done);
     reached += done.reduce((s, a) => s + (a.reached ?? 0), 0);
   }
   const ms = Date.now() - t0;
   for (const e of pool) e.quit();
   console.log(`${label.padEnd(52)} ${(ms / 1000).toFixed(1)} s  (${(ms / list.length / 1000).toFixed(1)} s par partie, profondeur médiane ${(reached / list.length).toFixed(1)})`);
+  last = analyses;
   return ms;
 }
+let last: Analysis[] = [];
 
 const player = await createProcessEngine(FILE);
 console.log(`Moteur : ${player.name} · ${cores} cœurs · ${N} parties`);
@@ -73,4 +79,15 @@ for (const mpv of [1, 2, 3]) {
   for (const f of fens) depth += (await e.search(f, 14, 2000, undefined, mpv)).lines[0]?.depth ?? 0;
   e.quit();
   console.log(`MultiPV ${mpv} : ${((Date.now() - t0) / fens.length).toFixed(0)} ms par position (profondeur moyenne ${(depth / fens.length).toFixed(1)})`);
+}
+
+// an analysis received from someone else is checked on a few positions: honest ones must pass, quickly
+{
+  const e = await createProcessEngine(FILE);
+  const check = createScheduler(async () => e, 1, memoryCache());
+  let ok = 0;
+  const t0 = Date.now();
+  for (const a of last) if (await spotCheck(a, (fen) => check.search(fen, 'standard', PRIORITY.background))) ok++;
+  e.quit();
+  console.log(`Vérification d'analyses reçues : ${ok}/${last.length} acceptées, ${((Date.now() - t0) / last.length / 1000).toFixed(1)} s par partie (1 moteur)`);
 }
