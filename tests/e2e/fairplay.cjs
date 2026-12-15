@@ -1,15 +1,15 @@
-// Fair Play in a real browser. All players and analyses are SYNTHETIC, generated here and written into the browser's
-// storage, to test the page: ordinary players not flagged, insufficient data, rating gap, mixed analyses, engine-like case.
+// Anti-cheat page in a real browser. All players and analyses are SYNTHETIC, generated here and written into the
+// browser's storage: ordinary players get ordinary values, no comparison without references, engine-like case high.
 const { chromium } = require('playwright');
 const { fingerprint } = require('/tmp/pgnfile.cjs');
 const now = Math.floor(Date.now() / 1000);
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 const PLAYERS = {
-  ordinaire: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, expect: ['normal', 'faible'] },
-  peu: { n: 6, me: { top1: 0.9 }, opp: { top1: 0.5 }, expect: ['insuffisant'] },
-  fort: { n: 80, me: { top1: 0.65 }, opp: { top1: 0.4 }, rating: 2200, oppRating: 1500, expect: ['insuffisant'] },
-  mixte: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, mixed: true, expect: ['normal', 'faible'] },
-  synthetique: { n: 80, me: { top1: 0.9, complex: 0.9, cp: 8, spent: 1 }, opp: { top1: 0.48 }, clocks: true, expect: ['examiner', 'fort'] },
+  ordinaire: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, expect: [25, 75] },
+  peu: { n: 6, me: { top1: 0.9 }, opp: { top1: 0.5 }, expect: null },
+  fort: { n: 80, me: { top1: 0.65 }, opp: { top1: 0.4 }, rating: 2200, oppRating: 1500, expect: null },
+  mixte: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, mixed: true, expect: [25, 75] },
+  synthetique: { n: 80, me: { top1: 0.9, complex: 0.9, cp: 8, spent: 1 }, opp: { top1: 0.48 }, clocks: true, expect: [90, 100] },
 };
 function build(name, o, seed) {
   const r = rng(seed), raws = [], results = [];
@@ -64,28 +64,29 @@ function build(name, o, seed) {
       await page.goto(`http://localhost:5173/#/${name}/games`);
       await page.waitForSelector(`text=${o.n}/${o.n} analysées`, { timeout: 30000 }).catch(async () => { await page.screenshot({ path: out + '/debug.png' }); console.log(errors.join('\n')); throw new Error('no games'); });
       await page.evaluate((n) => { location.hash = `#/${n}/fairplay`; }, name);
-      await page.waitForSelector('text=Examen statistique du jeu');
-      const body = await page.textContent('body');
-      must(!/tricheur|triche détectée|probabilité de triche/i.test(body.replace('ni une probabilité', '')), `${name}: no accusing words`);
-      await page.click('text=J’ai compris, afficher l’examen');
-      // analyses are read from storage after the games: wait until they are all there
-      await page.waitForFunction((n) => (document.querySelector('[data-status] p')?.textContent || '').includes(`${n} partie`) || /Écartées/.test(document.querySelector('[data-status]')?.textContent || ''), o.n, { timeout: 20000 }).catch(() => errors.push(`${view} ${name}: analyses not loaded`));
-      const status = await page.locator('[data-status]').getAttribute('data-status');
-      must(o.expect.includes(status), `${view} ${name}: status ${status}, expected ${o.expect}`);
-      const text = await page.textContent('body');
-      must(!/tricheur|triche détectée/i.test(text), `${name}: wording`);
-      must((await page.locator('[data-signal]').count()) === 10, `${name}: ten signals`);
-      if (name === 'mixte') must(/autre moteur, une autre profondeur/.test(text), 'mixed analyses reported as left out');
-      if (name === 'fort') must(/sans adversaire de niveau comparable/.test(text), 'rating gap explained');
+      await page.waitForSelector('[data-testid=cheat-summary]');
+      if (o.expect) {
+        await page.waitForSelector('[data-testid=cheat-average]', { timeout: 20000 }).catch(() => errors.push(`${view} ${name}: no average`));
+        const avg = Number((await page.textContent('[data-testid=cheat-average]').catch(() => '-1')).replace(/\D/g, ''));
+        must(avg >= o.expect[0] && avg <= o.expect[1], `${view} ${name}: average ${avg} %, expected ${o.expect}`);
+        const lines = await page.locator('[data-game-index]').count();
+        // the mixed player's fast analyses are not compared with the deep ones
+        must(name === 'mixte' ? lines > 0 && lines < o.n : lines === o.n, `${name}: one line per game analysed the same way (${lines})`);
+        must(await page.locator('[data-game-index] >> text=/\\d+ %/').count() > 0, `${name}: a percentage per game`);
+      } else {
+        await page.waitForSelector('[data-testid=cheat-none]', { timeout: 20000 }).catch(() => errors.push(`${view} ${name}: no index expected`));
+        must(/Pas encore assez de parties/.test(await page.textContent('[data-testid=cheat-none]').catch(() => '')), `${name}: says why`);
+      }
       if (name === 'synthetique') {
-        await page.locator('[data-signal="time"] >> text=Méthode et autres explications').click();
-        must(/pré-calcul/.test(await page.textContent('[data-signal="time"]')), 'alternatives shown');
-        must(await page.locator('[data-signal="time"] >> text=/positions concernées/').count() === 1, 'positions concerned linked');
+        await page.locator('[data-game-index]').first().click();
+        await page.waitForURL(/review/, { timeout: 10000 }).catch(() => errors.push('a game opens its review'));
+        await page.goBack();
+        await page.waitForSelector('[data-testid=cheat-summary]');
       }
       await page.screenshot({ path: `${out}/${view}-${name}.png`, fullPage: true });
     }
     // reachable from the statistics page, not from the main menu
-    must(await page.locator('nav >> text=Examen statistique').count() === 0, 'not in the menu');
+    must(await page.locator('nav >> text=Anti-triche').count() === 0, 'not in the menu');
     await page.close();
   }
   await browser.close();

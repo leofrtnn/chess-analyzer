@@ -16,3 +16,5 @@ jobs:
       - run: npm test
       - run: npm run typecheck
       - run: npm run build
+      - name: Shared analysis database (read only)
+        run: node scripts/check-supabase.mjs

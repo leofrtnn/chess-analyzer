@@ -102,7 +102,6 @@ const results = games.slice(-ANALYSED).map((g) => {
       await page.waitForTimeout(300);
       await page.waitForFunction(() => !document.querySelector('[aria-busy="true"]') && document.body.innerText.trim().length > 50, null, { timeout: 30000 }).catch(() => errors.push('page empty or busy after 30 s'));
       const ms = Date.now() - t;
-      if (route.endsWith('/fairplay')) await page.click('text=J’ai compris, afficher l’examen').catch(() => {});
       if (route.endsWith('/wrapped')) await page.waitForTimeout(500);
       const info = await page.evaluate(() => ({ overflow: document.scrollingElement.scrollWidth - window.innerWidth, text: document.body.innerText.slice(0, 160).replace(/\s+/g, ' '),
         links: [...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href')) }));

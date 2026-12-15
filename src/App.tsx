@@ -18,6 +18,7 @@ import { LOCAL_OWNER } from './library/import';
 import { applyLite, liteChoice, type LiteChoice } from './lite';
 import { fingerprint } from './library/pgnfile';
 import { hasServer, onServerAnalysis, publishAnalysis, shareGames } from './library/server';
+import { spotCheck } from './library/verify';
 import { matchesGame, rank } from './library/shared';
 import { Games } from './pages/Games';
 import { Home } from './pages/Home';
@@ -145,6 +146,8 @@ export function App() {
       const theirs = found.get(row.fp), ours = await getResult(row.fp);
       if (theirs && (!ours || rank(theirs) > rank(ours))) {
         if (!matchesGame(theirs, parsePgn(row.game.pgn, row.game.timeControl).moves)) continue;
+        // computed by someone else: a few positions are re-computed here before it is kept
+        if (!(await spotCheck(theirs, (fen) => scheduler().search(fen, 'standard', PRIORITY.background)))) continue;
         await saveResult(row.fp, theirs);
         const status: Status = theirs.stage === 'quick' ? 'quick' : 'done';
         await setStatus(row, status);
