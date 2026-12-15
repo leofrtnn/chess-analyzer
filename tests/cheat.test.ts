@@ -70,3 +70,22 @@ test('five levels: an honest player is never above « suspect », one game never
   }
   assert.ok(worst < 85, `highest honest average ${worst.toFixed(0)}`);
 });
+
+test('too many near-perfect games raise the level even with an ordinary average', async () => {
+  const { excessTail, excessLevel, cheatReport } = await import('../src/stats/cheat');
+  assert.ok(Math.abs(excessTail(14, 60) - 0.00203) < 0.0001, '14 of 60 at 90 % or more: about 1 chance in 500');
+  assert.equal(excessLevel(14, 60), 'potentiel');
+  assert.equal(excessLevel(6, 60), null, 'the expected number');
+  assert.equal(excessLevel(20, 60), 'cheater');
+  assert.equal(excessLevel(3, 5), null, 'too few games');
+  // selective engine use: 15 games in 60 played like an engine, the rest ordinary
+  const r = rng(31);
+  const list = Array.from({ length: 60 }, (_, i) => game(r, i % 4 === 0 ? 0.97 : 0.5, 0.5));
+  const rep = cheatReport(list);
+  assert.ok(rep.average! < 75, `average stays moderate (${rep.average})`);
+  assert.ok(['potentiel', 'cheater'].includes(rep.level!), `level ${rep.level}`);
+  // honest players: across 100 synthetic profiles, the excess rule raises almost none
+  let raised = 0;
+  for (let p = 0; p < 100; p++) { const games = Array.from({ length: 60 }, () => Math.floor(r() * 100)); if (excessLevel(games.filter((x) => x >= 90).length, 60) === 'potentiel' || excessLevel(games.filter((x) => x >= 90).length, 60) === 'cheater') raised++; }
+  assert.ok(raised <= 3, `honest profiles raised: ${raised}/100`);
+});

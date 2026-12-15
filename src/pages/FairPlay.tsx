@@ -43,7 +43,8 @@ export function FairPlay({ username, analyzed }: { username: string; analyzed: A
         ) : (
           <>
             <p className={`font-display text-4xl font-extrabold sm:text-5xl ${TEXT[report.level!]}`} data-testid="cheat-level" data-level={report.level}>{LEVEL_NAME[report.level!]}</p>
-            <p className="mt-1 text-sm">Suspicion moyenne <b className={TEXT[report.level!]} data-testid="cheat-average">{report.average} %</b> · {report.judged} partie{report.judged > 1 ? 's' : ''} jugée{report.judged > 1 ? 's' : ''} · {report.high} à 90 % ou plus</p>
+            <p className="mt-1 text-sm">Suspicion moyenne <b className={TEXT[report.level!]} data-testid="cheat-average">{report.average} %</b> · {report.judged} partie{report.judged > 1 ? 's' : ''} jugée{report.judged > 1 ? 's' : ''}</p>
+            <p className="mt-1 text-sm" data-testid="cheat-high">Parties à 90 % ou plus : <b>{report.high}</b> <span className="text-zinc-400">(un joueur honnête : environ {report.expectedHigh})</span>{report.chance !== null && report.chance < 0.05 && <span className={TEXT[report.level!]}> · par hasard : {report.chance < 0.001 ? 'moins de 1 chance sur 1 000' : `1 chance sur ${Math.round(1 / report.chance)}`}</span>}</p>
             <Scale level={report.level!} />
             {report.judged < 10 && report.average >= 75 && <p className="mt-2 text-xs text-zinc-400">« Cheater probable » demande au moins 10 parties jugées.</p>}
           </>
