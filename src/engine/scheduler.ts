@@ -1,8 +1,17 @@
 /** Shares a few engines between everything that needs one, most urgent first. */
-import { DEPTHS, type DepthKey } from '../analysis/analyze';
+import { DEPTHS, MULTIPV, type DepthKey } from '../analysis/analyze';
 import { positionKey, type CachedSearch, type PositionCache } from '../analysis/position';
 import type { Engine } from './stockfish';
 
+/**
+ * How many Stockfish engines run side by side (one per core, each single-threaded: independent positions spread over
+ * engines better than threads inside one engine). One core is left to the page; phones keep a second one free and stop
+ * at 3 engines (their slower cores must still reach the depth within the time limit), and devices that report little memory keep 2.
+ */
+export function engineCount(cores: number, phone: boolean, memoryGb?: number) {
+  const n = phone ? Math.min(3, cores - 2) : Math.min(8, cores - 1);
+  return Math.max(1, memoryGb !== undefined && memoryGb <= 2 ? Math.min(2, n) : n);
+}
 export const PRIORITY = { interactive: 0, game: 1, precompute: 2, background: 3 } as const;
 export type Priority = (typeof PRIORITY)[keyof typeof PRIORITY];
 
@@ -11,7 +20,7 @@ interface Job { id: string; key: string; fen: string; depth: DepthKey; priority:
 interface Slot { engine?: Promise<Engine>; job?: Job; preempted: boolean; }
 const abortError = () => new DOMException('Aborted', 'AbortError');
 
-export function createScheduler(factory: () => Promise<Engine>, size: number, cache: PositionCache) {
+export function createScheduler(factory: () => Promise<Engine>, size: number, cache: PositionCache, multipv = MULTIPV) {
   const slots: Slot[] = Array.from({ length: Math.max(1, size) }, () => ({ preempted: false }));
   const queue = new Map<string, Job>();
   const stats = { searches: 0, cacheHits: 0, preemptions: 0 };
@@ -29,7 +38,7 @@ export function createScheduler(factory: () => Promise<Engine>, size: number, ca
       // preempted while the engine was still starting: go back to the queue without searching
       if (slot.preempted) { queue.set(job.id, job); return; }
       stats.searches++;
-      const result = await engine.search(job.fen, depth, maxMs, undefined, job.depth === 'fast' ? 2 : 3);
+      const result = await engine.search(job.fen, depth, maxMs, undefined, multipv);
       if (slot.preempted) { queue.set(job.id, job); return; }
       const value: CachedSearch = { ...result, depth, engine: engine.name };
       await cache.put(job.key, value);

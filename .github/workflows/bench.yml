@@ -1,0 +1,18 @@
+# Speed measurement of the analysis with the real Stockfish. Runs when the measurement changes, or by hand; deploys
+# nothing, uses no secret.
+name: Analysis speed
+on:
+  push: { branches: [refonte-resume], paths: [scripts/bench-speed.ts, .github/workflows/bench.yml] }
+  workflow_dispatch: { inputs: { games: { description: 'Number of games', default: '6' } } }
+permissions: { contents: read }
+jobs:
+  bench:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: node scripts/fetch-engine.mjs
+      - run: npx tsx scripts/bench-speed.ts ${{ inputs.games || 6 }}

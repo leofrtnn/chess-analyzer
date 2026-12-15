@@ -68,16 +68,8 @@ const state = (page) => page.textContent('[data-testid=campaign-state]');
   must(c.done === SEEDED && c.pending === N - SEEDED, `before: ${SEEDED} done, the rest waiting, the duplicate counted once ${JSON.stringify(c)}`);
   must((await state(page)).startsWith('Arrêtée'), 'nothing runs before the player asks');
   await page.screenshot({ path: '/tmp/shots-campaign/before.png', fullPage: true });
-  // fast mode first: every game ends up done, and a finished game is never taken again (it used to loop forever)
-  await page.click('[data-mode=fast]');
-  await page.waitForFunction((n) => Number(document.querySelector('[data-count=done] p').textContent) === n, N, { timeout: 240000 }).catch(() => errors.push('fast campaign did not finish'));
-  await page.waitForTimeout(4000);
-  c = await counts(page);
-  must(c.done === N && c.pending === 0 && c.running === 0, `fast mode finished and stays finished ${JSON.stringify(c)}`);
-  must((await state(page)).startsWith('Terminée'), `fast mode: finished state (${await state(page)})`);
-  await page.screenshot({ path: '/tmp/shots-campaign/fast-finished.png', fullPage: true });
-  await page.click('text=Annuler les analyses en attente');
-  // then the deeper mode deepens the fast analyses
+  // only the deep mode is offered now
+  must(await page.locator('[data-mode]').count() === 1, 'a single mode');
   await page.click('[data-mode=standard]');
   await page.waitForFunction((d) => Number(document.querySelector('[data-count=done] p').textContent) >= d + 3, SEEDED, { timeout: 60000 }).catch(() => errors.push('analyses do not progress'));
   await page.screenshot({ path: '/tmp/shots-campaign/running.png', fullPage: true });

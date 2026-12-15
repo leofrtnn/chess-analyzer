@@ -6,7 +6,8 @@
 import { isProvisional, shallow } from '../analysis/analyze';
 import type { Analyzed } from './stats';
 
-export const methodKey = (a: Analyzed) => `${a.analysis.engine}|${a.analysis.depth}`;
+/** Engine, depth and number of lines: analyses with 3 lines (before December 2026) are not mixed with those with 2. */
+export const methodKey = (a: Analyzed) => `${a.analysis.engine}|${a.analysis.depth}|${a.analysis.multipv ?? 3}`;
 const usable = (a: Analyzed) => !isProvisional(a.analysis) && !shallow(a.analysis);
 export function comparableGroup(list: Analyzed[]) {
   const final = list.filter((a) => !isProvisional(a.analysis)), deep = final.filter(usable);

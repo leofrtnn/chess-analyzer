@@ -163,7 +163,7 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
-        <Select label="Profondeur d’analyse" value={depth} onChange={setDepth} options={Object.entries(DEPTHS).map(([k, v]): [DepthKey, string] => [k as DepthKey, `${({ fast: 'Rapide', standard: 'Standard', deep: 'Approfondie' })[k as DepthKey]} (prof. ${v.depth})`])} />
+        <Select label="Profondeur d’analyse" value={depth} onChange={setDepth} options={Object.entries(DEPTHS).filter(([k]) => k !== 'fast').map(([k, v]): [DepthKey, string] => [k as DepthKey, `${({ fast: 'Rapide', standard: 'Standard', deep: 'Approfondie' })[k as DepthKey]} (prof. ${v.depth})`])} />
         <button className="btn" onClick={() => setSelected(new Set(unanalyzed.slice(0, 10).map((g) => g.id)))}>Sélectionner 10 récentes</button>
         <button className="btn" disabled={!unanalyzed.length || busy} onClick={() => analyzeAll(unanalyzed)}>Tout analyser ({unanalyzed.length})</button>
       </div>

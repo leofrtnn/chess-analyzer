@@ -117,7 +117,7 @@ test('different engines and depths are never mixed', () => {
   const b = games({ n: 20, player: { top1: 0.95 }, depth: 'fast', seed: 16 });
   const c = games({ n: 10, player: { top1: 0.95 }, stage: 'quick', seed: 17 });
   const f = fairPlay([...a, ...b, ...c]);
-  assert.equal(f.data.method, 'sf16|standard');
+  assert.equal(f.data.method, 'sf16|standard|3');
   assert.deepEqual(f.data.dropped, { provisional: 10, shallow: 0, otherMethod: 20 });
   assert.equal(f.data.used, 50);
 });

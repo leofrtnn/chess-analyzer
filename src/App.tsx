@@ -10,7 +10,7 @@ import { Nav, type NavItem } from './components/Nav';
 import { Neuille } from './components/Neuille';
 import { publish } from './neuille/bus';
 import { ErrorBox, Loading, Progress } from './components/ui';
-import { PRIORITY, createScheduler, type Scheduler } from './engine/scheduler';
+import { PRIORITY, createScheduler, type Scheduler, engineCount } from './engine/scheduler';
 import { createEngine } from './engine/stockfish';
 import { onExplore, type Focus } from './explore';
 import * as account from './account/client';
@@ -50,7 +50,8 @@ const monthEnd = (url: string) => { const [y, m] = url.split('/').slice(-2).map(
 
 const touch = () => typeof matchMedia !== 'undefined' && matchMedia('(pointer: coarse)').matches;
 let shared: Scheduler | null = null;
-const scheduler = () => (shared ??= createScheduler(createEngine, Math.min(touch() ? 2 : 3, Math.max(1, (navigator.hardwareConcurrency || 2) - 1)), positionStore));
+const ENGINES = engineCount(navigator.hardwareConcurrency || 2, touch(), (navigator as Navigator & { deviceMemory?: number }).deviceMemory);
+const scheduler = () => (shared ??= createScheduler(createEngine, ENGINES, positionStore));
 
 function useHash() {
   const read = () => location.hash.replace(/^#\/?/, '').split('/').map(decodeURIComponent);
@@ -277,7 +278,7 @@ export function App() {
         if (p.phase !== 'done' && p.phase === phase && Date.now() - reported < 400) return;
         phase = p.phase; reported = Date.now();
         onUpdate?.(a, p);
-      }, { signal, priority });
+      }, { signal, priority, direct: priority === PRIORITY.background });
       await saveResult(row.fp, final);
       if (id !== session.current) return final;
       // the final result is stored at once (not batched): the campaign must see the game as done before picking the next
@@ -342,7 +343,9 @@ export function App() {
   // "Analyser toutes mes parties": several games at once, the game on screen first, then the newest. It keeps going in
   // a background tab, pauses while you analyse a game yourself, and resumes on the next visit (campaign and statuses
   // are stored on this device). Nothing runs once the browser is closed.
-  const parallel = touch() ? 1 : Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1));
+  // two games at a time keep every engine busy when one game ends and the next one starts (a game alone already spreads
+  // its positions over all the engines)
+  const parallel = ENGINES > 1 ? 2 : 1;
   const current = useRef(new Map<string, AbortController>());
   const [tick, setTick] = useState(0);
   const [runningIds, setRunningIds] = useState<Set<string>>(new Set());
@@ -430,7 +433,7 @@ export function App() {
   const ready = local || !!player;
   const onNeed = useStable(need), onOpen = useStable(open), onAnalyze = useStable(analyze), onRemove = useStable(remove);
   const onMonth = useStable((u: string) => void loadMonths([u]));
-  const onCompare = useStable((list: Game[], owner: string) => analyze(list, 'fast', owner));
+  const onCompare = useStable((list: Game[], owner: string) => analyze(list, 'standard', owner));
   const archives = player?.archives;
   // a month counts as loaded when it was fetched now or when its games are already in the library of this device
   const covered = useMemo(() => {

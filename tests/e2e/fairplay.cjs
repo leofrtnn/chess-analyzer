@@ -75,7 +75,7 @@ function build(name, o, seed) {
       const text = await page.textContent('body');
       must(!/tricheur|triche détectée/i.test(text), `${name}: wording`);
       must((await page.locator('[data-signal]').count()) === 10, `${name}: ten signals`);
-      if (name === 'mixte') must(/autre moteur ou une autre profondeur/.test(text), 'mixed analyses reported as left out');
+      if (name === 'mixte') must(/autre moteur, une autre profondeur/.test(text), 'mixed analyses reported as left out');
       if (name === 'fort') must(/sans adversaire de niveau comparable/.test(text), 'rating gap explained');
       if (name === 'synthetique') {
         await page.locator('[data-signal="time"] >> text=Méthode et autres explications').click();
