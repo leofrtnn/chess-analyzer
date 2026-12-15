@@ -8,7 +8,7 @@
 import { START_FEN, fromUci, legalMoves, makeMove, parseFen, squareName, toFen, toUci, type Position } from '../chess/chess';
 
 export interface Puzzle {
-  id: string; level: 'facile' | 'intermediaire' | 'difficile';
+  id: string; level: 'facile' | 'intermediaire' | 'difficile' | 'expert' | 'maitre' | 'legende';
   /** target FEN (the counters are not compared) */
   target: string;
   /** exact number of half-moves */
@@ -213,7 +213,7 @@ export function hint(target: string, plies: number, played: string[], nodes = 30
 
 // ---------- progress (this device) ----------
 
-export interface Result { solved: boolean; attempts: number; hints: number; bestMs: number | null; solvedAt: number | null; lastSolution?: string[] }
+export interface Result { solved: boolean; attempts: number; hints: number; bestMs: number | null; solvedAt: number | null; lastSolution?: string[]; stars?: number }
 const KEY = 'retrochess-progress';
 export function readProgress(): Record<string, Result> {
   try { const v = JSON.parse(localStorage.getItem(KEY) ?? '{}'); return v && typeof v === 'object' ? v : {}; } catch { return {}; }

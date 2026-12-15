@@ -35,7 +35,7 @@ const PUZZLES = require('../../src/retro/puzzles.json');
     await page.waitForFunction(() => location.hash === '#/@retro');
     await page.waitForSelector('h1:has-text("RetroChess")');
     must(await page.locator('[data-puzzle]').count() >= 10, `${view}: puzzle list`);
-    for (const l of ['Facile', 'Intermédiaire', 'Difficile']) must(await page.locator(`button:has-text("${l}")`).count() >= 1, `${view}: tab ${l}`);
+    for (const l of ['Facile', 'Intermédiaire', 'Difficile', 'Expert', 'Maître', 'Légende']) must(await page.locator(`button:has-text("${l}")`).count() >= 1, `${view}: world ${l}`);
     must(await page.evaluate(() => document.scrollingElement.scrollWidth - innerWidth) <= 2, `${view}: no horizontal overflow on the list`);
     await page.screenshot({ path: `/tmp/shots-retro/${view}-list.png`, fullPage: true });
     // solution 1
@@ -70,11 +70,47 @@ const PUZZLES = require('../../src/retro/puzzles.json');
     await page.click('text=← Tous les défis');
     await page.waitForSelector('[data-puzzle]');
     must(await page.locator(`[data-puzzle="${puzzle.id}"] [aria-label="réussi"]`).count() === 1, `${view}: solved mark in the list: ${await page.locator(`[data-puzzle="${puzzle.id}"]`).textContent().catch(() => 'absent')} ${await page.evaluate(() => location.hash)}`);
-    // a hard puzzle opens and shows its themes
-    await page.click('button:has-text("Difficile")');
+    // stars were given, the rank shows experience
+    must(/XP/.test(await page.textContent('[data-testid=retro-rank]')), `${view}: rank and experience shown`);
+    // world 3 is locked until 60 % of world 2 is solved
+    await page.click('[data-world="difficile"]');
+    must(await page.locator('[data-puzzle^="d"]').first().isDisabled(), `${view}: world 3 locked at first`);
+    await page.evaluate((ids) => { const p = JSON.parse(localStorage.getItem('retrochess-progress') || '{}'); for (const id of ids) p[id] = { solved: true, attempts: 1, hints: 0, bestMs: 1000, solvedAt: 1, stars: 2 }; localStorage.setItem('retrochess-progress', JSON.stringify(p)); }, PUZZLES.filter((p) => ['facile', 'intermediaire', 'difficile', 'expert', 'maitre'].includes(p.level)).map((p) => p.id));
+    await page.reload();
+    await page.click('[data-world="difficile"]');
     await page.locator('[data-puzzle^="d"]').first().click();
     await page.waitForSelector('[data-testid=retro-board]');
     await page.screenshot({ path: `/tmp/shots-retro/${view}-hard.png`, fullPage: true });
+    await page.click('text=← Tous les défis');
+    // chrono world: a countdown; memory world: the target hides after the first move; no safety net: no undo, no hint
+    const expert = PUZZLES.find((p) => p.level === 'expert'), maitre = PUZZLES.find((p) => p.level === 'maitre'), legende = PUZZLES.find((p) => p.level === 'legende');
+    if (expert) {
+      await page.goto(`http://localhost:5173/#/@retro/${expert.id}`); await page.waitForSelector('[data-testid=retro-clock]');
+      const a = await page.textContent('[data-testid=retro-clock]'); await page.waitForTimeout(1600); const b = await page.textContent('[data-testid=retro-clock]');
+      must(a !== b && /⏱/.test(a), `${view}: chrono counts down (${a} → ${b})`);
+    }
+    if (maitre) {
+      await page.goto(`http://localhost:5173/#/@retro/${maitre.id}`); await page.waitForSelector('[data-testid=retro-board]');
+      await playLine(maitre.solution.slice(0, 1));
+      must(await page.locator('[aria-label="Position cible cachée"]').count() >= 1, `${view}: memory world hides the target`);
+      must(await page.locator('text=Regarder 2 s').count() >= 1, `${view}: a look costs a star`);
+    }
+    if (legende) {
+      await page.goto(`http://localhost:5173/#/@retro/${legende.id}`); await page.waitForSelector('[data-testid=retro-board]');
+      must(await page.locator('button:has-text("Annuler")').count() === 0 && await page.locator('button:has-text("Indice")').count() === 0, `${view}: no safety net`);
+    }
+    // daily puzzle and rush
+    await page.goto('http://localhost:5173/#/@retro'); await page.click('[data-testid=retro-daily]');
+    await page.waitForSelector('text=Défi du jour'); await page.waitForSelector('[data-testid=retro-board]');
+    await page.goto('http://localhost:5173/#/@retro'); await page.click('[data-testid=retro-rush]');
+    await page.click('text=Lancer le Rush'); await page.waitForSelector('[data-testid=rush-clock]');
+    const c1 = await page.textContent('[data-testid=rush-clock]'); await page.waitForTimeout(1500);
+    must(c1 !== await page.textContent('[data-testid=rush-clock]'), `${view}: rush clock runs`);
+    await page.screenshot({ path: `/tmp/shots-retro/${view}-rush.png`, fullPage: true });
+    await page.click('button:has-text("Arrêter")');
+    await page.waitForSelector('[data-testid=rush-score]');
+    await page.goto('http://localhost:5173/#/@retro');
+    await page.screenshot({ path: `/tmp/shots-retro/${view}-hub.png`, fullPage: true });
     // 404s
     for (const bad of ['#/@nimportequoi', '#/@retro/zz99', '#/quelquun/pageinconnue']) {
       await page.goto('http://localhost:5173/' + bad);
