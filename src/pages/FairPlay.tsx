@@ -2,11 +2,24 @@
  * Anti-cheat, private: a suspicion index per game (src/stats/cheat.ts), computed in this browser only, never shared.
  */
 import { useMemo } from 'react';
-import { cheatReport, MIN_REFERENCES } from '../stats/cheat';
+import { cheatReport, gameLevel, LEVEL_NAME, LEVELS, MIN_REFERENCES, type Level } from '../stats/cheat';
 import type { Analyzed } from '../stats/stats';
 
-const tone = (x: number) => (x >= 90 ? 'text-orange-300' : x >= 70 ? 'text-amber-300' : 'text-emerald-300');
-const bar = (x: number) => (x >= 90 ? 'bg-orange-400' : x >= 70 ? 'bg-amber-400' : 'bg-emerald-500');
+const TEXT: Record<Level, string> = { clean: 'text-emerald-300', normal: 'text-sky-300', suspect: 'text-amber-300', potentiel: 'text-orange-400', cheater: 'text-red-400' };
+const FILL: Record<Level, string> = { clean: 'bg-emerald-500', normal: 'bg-sky-500', suspect: 'bg-amber-400', potentiel: 'bg-orange-500', cheater: 'bg-red-500' };
+
+/** The five levels in a row, the current one lit. */
+function Scale({ level }: { level: Level }) {
+  return (
+    <ol className="mt-3 grid grid-cols-5 gap-1 text-center text-[10px] leading-tight sm:text-xs" aria-label="Niveaux">
+      {LEVELS.map((l) => (
+        <li key={l} className={l === level ? 'font-bold text-white' : 'text-zinc-500'}>
+          <div className={`mb-1 h-2 rounded-full ${FILL[l]} ${l === level ? '' : 'opacity-25'}`} />{LEVEL_NAME[l]}
+        </li>
+      ))}
+    </ol>
+  );
+}
 const RESULT = { win: 'Victoire', loss: 'Défaite', draw: 'Nulle' } as const;
 
 export function FairPlay({ username, analyzed }: { username: string; analyzed: Analyzed[] }) {
@@ -29,12 +42,13 @@ export function FairPlay({ username, analyzed }: { username: string; analyzed: A
           </p>
         ) : (
           <>
-            <p className="text-sm text-zinc-400">Suspicion moyenne</p>
-            <p className={`font-display text-6xl font-extrabold ${tone(report.average)}`} data-testid="cheat-average">{report.average} %</p>
-            <p className="mt-1 text-sm">{report.judged} partie{report.judged > 1 ? 's' : ''} jugée{report.judged > 1 ? 's' : ''} · <b>{report.high}</b> à 90 % ou plus</p>
+            <p className={`font-display text-4xl font-extrabold sm:text-5xl ${TEXT[report.level!]}`} data-testid="cheat-level" data-level={report.level}>{LEVEL_NAME[report.level!]}</p>
+            <p className="mt-1 text-sm">Suspicion moyenne <b className={TEXT[report.level!]} data-testid="cheat-average">{report.average} %</b> · {report.judged} partie{report.judged > 1 ? 's' : ''} jugée{report.judged > 1 ? 's' : ''} · {report.high} à 90 % ou plus</p>
+            <Scale level={report.level!} />
+            {report.judged < 10 && report.average >= 75 && <p className="mt-2 text-xs text-zinc-400">« Cheater probable » demande au moins 10 parties jugées.</p>}
           </>
         )}
-        <p className="mt-3 text-xs text-zinc-500">Pourcentage = coups plus proches de Stockfish que X % des parties de joueurs du même niveau. Un indice, pas une preuve.</p>
+        <p className="mt-3 text-xs text-zinc-500">Pourcentage = coups plus proches de Stockfish que X % des parties de joueurs du même niveau. Un indice statistique, pas une preuve.</p>
       </div>
 
       <ul className="space-y-2" aria-label="Parties">
@@ -47,11 +61,14 @@ export function FairPlay({ username, analyzed }: { username: string; analyzed: A
                 <div className="min-w-0 flex-1">
                   <p className="truncate font-semibold">vs {game.opponent} <span className="text-zinc-500">({game.opponentRating})</span></p>
                   <p className="text-xs text-zinc-400">{new Date(game.endTime * 1000).toLocaleDateString('fr-FR')} · {RESULT[game.result]}{g.n ? ` · 1er choix Stockfish ${Math.round(100 * g.top1)} %` : ''}</p>
-                  {g.index !== null && <div className="mt-1.5 h-1.5 rounded-full bg-zinc-800"><div className={`h-full rounded-full ${bar(g.index)}`} style={{ width: `${Math.max(3, g.index)}%` }} /></div>}
+                  {g.index !== null && <div className="mt-1.5 h-1.5 rounded-full bg-zinc-800"><div className={`h-full rounded-full ${FILL[gameLevel(g.index)]}`} style={{ width: `${Math.max(3, g.index)}%` }} /></div>}
                 </div>
-                <p className={`w-20 shrink-0 whitespace-nowrap text-right font-display text-2xl font-extrabold ${g.index === null ? 'text-zinc-600' : tone(g.index)}`}>
-                  {g.index === null ? <span className="text-xs font-normal">{g.missing === 'courte' ? 'trop courte' : 'à comparer'}</span> : `${g.index} %`}
-                </p>
+                <div className={`w-24 shrink-0 text-right ${g.index === null ? 'text-zinc-600' : TEXT[gameLevel(g.index)]}`}>
+                  {g.index === null ? <span className="text-xs">{g.missing === 'courte' ? 'trop courte' : 'à comparer'}</span> : <>
+                    <p className="whitespace-nowrap font-display text-2xl font-extrabold">{g.index} %</p>
+                    <p className="text-[11px] font-semibold leading-tight">{LEVEL_NAME[gameLevel(g.index)]}</p>
+                  </>}
+                </div>
               </a>
             </li>
           );

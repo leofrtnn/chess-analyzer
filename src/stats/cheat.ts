@@ -23,7 +23,25 @@ export interface GameIndex {
   missing?: 'courte' | 'référence';
   top1: number; loss: number; n: number;
 }
-export interface CheatReport { games: GameIndex[]; average: number | null; high: number; judged: number }
+export interface CheatReport { games: GameIndex[]; average: number | null; high: number; judged: number; level: Level | null }
+
+/**
+ * Five levels, from the clearest to the most suspicious. An honest player averages about 50 %. The top level needs at
+ * least 10 games (an honest average stays below 85 % over 10 games, more than 4 standard deviations away); a single
+ * game can at most reach « potentiel cheater », since about 1 honest game in 20 reaches 95 %.
+ */
+export const LEVELS = ['clean', 'normal', 'suspect', 'potentiel', 'cheater'] as const;
+export type Level = (typeof LEVELS)[number];
+export const LEVEL_NAME: Record<Level, string> = { clean: 'Clean', normal: 'Normal', suspect: 'Suspect', potentiel: 'Potentiel cheater', cheater: 'Cheater probable' };
+export function playerLevel(average: number, games: number): Level {
+  if (average >= 85 && games >= 10) return 'cheater';
+  if (average >= 75 && games >= 3) return 'potentiel';
+  if (average >= 65) return 'suspect';
+  return average >= 40 ? 'normal' : 'clean';
+}
+export function gameLevel(index: number): Level {
+  return index >= 95 ? 'potentiel' : index >= 80 ? 'suspect' : index >= 40 ? 'normal' : 'clean';
+}
 
 const mean = (xs: number[]) => xs.reduce((s, x) => s + x, 0) / xs.length;
 
@@ -83,5 +101,6 @@ export function cheatReport(list: Analyzed[]): CheatReport {
     return { gameId: game.id, ...r, ...(r.index === null ? { missing: 'référence' as const } : {}), top1: s.top1, loss: s.loss, n: s.n };
   });
   const judged = games.filter((g) => g.index !== null).map((g) => g.index!);
-  return { games, average: judged.length ? Math.round(mean(judged)) : null, high: judged.filter((x) => x >= 90).length, judged: judged.length };
+  const average = judged.length ? Math.round(mean(judged)) : null;
+  return { games, average, high: judged.filter((x) => x >= 90).length, judged: judged.length, level: average === null ? null : playerLevel(average, judged.length) };
 }

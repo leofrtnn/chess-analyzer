@@ -5,11 +5,11 @@ const { fingerprint } = require('/tmp/pgnfile.cjs');
 const now = Math.floor(Date.now() / 1000);
 function rng(seed) { let s = seed >>> 0; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 2 ** 32); }
 const PLAYERS = {
-  ordinaire: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, expect: [25, 75] },
+  ordinaire: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, expect: [25, 75], level: ['normal'] },
   peu: { n: 6, me: { top1: 0.9 }, opp: { top1: 0.5 }, expect: null },
   fort: { n: 80, me: { top1: 0.65 }, opp: { top1: 0.4 }, rating: 2200, oppRating: 1500, expect: null },
-  mixte: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, mixed: true, expect: [25, 75] },
-  synthetique: { n: 80, me: { top1: 0.9, complex: 0.9, cp: 8, spent: 1 }, opp: { top1: 0.48 }, clocks: true, expect: [90, 100] },
+  mixte: { n: 80, me: { top1: 0.5 }, opp: { top1: 0.5 }, mixed: true, expect: [25, 75], level: ['normal'] },
+  synthetique: { n: 80, me: { top1: 0.9, complex: 0.9, cp: 8, spent: 1 }, opp: { top1: 0.48 }, clocks: true, expect: [90, 100], level: ['cheater'] },
 };
 function build(name, o, seed) {
   const r = rng(seed), raws = [], results = [];
@@ -69,6 +69,8 @@ function build(name, o, seed) {
         await page.waitForSelector('[data-testid=cheat-average]', { timeout: 20000 }).catch(() => errors.push(`${view} ${name}: no average`));
         const avg = Number((await page.textContent('[data-testid=cheat-average]').catch(() => '-1')).replace(/\D/g, ''));
         must(avg >= o.expect[0] && avg <= o.expect[1], `${view} ${name}: average ${avg} %, expected ${o.expect}`);
+        const lvl = await page.getAttribute('[data-testid=cheat-level]', 'data-level').catch(() => null);
+        must(o.level.includes(lvl), `${view} ${name}: level ${lvl}, expected ${o.level}`);
         const lines = await page.locator('[data-game-index]').count();
         // the mixed player's fast analyses are not compared with the deep ones
         must(name === 'mixte' ? lines > 0 && lines < o.n : lines === o.n, `${name}: one line per game analysed the same way (${lines})`);
