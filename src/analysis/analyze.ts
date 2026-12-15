@@ -29,7 +29,9 @@ export type Stage = 'partial' | 'quick' | 'final';
  * Analyses made before this setting have no `multipv` and used 3 lines.
  */
 export const MULTIPV = 2;
-export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; stage?: Stage; total?: number; reached?: number; multipv?: number; }
+export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; stage?: Stage; total?: number; reached?: number; multipv?: number;
+  /** received from the shared database and not yet re-checked on this device */
+  received?: boolean; }
 /** Median depth reached over the searched positions (mates and stalemates need no search). */
 export function reachedDepth(evals: (Evaluated | undefined)[]): number | undefined {
   const d = evals.map((e) => e?.result?.lines[0]?.depth).filter((x): x is number => typeof x === 'number' && x > 0).sort((a, b) => a - b);

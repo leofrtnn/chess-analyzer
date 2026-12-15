@@ -13,8 +13,8 @@ import type { Row } from '../storage/db';
 const duration = (ms: number) => { const m = Math.round(ms / 60000); return m < 1 ? 'moins d’une minute' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
 const label = (g: Game) => `vs ${g.opponent} · ${new Date(g.endTime * 1000).toLocaleDateString('fr-FR')}`;
 
-export function AnalyzeAll({ owner, rows, plan, campaign, live, parallel, missingMonths, loading, busy, onCampaign, onRetryErrors, onLoadEverything, onOpen }: {
-  owner: string; rows: Row[]; plan: Plan | null; campaign: Campaign | null; live: Map<string, JobProgress>; parallel: number;
+export function AnalyzeAll({ owner, rows, shared = 0, plan, campaign, live, parallel, missingMonths, loading, busy, onCampaign, onRetryErrors, onLoadEverything, onOpen }: {
+  owner: string; rows: Row[]; shared?: number; plan: Plan | null; campaign: Campaign | null; live: Map<string, JobProgress>; parallel: number;
   missingMonths: number; loading: boolean; busy: boolean;
   onCampaign: (c: Campaign | null) => void; onRetryErrors: () => void; onLoadEverything: () => void; onOpen: (id: string) => void;
 }) {
@@ -31,6 +31,7 @@ export function AnalyzeAll({ owner, rows, plan, campaign, live, parallel, missin
         <div>
           <p className="text-xs font-semibold uppercase tracking-wider text-gold">{owner}</p>
           <h1 className="font-display text-3xl sm:text-4xl">Analyser toutes mes parties</h1>
+          {shared > 0 && <p className="text-sm text-emerald-300" data-testid="shared-received">🌍 {shared} partie{shared > 1 ? 's' : ''} déjà analysée{shared > 1 ? 's' : ''} par d’autres joueurs, reçue{shared > 1 ? 's' : ''} sans rien calculer.</p>}
           <p className="text-sm text-zinc-400" data-testid="campaign-state">{state}{time !== null && campaign && !campaign.paused ? ` · reste environ ${duration(time)}` : ''}</p>
         </div>
       </header>
