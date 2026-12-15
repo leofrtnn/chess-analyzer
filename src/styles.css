@@ -120,3 +120,12 @@ html.board-is-full .neuille-fab, html.board-is-full .bottom-nav { display: none;
 @media (min-width: 1024px) { .neuille-grip { display: block; position: absolute; inset: 0 auto 0 -6px; width: 10px; cursor: col-resize; touch-action: none; } .neuille-grip:hover { background: rgb(149 84 251 / .4); } }
 
 /* Wrapped: each screen comes in gently, unless motion is reduced */
+
+/* RetroChess: celebration and feedback */
+.confetti { position: absolute; top: -12px; width: 9px; height: 14px; border-radius: 2px; animation: confetti-fall 1.8s ease-in forwards; }
+@keyframes confetti-fall { to { transform: translateY(105vh) rotate(720deg); opacity: .2; } }
+.star-pop { display: inline-block; animation: star-pop .5s cubic-bezier(.2, 1.8, .4, 1) both; }
+@keyframes star-pop { from { transform: scale(0) rotate(-90deg); opacity: 0; } to { transform: scale(1) rotate(0); opacity: 1; } }
+.shake { animation: shake .45s; }
+@keyframes shake { 20%, 60% { transform: translateX(-8px); } 40%, 80% { transform: translateX(8px); } }
+@media (prefers-reduced-motion: reduce) { .confetti, .star-pop, .shake { animation: none; } .confetti { display: none; } }

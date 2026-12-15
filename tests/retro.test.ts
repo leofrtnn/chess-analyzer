@@ -80,7 +80,8 @@ test('every published puzzle is verified: its solution works, its count is exhau
     assert.deepEqual(check(p, s.example!), { ok: true }, `${p.id}: the solver's own solution`);
   }
   const avg = (l: string) => { const x = ALL.filter((p) => p.level === l); return x.reduce((s, p) => s + p.plies, 0) / x.length; };
-  assert.ok(avg('facile') < avg('intermediaire') && avg('intermediaire') < avg('difficile'), 'longer puzzles at each level');
+  const present = ['facile', 'intermediaire', 'difficile', 'expert', 'maitre', 'legende'].filter((l) => ALL.some((p) => p.level === l));
+  for (let i = 1; i < present.length; i++) assert.ok(avg(present[i - 1]) < avg(present[i]), `longer puzzles in ${present[i]}`);
   for (const p of ALL.filter((x) => x.level === 'difficile')) assert.ok(p.themes!.length > 0, `${p.id}: has a difficulty`);
   // waiting moves are real: the same target exists in fewer half-moves of the same parity
   for (const p of ALL.filter((x) => x.themes?.includes('tempo'))) assert.ok(Array.from({ length: p.plies >> 1 }, (_, i) => p.plies - 2 * (i + 1)).some((k) => solve(p.target, k, { nodes: 400_000 }).count > 0), `${p.id}: tempo is real`);
