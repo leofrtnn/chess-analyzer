@@ -25,7 +25,7 @@ import { Home } from './pages/Home';
 import { Profile } from './pages/Profile';
 import { Review } from './pages/Review';
 import type { Analyzed } from './stats/stats';
-import { addGames, better, getResult, loadLibrary, hiddenGames, positionStore, readList, removeGames, saveResult, setStatus, writeList, type Row, type Status } from './storage/db';
+import { addGames, replaceResult, better, getResult, loadLibrary, hiddenGames, positionStore, readList, removeGames, saveResult, setStatus, writeList, type Row, type Status } from './storage/db';
 
 interface Player { profile: ChessProfile; stats: Stats; archives: string[]; }
 interface Job { game: Game; index: number; count: number; progress: JobProgress; analysis?: Analysis; }
@@ -102,6 +102,8 @@ export function App() {
   const [remote, setRemote] = useState<Game[]>([]);
   const [rows, setRows] = useState<Row[]>([]);
   const [results, setResults] = useState<Map<string, Analysis>>(new Map());
+  /** analyses received from the shared database during this visit */
+  const [shared, setShared] = useState(0);
   const [months, setMonths] = useState<string[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -136,23 +138,50 @@ export function App() {
   };
   const mark = (id: string, status: Status, error?: string) => setRows((old) => old.map((r) => (r.id === id ? { ...r, status, error } : r)));
 
-  /** Public games only: fetch the deeper analyses others already made, and give them ours. */
+  /**
+   * Public games only: fetch the analyses others already made, and give them ours. A received analysis is shown AT ONCE
+   * (after checking that it belongs to this game), then re-checked in the background on a few positions with Stockfish
+   * (library/verify.ts); one that fails is dropped and the game goes back to the queue to be analysed here.
+   */
   const exchange = async (list: Row[], id: number) => {
     const open = list.filter((r) => r.game.source !== 'pgn');
     if (!open.length || !(await hasServer())) return;
     const found = await shareGames(open.map((r) => ({ fp: r.fp, pgn: r.game.pgn })));
+    const toCheck: Row[] = [], received: [string, Analysis][] = [];
     for (const row of open) {
       const theirs = found.get(row.fp), ours = await getResult(row.fp);
+      if (ours?.received) toCheck.push(row);
       if (theirs && (!ours || rank(theirs) > rank(ours))) {
         if (!matchesGame(theirs, parsePgn(row.game.pgn, row.game.timeControl).moves)) continue;
-        // computed by someone else: a few positions are re-computed here before it is kept
-        if (!(await spotCheck(theirs, (fen) => scheduler().search(fen, 'standard', PRIORITY.background)))) continue;
-        await saveResult(row.fp, theirs);
-        const status: Status = theirs.stage === 'quick' ? 'quick' : 'done';
-        await setStatus(row, status);
-        if (id === session.current) { keepLater(row.fp, theirs); mark(row.id, status); }
-      } else if (ours && ours.stage !== 'partial' && (!theirs || rank(ours) > rank(theirs))) await publishAnalysis(row.game.pgn, ours);
+        const kept = { ...theirs, received: true };
+        await replaceResult(row.fp, kept);
+        await setStatus(row, theirs.stage === 'quick' ? 'quick' : 'done');
+        received.push([row.fp, kept]);
+        if (!toCheck.includes(row)) toCheck.push(row);
+      } else if (ours && !ours.received && ours.stage !== 'partial' && (!theirs || rank(ours) > rank(theirs))) void publishAnalysis(row.game.pgn, ours);
     }
+    if (id === session.current && received.length) {
+      setResults((old) => { const next = new Map(old); for (const [fp, a] of received) next.set(fp, a); return next; });
+      setRows((old) => old.map((r) => (received.some(([fp]) => fp === r.fp) ? { ...r, status: 'done' } : r)));
+      setShared((n) => n + received.length);
+    }
+    // the checks run side by side, one per engine, after the games on screen
+    let next = 0;
+    const worker = async () => {
+      while (next < toCheck.length) {
+        const row = toCheck[next++], a = await getResult(row.fp);
+        if (!a?.received) continue;
+        const ok = await spotCheck(a, (fen) => scheduler().search(fen, 'standard', PRIORITY.background)).catch(() => true);
+        const { received: _, ...clean } = a;
+        await replaceResult(row.fp, ok ? clean : null);
+        if (!ok) await setStatus(row, 'pending');
+        if (id === session.current) {
+          if (ok) setResults((old) => new Map(old).set(row.fp, clean));
+          else { setResults((old) => { const m = new Map(old); m.delete(row.fp); return m; }); mark(row.id, 'pending'); }
+        }
+      }
+    };
+    await Promise.all(Array.from({ length: Math.max(1, ENGINES) }, worker));
   };
 
   /** Registers games in a profile, and asks the central server (when there is one) for analyses it already has. */
@@ -194,7 +223,7 @@ export function App() {
   useEffect(() => {
     const id = ++session.current;
     controller.current?.abort();
-    setPlayer(null); setRemote([]); setRows([]); setResults(new Map()); setMonths([]); setError(''); setJob(null); setLoadedFor('');
+    setPlayer(null); setRemote([]); setRows([]); setResults(new Map()); setShared(0); setMonths([]); setError(''); setJob(null); setLoadedFor('');
     if (!username) return;
     setLoading(true);
     (async () => {
@@ -498,7 +527,7 @@ export function App() {
                     peek={(fen) => scheduler().peek(fen)} prefetch={(fens, signal) => void precompute(scheduler(), fens, signal)} />
                 )
                   : tab === 'profile' && player ? <PlayerProfile username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} />
-                  : tab === 'analyze' ? <AnalyzeAll owner={username} rows={rows} plan={campaignPlan} campaign={campaign} live={progressOf} parallel={parallel} missingMonths={(archives?.length ?? 0) - covered.length} loading={loading} busy={!!job} onCampaign={setCampaign} onRetryErrors={() => void retryErrors()} onLoadEverything={loadEverything} onOpen={(id) => nav(username, 'review', id)} />
+                  : tab === 'analyze' ? <AnalyzeAll owner={username} rows={rows} shared={shared} plan={campaignPlan} campaign={campaign} live={progressOf} parallel={parallel} missingMonths={(archives?.length ?? 0) - covered.length} loading={loading} busy={!!job} onCampaign={setCampaign} onRetryErrors={() => void retryErrors()} onLoadEverything={loadEverything} onOpen={(id) => nav(username, 'review', id)} />
                   : (tab === 'stats' || tab === 'progress' || tab === 'openings') && player ? <Profile section={tab === 'stats' ? 'dashboard' : tab} username={username} profile={player.profile} stats={player.stats} games={games} analyzed={analyzed} loading={loading} sync={sync} onNeed={onNeed} onOpen={onOpen} />
                     : tab === 'compare' && player ? <Compare username={username} games={games} analyzed={analyzed} busy={!!job} version={results.size} onAnalyze={onCompare} />
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />

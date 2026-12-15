@@ -82,6 +82,13 @@ export async function saveResult(fp: string, analysis: Analysis) {
   if (better(analysis, await getResult(fp))) await put('results', [{ fp, analysis }]);
 }
 
+/** Replaces a stored analysis whatever its depth (a received analysis confirmed or refused by the check). */
+export async function replaceResult(fp: string, analysis: Analysis | null) {
+  if (analysis) return put('results', [{ fp, analysis }]);
+  fallback.results.delete(fp);
+  try { await done((await store('results', 'readwrite')).delete(fp)); } catch { /* memory only */ }
+}
+
 /** Games removed from a profile by hand: synchronisation must not bring them back. */
 export const hiddenGames = (owner: string) => new Set(readList(`hidden|${ownerKey(owner)}`));
 /** Removes games from a profile only. Their analyses are stored by game and stay available to other profiles. */

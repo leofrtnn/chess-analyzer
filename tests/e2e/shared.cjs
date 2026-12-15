@@ -75,6 +75,7 @@ async function browser(name, errors) {
   const b = await browser('B', errors);
   await b.page.waitForFunction((n) => Number(document.querySelector('[data-count=done] p').textContent) === n, N, { timeout: 60000 }).catch(() => {});
   must(await done(b.page) === N, `B received the ${N} analyses (${await done(b.page)})`);
+  must(/déjà analysée/.test(await b.page.textContent('[data-testid=shared-received]').catch(() => '')), 'B says the analyses were received');
   must((await b.page.textContent('[data-testid=campaign-state]')).startsWith('Arrêtée'), 'B computed nothing on its own');
   await b.ctx.close();
 
@@ -83,7 +84,8 @@ async function browser(name, errors) {
   forged.moves[7] = { ...forged.moves[7], category: 'blunder', winBefore: 99 };
   store.set(victim, forged);
   const c = await browser('C', errors);
-  await c.page.waitForTimeout(8000);
+  // shown at once, then dropped by the check on this device
+  await c.page.waitForFunction((n) => Number(document.querySelector('[data-count=done] p').textContent) === n - 1, N, { timeout: 60000 }).catch(() => {});
   must(await done(c.page) === N - 1, `C refused the forged analysis (${await done(c.page)} done)`);
   // C computes that game itself, and its honest analysis replaces the forged one for everyone
   await c.page.click('[data-mode=standard]');
