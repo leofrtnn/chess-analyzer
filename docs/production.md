@@ -13,7 +13,7 @@ Audit des workflows : `docs/workflows.md`.
 |---|---|---|---|---|
 | Site | application (React, Stockfish dans le navigateur) | GitHub Pages, domaine neuillechess.com | `pages.yml` à chaque push sur `main` | en production (version de `main`) |
 | Moteur | Stockfish 19 lite (GPL-3.0) servi par le site ; secours Stockfish 10 sur cdnjs | GitHub Pages | téléchargé au build (`npm run build`) | en production |
-| Base partagée d'analyses (ancienne) | `server-cf/` : Worker `neuillechess-api`, tables `shared`, `sync` | Cloudflare Workers + D1 `neuillechess` | aucun workflow (étape retirée de `pages.yml`) ; script manuel seulement | jamais déployée |
+| Base partagée d'analyses | `server-cf/` : Worker `neuillechess-api`, tables `shared`, `sync`. Chaque analyse reçue est revérifiée par l'appareil qui la reçoit (`src/library/verify.ts` : 6 positions au hasard + les erreurs annoncées) | Cloudflare Workers + D1 `neuillechess` | `shared.yml`, manuel uniquement ; puis `apiUrl` dans `public/config.json` | jamais déployée |
 | Serveur de comptes | `server-account/` : sessions, profils associés, synchronisation | Worker `neuillechess-account` + D1 `neuillechess-accounts` + tâche planifiée toutes les 30 min | `account.yml`, manuel uniquement | jamais déployé |
 | Références par tranche Elo | collecte et agrégation | GitHub Actions + D1 `neuillechess` (tables `ref_*`) | `references.yml` : commit de `references/request.json` sur `refonte-resume`, ou manuel | pilotes jetables faits ; aucune référence validée |
 | API publique Chess.com | parties, profils | Chess.com | — | utilisée (lecture seule, sans compte) |
