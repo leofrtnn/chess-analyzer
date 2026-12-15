@@ -69,12 +69,12 @@ export function FairPlay({ username, analyzed }: { username: string; analyzed: A
           <div className={`card border-l-4 !p-4 ${STATUS_CLS[f.status]}`} data-status={f.status}>
             <h2 className="text-lg font-bold">{f.headline}</h2>
             <p className="mt-1 text-sm text-zinc-400">
-              {f.data.used} partie(s) analysée(s) de la même façon{f.data.method ? ` (moteur ${f.data.method.replace('|', ', profondeur ')})` : ''}
+              {f.data.used} partie(s) analysée(s) de la même façon{f.data.method ? ` (moteur ${f.data.method.split('|')[0]}, profondeur ${f.data.method.split('|')[1]}, ${f.data.method.split('|')[2]} lignes par position)` : ''}
               {f.data.period ? `, du ${day(f.data.period[0])} au ${day(f.data.period[1])}` : ''} · {f.data.informative} position(s) informative(s) · référence : {f.data.baselineMoves} coup(s) d’adversaires dans {f.data.baselineGames} partie(s).
             </p>
             {(f.data.dropped.provisional > 0 || f.data.dropped.shallow > 0 || f.data.dropped.otherMethod > 0 || f.data.excludedRating > 0) && (
               <p className="mt-1 text-sm text-zinc-400">
-                Écartées : {[f.data.dropped.provisional && `${f.data.dropped.provisional} analyse(s) rapide(s) ou incomplète(s)`, f.data.dropped.shallow && `${f.data.dropped.shallow} analyse(s) qui n’ont pas atteint leur profondeur (appareil trop lent)`, f.data.dropped.otherMethod && `${f.data.dropped.otherMethod} analyse(s) faite(s) avec un autre moteur ou une autre profondeur`, f.data.excludedRating && `${f.data.excludedRating} partie(s) sans adversaire de niveau comparable (±150 points), gardées pour le joueur mais pas pour la référence`].filter(Boolean).join(' ; ')}.
+                Écartées : {[f.data.dropped.provisional && `${f.data.dropped.provisional} analyse(s) rapide(s) ou incomplète(s)`, f.data.dropped.shallow && `${f.data.dropped.shallow} analyse(s) qui n’ont pas atteint leur profondeur (appareil trop lent)`, f.data.dropped.otherMethod && `${f.data.dropped.otherMethod} analyse(s) faite(s) avec un autre moteur, une autre profondeur ou un autre nombre de lignes par position`, f.data.excludedRating && `${f.data.excludedRating} partie(s) sans adversaire de niveau comparable (±150 points), gardées pour le joueur mais pas pour la référence`].filter(Boolean).join(' ; ')}.
               </p>
             )}
             <p className="mt-1 text-sm text-zinc-400">

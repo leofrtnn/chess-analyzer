@@ -27,7 +27,7 @@ test('analyses made differently are never compared over time', () => {
   const late = Array.from({ length: 30 }, (_, i) => an(game(200 - i * 5), 'best', 'standard'));
   const quick = an(game(10), 'best', 'standard', 'quick');
   const g = comparableGroup([...early, ...late, quick]);
-  assert.equal(g.key, 'E|standard');
+  assert.equal(g.key, 'E|standard|3', 'analyses made before the setting used 3 lines');
   assert.deepEqual(g.dropped, { provisional: 1, shallow: 0, otherMethod: 6 });
   const all = [...early, ...late, quick];
   const e = evolution(all)!;
@@ -46,4 +46,12 @@ test('a game synchronised by the account server and the same game read from Ches
   assert.equal(a.id, b.id);
   assert.equal(fingerprint(a.pgn), fingerprint(b.pgn), 'the library deduplicates by this fingerprint');
   assert.equal(fingerprint(a.pgn), fingerprint(a.pgn.replace(/\{[^}]*\}/g, '').replace(/\n\n/, '\n\n ')), 'formatting does not change it');
+});
+
+test('analyses with 2 lines per position are not mixed with the former ones with 3', () => {
+  const g = (i: number, multipv?: number): Analyzed => { const a = an(game(400 - i), 'best', 'standard'); return { ...a, analysis: { ...a.analysis, multipv } }; };
+  const group = comparableGroup([g(1), g(2), g(3, 2), g(4, 2), g(5, 2)]);
+  assert.equal(group.key, 'E|standard|2');
+  assert.equal(group.kept.length, 3);
+  assert.equal(group.dropped.otherMethod, 2);
 });

@@ -21,7 +21,13 @@ export interface AnalyzedMove extends PgnMove {
 /** 'partial': first pass still running. 'quick': first pass done (provisional). 'final': target depth reached. */
 export type Stage = 'partial' | 'quick' | 'final';
 /** reached: median depth Stockfish actually reached (the search is also capped in time, so a slow device may stop short). */
-export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; stage?: Stage; total?: number; reached?: number; }
+/**
+ * Lines Stockfish gives per position: the best move and the second best (needed for "only move", the gap to the second
+ * choice and the alternatives). A third line cost twice the time for an arrow on the board only.
+ * Analyses made before this setting have no `multipv` and used 3 lines.
+ */
+export const MULTIPV = 2;
+export interface Analysis { version: 1; engine: string; depth: DepthKey; date: number; moves: AnalyzedMove[]; stage?: Stage; total?: number; reached?: number; multipv?: number; }
 /** Median depth reached over the searched positions (mates and stalemates need no search). */
 export function reachedDepth(evals: (Evaluated | undefined)[]): number | undefined {
   const d = evals.map((e) => e?.result?.lines[0]?.depth).filter((x): x is number => typeof x === 'number' && x > 0).sort((a, b) => a - b);
@@ -153,5 +159,5 @@ export async function analyzeGame(engine: Engine, game: ParsedGame, depth: Depth
     evals.push(terminal(fen) ?? toEvaluated(fen, await engine.search(fen, DEPTHS[depth].depth, DEPTHS[depth].maxMs, signal)));
     onProgress(evals.length, fens.length);
   }
-  return { version: 1, engine: engine.name, depth, date: Date.now(), moves: buildMoves(game, evals), stage: 'final', total: game.moves.length, reached: reachedDepth(evals) };
+  return { version: 1, engine: engine.name, depth, date: Date.now(), moves: buildMoves(game, evals), stage: 'final', total: game.moves.length, reached: reachedDepth(evals), multipv: MULTIPV };
 }

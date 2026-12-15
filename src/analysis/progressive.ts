@@ -1,7 +1,7 @@
 /** Two-phase analysis: a shallow pass that is usable at once, then a deeper one that refines it. */
 import type { ParsedGame } from '../chess/pgn';
 import { PRIORITY, type Priority, type Scheduler } from '../engine/scheduler';
-import { DEPTHS, buildMoves, reachedDepth, positionsOf, terminal, toEvaluated, winChance, type Analysis, type DepthKey, type Evaluated, type MoveMemo, type Stage } from './analyze';
+import { DEPTHS, MULTIPV, buildMoves, reachedDepth, positionsOf, terminal, toEvaluated, winChance, type Analysis, type DepthKey, type Evaluated, type MoveMemo, type Stage } from './analyze';
 
 export interface Progress { phase: 'quick' | 'deep' | 'done'; done: number; total: number; depth: number; }
 
@@ -12,7 +12,7 @@ export async function analyzeProgressive(scheduler: Scheduler, game: ParsedGame,
   let engine = 'Stockfish';
   const memo: MoveMemo = [];
   let shown = 0;
-  const snapshot = (stage: Stage, depth: DepthKey): Analysis => ({ version: 1, engine, depth, stage, date: Date.now(), moves: buildMoves(game, evals, memo), total: game.moves.length, reached: reachedDepth(evals) });
+  const snapshot = (stage: Stage, depth: DepthKey): Analysis => ({ version: 1, engine, depth, stage, date: Date.now(), moves: buildMoves(game, evals, memo), total: game.moves.length, reached: reachedDepth(evals), multipv: MULTIPV });
 
   const pass = async (depth: DepthKey, indexes: number[], emit: (done: number) => void) => {
     let done = 0;

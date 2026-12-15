@@ -34,10 +34,10 @@ async function selfPlay(engine: Engine, seed: number) {
   return `[White "A"]\n[Black "B"]\n[Result "*"]\n\n${san.join(' ')} *`;
 }
 
-async function time(label: string, engines: number, direct: boolean, pgns: string[]) {
+async function time(label: string, engines: number, direct: boolean, pgns: string[], multipv = 2) {
   const pool = await Promise.all(Array.from({ length: engines }, () => createProcessEngine(FILE)));
   let i = 0;
-  const scheduler = createScheduler(async () => pool[i++ % pool.length], engines, memoryCache());
+  const scheduler = createScheduler(async () => pool[i++ % pool.length], engines, memoryCache(), multipv);
   const t0 = Date.now();
   // two games at a time, as the page does
   const list = pgns.map((p) => parsePgn(p));
@@ -59,10 +59,10 @@ for (let s = 1; s <= N; s++) pgns.push(await selfPlay(player, s * 7919));
 player.quit();
 console.log(`Coups par partie : ${pgns.map((p) => parsePgn(p).moves.length).join(', ')}`);
 const old = Math.max(1, Math.min(3, cores - 1)), now = engineCount(cores, false);
-const a = await time(`avant : passe rapide + approfondie, ${old} moteur(s)`, old, false, pgns);
-const b = await time(`passe approfondie seule, ${old} moteur(s)`, old, true, pgns);
-const c = await time(`passe approfondie seule, ${now} moteur(s)`, now, true, pgns);
-console.log(`Gain : ×${(a / b).toFixed(2)} sans la passe rapide, ×${(a / c).toFixed(2)} avec les moteurs en plus.`);
+const a = await time(`avant : passe rapide + approfondie, 3 lignes, ${old} moteur(s)`, old, false, pgns, 3);
+const b = await time(`passe approfondie seule, 3 lignes, ${old} moteur(s)`, old, true, pgns, 3);
+const c = await time(`passe approfondie seule, 2 lignes, ${now} moteur(s)`, now, true, pgns, 2);
+console.log(`Gain : ×${(a / b).toFixed(2)} sans la passe rapide, ×${(a / c).toFixed(2)} en tout (2 lignes et ${now} moteur(s)).`);
 
 // cost of the number of lines (MultiPV) asked at depth 14, on the positions of the first two games, one engine
 const fens = pgns.slice(0, 2).flatMap((p) => parsePgn(p).moves.map((m) => m.fenAfter));
