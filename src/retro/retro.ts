@@ -8,7 +8,7 @@
 import { START_FEN, fromUci, legalMoves, makeMove, parseFen, squareName, toFen, toUci, type Position } from '../chess/chess';
 
 export interface Puzzle {
-  id: string; level: 'facile' | 'intermediaire' | 'difficile' | 'expert' | 'maitre' | 'legende';
+  id: string; level: 'facile' | 'intermediaire' | 'difficile' | 'expert' | 'maitre' | 'legende' | 'ecole';
   /** target FEN (the counters are not compared) */
   target: string;
   /** exact number of half-moves */

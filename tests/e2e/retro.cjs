@@ -2,6 +2,7 @@
 // differing squares, hint, shown solution, saved progress; bots gone; 404 page.
 const { chromium } = require('playwright');
 const retro = require('/tmp/retro.cjs');
+const LESSONS = require('/home/claude/chess-analyzer/src/retro/lessons.json');
 const PUZZLES = require('../../src/retro/puzzles.json');
 (async () => {
   const browser = await chromium.launch();
@@ -72,9 +73,22 @@ const PUZZLES = require('../../src/retro/puzzles.json');
     must(await page.locator(`[data-puzzle="${puzzle.id}"] [aria-label="réussi"]`).count() === 1, `${view}: solved mark in the list: ${await page.locator(`[data-puzzle="${puzzle.id}"]`).textContent().catch(() => 'absent')} ${await page.evaluate(() => location.hash)}`);
     // stars were given, the rank shows experience
     must(/XP/.test(await page.textContent('[data-testid=retro-rank]')), `${view}: rank and experience shown`);
-    // world 3 is locked until 60 % of world 2 is solved
-    await page.click('[data-world="difficile"]');
-    must(await page.locator('[data-puzzle^="d"]').first().isDisabled(), `${view}: world 3 locked at first`);
+    // every world is open from the start
+    await page.click('[data-world="legende"]');
+    must(!(await page.locator('[data-puzzle^="l"]').first().isDisabled()), `${view}: no lock on the last world`);
+    must(await page.locator('text=🔒').count() === 0, `${view}: no padlock`);
+    // the school: rebuild an opening, then learn its idea
+    const italian = LESSONS.find((l) => l.id === 'ou-italienne');
+    await page.click('[data-lesson="ou-italienne"]');
+    await page.waitForSelector('text=Rejouez : Partie italienne');
+    await page.click('button:has-text("Indice")');
+    await page.waitForFunction(() => !document.body.innerText.includes('Recherche…'), null, { timeout: 20000 });
+    must(await page.locator('[data-testid=retro-board] svg').first().innerHTML().then((h) => /#fbbf24/i.test(h)), `${view}: lesson hint drawn`);
+    await playLine(italian.solution);
+    await page.waitForSelector('[data-testid=lesson-card]', { timeout: 10000 }).catch(() => errors.push(`${view}: no lesson after the opening`));
+    must(/f7/.test(await page.textContent('[data-testid=lesson-card]').catch(() => '')), `${view}: the lesson explains the idea`);
+    await page.screenshot({ path: `/tmp/shots-retro/${view}-lesson.png`, fullPage: true });
+    await page.click('text=← Tous les défis');
     await page.evaluate((ids) => { const p = JSON.parse(localStorage.getItem('retrochess-progress') || '{}'); for (const id of ids) p[id] = { solved: true, attempts: 1, hints: 0, bestMs: 1000, solvedAt: 1, stars: 2 }; localStorage.setItem('retrochess-progress', JSON.stringify(p)); }, PUZZLES.filter((p) => ['facile', 'intermediaire', 'difficile', 'expert', 'maitre'].includes(p.level)).map((p) => p.id));
     await page.reload();
     await page.click('[data-world="difficile"]');

@@ -13,7 +13,7 @@ import { publish } from '../neuille/bus';
 import { check, hint as findHint, readProgress, record, stillPossible, type Puzzle, type Result } from '../retro/retro';
 import {
   ALL, RUSH_MS, SKIP_MS, WORLDS, achievements, dailyPuzzle, liveStreak, par, puzzlesOf, rank, readDaily, readRush, recordDaily, recordRush,
-  rushPool, starsFor, starsOf, timeLimit, today, totalStars, unlocked, worldOf, xpOf, type World,
+  LESSONS, findPuzzle, isLesson, rushPool, starsFor, starsOf, timeLimit, today, totalStars, worldOf, xpOf, type Lesson, type World,
 } from '../retro/game';
 import { play as sound, setSound, soundOn } from '../retro/sound';
 
@@ -69,11 +69,26 @@ function useClock(running: boolean) {
   return now;
 }
 
+/** What the lesson teaches, shown once the position is rebuilt (or the line shown). */
+function LessonCard({ lesson, onReplay }: { lesson: Lesson; onReplay: () => void }) {
+  const line = lesson.san.split(' ');
+  return (
+    <div className="rounded-2xl border border-teal-500/40 bg-teal-500/10 p-3 text-sm" data-testid="lesson-card">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">{lesson.kind === 'ouverture' ? `📖 Ouverture${lesson.eco ? ` · ${lesson.eco}` : ''}` : lesson.kind === 'piege' ? '🪤 Piège' : '🛠️ Technique'}</p>
+      <b className="block font-display text-xl">{lesson.name}</b>
+      <p className="mt-1 font-mono text-xs leading-relaxed text-zinc-200">{line.map((s, i) => <span key={i} className={i % 2 ? 'text-zinc-400' : ''}>{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{frSan(s)} </span>)}</p>
+      <p className="mt-2 text-zinc-200">{lesson.idea}</p>
+      <ul className="mt-2 space-y-1">{lesson.tips.map((t) => <li key={t} className="flex gap-2"><span className="text-teal-300">✔</span>{t}</li>)}</ul>
+      <button className="btn mt-3 !py-1 !text-xs" onClick={onReplay}>▶ Revoir la ligne</button>
+    </div>
+  );
+}
+
 type Mode = 'campaign' | 'daily' | 'rush';
 function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
   puzzle: Puzzle; mode: Mode; onNext: (() => void) | null; onBack: (() => void) | null; onSaved: () => void; onSolved?: () => void;
 }) {
-  const world = worldOf(puzzle), rule = mode === 'rush' ? 'none' : world.rule;
+  const world = worldOf(puzzle), rule = mode === 'rush' ? 'none' : world.rule, lesson = isLesson(puzzle) ? puzzle : null;
   const [moves, setMoves] = useState<string[]>([]);
   const [state, setState] = useState<'play' | 'solved' | 'wrong' | 'shown' | 'timeout'>('play');
   const [diff, setDiff] = useState<number[]>([]);
@@ -134,7 +149,9 @@ function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
     setSearching(true); setNote('');
     // let the button show that it is searching before the (bounded) search runs
     setTimeout(() => {
-      const h = findHint(puzzle.target, puzzle.plies, moves, 40_000);
+      // a lesson teaches its own move order: its next move first, as long as the player follows it
+      const onLine = puzzle.solution.slice(0, moves.length).join() === moves.join();
+      const h = lesson && onLine ? { move: puzzle.solution[moves.length] ?? null, complete: true } : findHint(puzzle.target, puzzle.plies, moves, 40_000);
       let move = h.move;
       // the search is bounded; if it found nothing and the player follows the reference solution, give its next move
       if (!move && puzzle.solution.slice(0, moves.length).join() === moves.join()) move = puzzle.solution[moves.length] ?? null;
@@ -166,10 +183,10 @@ function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
         <div className="min-w-0 space-y-3">
           <div className="overflow-hidden rounded-2xl p-3 text-white shadow-lg" style={{ background: grad(world) }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wider opacity-90">{mode === 'daily' ? '📅 Défi du jour' : mode === 'rush' ? '⚡ Rush' : `${world.emoji} Monde ${world.n} · ${world.name}`} · défi {puzzle.id.slice(1)}{puzzle.title ? ` · ${puzzle.title}` : ''}</p>
+              <p className="text-xs font-semibold uppercase tracking-wider opacity-90">{lesson ? `📚 École · ${lesson.kind === 'ouverture' ? lesson.group : lesson.kind === 'piege' ? 'Pièges' : 'Techniques'}` : `${mode === 'daily' ? '📅 Défi du jour' : mode === 'rush' ? '⚡ Rush' : `${world.emoji} Monde ${world.n} · ${world.name}`} · défi ${puzzle.id.slice(1)}${puzzle.title ? ` · ${puzzle.title}` : ''}`}</p>
               <span className={`rounded-full bg-black/30 px-2.5 py-0.5 font-mono text-sm tabular-nums ${remaining !== null && remaining < 10_000 ? 'animate-pulse text-red-300' : ''}`} data-testid="retro-clock">⏱ {remaining !== null ? time(remaining) : time(elapsed)}</span>
             </div>
-            <h1 className="font-display text-2xl sm:text-3xl">Atteins la cible en <span className="text-yellow-200">{puzzle.plies}</span> demi-coups</h1>
+            <h1 className="font-display text-2xl sm:text-3xl">{lesson ? <>Rejouez : {lesson.name} <span className="text-yellow-200">({puzzle.plies} demi-coups)</span></> : <>Atteins la cible en <span className="text-yellow-200">{puzzle.plies}</span> demi-coups</>}</h1>
             <div className="mt-1 flex flex-wrap items-center gap-2"><Themes list={puzzle.themes} />{rule !== 'none' && <span className="rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-semibold">{world.ruleText}</span>}</div>
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -179,7 +196,7 @@ function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
           {/* on a phone the target comes first, small, above the board */}
           <div className="card flex items-center gap-3 !p-2 lg:hidden">
             {targetCard(false)}
-            <p className="text-sm"><b>Position cible</b><br /><span className="text-zinc-400">{puzzle.solutions > 1 ? `${puzzle.solutions.toLocaleString('fr-FR')} chemins possibles` : 'un seul chemin'}</span></p>
+            <p className="text-sm"><b>Position cible</b><br /><span className="text-zinc-400">{puzzle.solutions === 0 ? 'de très nombreux chemins' : puzzle.solutions > 1 ? `${puzzle.solutions.toLocaleString('fr-FR')} chemins possibles` : 'un seul chemin'}</span></p>
           </div>
           <Plies total={puzzle.plies} played={moves.length} />
           <div className={`mx-auto max-w-[640px] ${state === 'wrong' || state === 'timeout' ? 'shake' : ''}`} data-testid="retro-board">
@@ -190,16 +207,17 @@ function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
         </div>
         <aside className="min-w-0 space-y-3">
           <div className="card hidden !p-3 lg:block">
-            <div className="mb-2 flex items-center justify-between text-sm"><b>Position cible</b><span className="text-zinc-400">{puzzle.solutions > 1 ? `${puzzle.solutions.toLocaleString('fr-FR')} chemins possibles` : 'un seul chemin'}</span></div>
+            <div className="mb-2 flex items-center justify-between text-sm"><b>Position cible</b><span className="text-zinc-400">{puzzle.solutions === 0 ? 'de très nombreux chemins' : puzzle.solutions > 1 ? `${puzzle.solutions.toLocaleString('fr-FR')} chemins possibles` : 'un seul chemin'}</span></div>
             {targetCard(true)}
           </div>
+          {lesson && (state === 'solved' || state === 'shown') && <LessonCard lesson={lesson} onReplay={() => void show()} />}
           {state === 'solved' && mode !== 'rush' && <div className="card !p-3 text-center" data-testid="retro-stars"><Stars n={won} size="text-4xl" animate /><p className="mt-1 text-sm text-zinc-300">+{won * 10 * world.n} XP</p></div>}
           <ChessCoach mood={state === 'solved' ? 'proud' : state === 'wrong' || state === 'timeout' ? 'sad' : state === 'shown' ? 'teacher' : possible ? 'focused' : 'sad'}
             title={state === 'solved' ? 'Position reconstruite !' : state === 'wrong' ? 'Pas tout à fait' : state === 'timeout' ? 'Temps écoulé' : state === 'shown' ? 'Un chemin possible' : !possible ? 'Plus possible ainsi' : left === puzzle.plies ? 'À vous de jouer' : `Encore ${left} demi-coup${left > 1 ? 's' : ''}`}
-            text={state === 'solved' ? `Réussi en ${time(solvedAt.current - started.current)}.${puzzle.solutions > 1 ? ` Il existe ${puzzle.solutions.toLocaleString('fr-FR')} suites différentes : toutes sont acceptées.` : ''}`
+            text={state === 'solved' ? `Réussi en ${time(solvedAt.current - started.current)}.${puzzle.solutions !== 1 ? ' D’autres ordres de coups mènent aussi à cette position : tous sont acceptés.' : ''}`
               : state === 'wrong' ? `Les ${puzzle.plies} demi-coups sont joués, mais ${diff.length} case${diff.length > 1 ? 's' : ''} diffère${diff.length > 1 ? 'nt' : ''} de la cible (en rouge). ${noNet ? 'Sans filet : recommencez.' : 'Annulez ou recommencez.'}`
               : state === 'timeout' ? 'Le sablier est vide. Recommencez : le chrono repart.'
-              : state === 'shown' ? `Voici la suite trouvée par le générateur. ${puzzle.solutions > 1 ? 'D’autres existent.' : ''}`
+              : state === 'shown' ? (lesson ? 'Voici l’ordre de coups classique.' : `Voici la suite trouvée par le générateur. ${puzzle.solutions > 1 ? 'D’autres existent.' : ''}`)
               : !possible ? `Il ne reste plus assez de coups pour atteindre la cible depuis cette position. ${noNet ? 'Recommencez.' : 'Annulez un coup.'}`
               : 'Vous jouez les deux camps, Blancs puis Noirs. Toute suite légale qui arrive exactement sur la cible est acceptée.'} />
           {note && <p className="card !p-3 text-sm text-amber-200" role="status">{note}</p>}
@@ -266,12 +284,47 @@ function Rush({ onBack, onSaved }: { onBack: () => void; onSaved: () => void }) 
   );
 }
 
+const KINDS = [['ouverture', '📖 Ouvertures'], ['piege', '🪤 Pièges'], ['technique', '🛠️ Techniques']] as const;
+/** Openings, traps and techniques to rebuild: the useful part of RetroChess. */
+function School({ progress, onRoute }: { progress: Record<string, Result>; onRoute: (id: string) => void }) {
+  const [kind, setKind] = useState<Lesson['kind']>('ouverture');
+  const list = LESSONS.filter((l) => l.kind === kind), groups = [...new Set(list.map((l) => l.group))];
+  const done = LESSONS.filter((l) => progress[l.id]?.solved).length;
+  return (
+    <section aria-labelledby="school" className="rounded-3xl bg-gradient-to-br from-teal-900/70 via-ink to-ink p-4 ring-1 ring-teal-500/30 sm:p-5">
+      <h2 id="school" className="font-display text-3xl">📚 L’école <span className="text-base text-zinc-400">{done} / {LESSONS.length}</span></h2>
+      <p className="mb-3 text-sm text-zinc-300">Rejouez de mémoire les ouvertures, les pièges et les techniques à connaître. Après chaque position reconstruite : l’idée, les plans et les erreurs à éviter.</p>
+      <div className="mb-3 flex flex-wrap gap-2" role="tablist" aria-label="École">
+        {KINDS.map(([k, l]) => <button key={k} role="tab" aria-selected={k === kind} className={`rounded-full px-3 py-1 text-sm ${k === kind ? 'bg-teal-500 text-white' : 'border border-edge text-zinc-300'}`} onClick={() => setKind(k)}>{l}</button>)}
+      </div>
+      {groups.map((g) => (
+        <div key={g} className="mb-4">
+          {kind === 'ouverture' && <h3 className="mb-2 text-sm font-semibold text-teal-300">{g}</h3>}
+          <ul className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {list.filter((l) => l.group === g).map((l) => { const res = progress[l.id]; return (
+              <li key={l.id}>
+                <button className="flex w-full items-center gap-2 rounded-2xl border border-white/10 bg-black/30 p-2 text-left transition hover:-translate-y-0.5 hover:border-teal-400" onClick={() => onRoute(l.id)} data-lesson={l.id}>
+                  <MiniBoard fen={l.target} size={56} />
+                  <span className="min-w-0">
+                    <b className="block text-sm leading-tight">{l.name}</b>
+                    <span className="block text-[11px] text-zinc-400">{l.eco ? `${l.eco} · ` : ''}{l.plies} demi-coups</span>
+                    {res?.solved ? <Stars n={starsOf(res)} size="text-xs" /> : <span className="text-[11px] text-teal-300">À apprendre</span>}
+                  </span>
+                </button>
+              </li>
+            ); })}
+          </ul>
+        </div>
+      ))}
+    </section>
+  );
+}
+
 function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>; onRoute: (id: string | null) => void; onSound: () => void }) {
-  const firstOpen = WORLDS.filter((w) => unlocked(w, progress)).at(-1) ?? WORLDS[0];
-  const [world, setWorld] = useState<World>(() => WORLDS.find((w) => unlocked(w, progress) && puzzlesOf(w).some((p) => !progress[p.id]?.solved)) ?? firstOpen);
+  const [world, setWorld] = useState<World>(() => WORLDS.find((w) => puzzlesOf(w).some((p) => !progress[p.id]?.solved)) ?? WORLDS[0]);
   const xp = xpOf(progress), r = rank(xp), stars = totalStars(progress), maxStars = 3 * ALL.length;
   const daily = dailyPuzzle(), dailyDone = readDaily().last === today(), streak = liveStreak(), rush = readRush();
-  const badges = achievements(progress), list = puzzlesOf(world), open = unlocked(world, progress);
+  const badges = achievements(progress), list = puzzlesOf(world);
   const [on, setOn] = useState(soundOn());
   return (
     <div className="space-y-6">
@@ -316,15 +369,17 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
         </button>
       </div>
 
+      <School progress={progress} onRoute={onRoute} />
+
       <section aria-labelledby="worlds">
         <h2 id="worlds" className="mb-3 font-display text-3xl">🗺️ Les mondes</h2>
         <div className="-mx-1 flex snap-x gap-2 overflow-x-auto px-1 pb-2" role="tablist" aria-label="Niveau">
           {WORLDS.map((w) => {
-            const ok = unlocked(w, progress), l = puzzlesOf(w), s = l.reduce((a, p) => a + starsOf(progress[p.id]), 0);
+            const l = puzzlesOf(w), s = l.reduce((a, p) => a + starsOf(progress[p.id]), 0);
             return (
               <button key={w.level} role="tab" aria-selected={w === world} onClick={() => setWorld(w)} data-world={w.level}
-                className={`min-w-[9.5rem] snap-start rounded-2xl p-3 text-left text-white transition ${w === world ? 'ring-2 ring-white' : 'opacity-80 hover:opacity-100'}`} style={{ background: ok ? grad(w) : '#27272a' }}>
-                <span className="block text-2xl">{ok ? w.emoji : '🔒'}</span>
+                className={`min-w-[9.5rem] snap-start rounded-2xl p-3 text-left text-white transition ${w === world ? 'ring-2 ring-white' : 'opacity-80 hover:opacity-100'}`} style={{ background: grad(w) }}>
+                <span className="block text-2xl">{w.emoji}</span>
                 <span className="block text-[11px] uppercase tracking-wider opacity-80">Monde {w.n} · {w.label}</span>
                 <span className="block text-sm font-bold leading-tight">{w.name}</span>
                 <span className="mt-1 block text-xs">★ {s} / {3 * l.length}</span>
@@ -332,13 +387,13 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
             );
           })}
         </div>
-        <div className="mt-3 rounded-3xl p-4 text-white" style={{ background: open ? `linear-gradient(180deg, ${world.from}66, transparent)` : '#18181b' }}>
-          <p className="mb-3 text-sm">{world.emoji} <b>{world.name}</b> — {world.ruleText}{!open && <span className="block text-zinc-400">🔒 Réussissez 60 % du monde {world.n - 1} pour l’ouvrir.</span>}</p>
+        <div className="mt-3 rounded-3xl p-4 text-white" style={{ background: `linear-gradient(180deg, ${world.from}66, transparent)` }}>
+          <p className="mb-3 text-sm">{world.emoji} <b>{world.name}</b> — {world.ruleText}</p>
           {!list.length ? <p className="text-sm text-zinc-400">Les défis de ce monde arrivent bientôt.</p> : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Défis">
               {list.map((p, k) => { const res = progress[p.id]; return (
                 <li key={p.id}>
-                  <button className={`flex w-full flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-black/30 p-2.5 text-center transition ${open ? 'hover:-translate-y-0.5 hover:border-gold' : 'cursor-not-allowed opacity-50'}`} disabled={!open} onClick={() => onRoute(p.id)} data-puzzle={p.id}>
+                  <button className="flex w-full flex-col items-center gap-1.5 rounded-2xl border border-white/10 bg-black/30 p-2.5 text-center transition hover:-translate-y-0.5 hover:border-gold" onClick={() => onRoute(p.id)} data-puzzle={p.id}>
                     <span className="flex w-full items-center justify-between text-xs"><b>#{k + 1}</b>{res?.solved ? <span className="text-emerald-400" aria-label="réussi">✓</span> : <span className="text-zinc-500">{p.plies} ½</span>}</span>
                     <MiniBoard fen={p.target} size={96} />
                     <span className="font-display text-lg text-gold">{p.plies}<span className="ml-1 text-[11px] font-normal text-zinc-400">demi-coups</span></span>
@@ -372,11 +427,11 @@ export function RetroChess({ id, onRoute }: { id: string | null; onRoute: (id: s
   const refresh = () => setProgress(readProgress());
   if (id === 'rush') return <Rush onBack={() => onRoute(null)} onSaved={refresh} />;
   if (id === 'jour') { const p = dailyPuzzle(); return <Solve puzzle={p} mode="daily" onBack={() => onRoute(null)} onNext={null} onSaved={refresh} />; }
-  const current = id ? ALL.find((p) => p.id === id) ?? null : null;
+  const current = id ? findPuzzle(id) ?? null : null;
   if (id && !current) return <div className="card"><h1 className="text-xl font-bold">Ce défi n’existe pas.</h1><button className="btn mt-3" onClick={() => onRoute(null)}>Voir tous les défis</button></div>;
   if (current) {
-    const list = ALL.filter((p) => p.level === current.level), i = list.indexOf(current);
-    const next = list[i + 1] ?? ALL[ALL.indexOf(current) + 1] ?? null;
+    const pool = isLesson(current) ? LESSONS : ALL, list = pool.filter((p) => p.level === current.level), i = list.indexOf(current);
+    const next = list[i + 1] ?? pool[pool.indexOf(current) + 1] ?? null;
     return <Solve puzzle={current} mode="campaign" onBack={() => onRoute(null)} onNext={next ? () => onRoute(next.id) : null} onSaved={refresh} />;
   }
   return <Hub progress={progress} onRoute={onRoute} onSound={refresh} />;

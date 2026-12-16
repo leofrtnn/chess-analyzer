@@ -100,7 +100,7 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
             {last && (i === last.from || i === last.to) && <rect x={x * 100} y={y * 100} width="100" height="100" fill={look.lastMove} opacity=".48" />}
             {i === selected && <rect x={x * 100 + 4} y={y * 100 + 4} width="92" height="92" fill={look.selection} fillOpacity=".4" stroke={look.selection} strokeWidth="8" />}
             {i === checked && <rect data-check x={x * 100} y={y * 100} width="100" height="100" fill="url(#in-check)" />}
-            {marks.filter((m) => m.square === i).map((m, k) => <circle key={k} cx={x * 100 + 50} cy={y * 100 + 50} r="46" fill={m.color} fillOpacity=".3" stroke={m.color} strokeWidth="6" />)}
+            {marks.filter((m) => m.square === i).map((m, k) => <circle key={k} cx={x * 100 + 50} cy={y * 100 + 50} r="46" fill={m.color} fillOpacity=".3" stroke={m.color} strokeWidth="6" pointerEvents="none" />)}
             {look.coords && x === 0 && <text x="5" y={y * 100 + 21} fontSize="18" fontWeight="700" fill={isLight ? dark : light}>{8 - (i >> 3)}</text>}
             {look.coords && y === 7 && <text x={x * 100 + 85} y="793" fontSize="18" fontWeight="700" fill={isLight ? dark : light}>{'abcdefgh'[i % 8]}</text>}
           </g>
