@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { DEPTHS, isProvisional, type Analysis, type DepthKey } from './analysis/analyze';
 import { plan, readCampaign, recordSpeed, writeCampaign, type Campaign, type Item } from './analysis/campaign';
 import { analyzeProgressive, precompute, type Progress as JobProgress } from './analysis/progressive';
@@ -6,6 +6,8 @@ import { ApiError, fetchArchives, fetchMonth, fetchProfile, fetchStats, type Gam
 import { parsePgn } from './chess/pgn';
 import { Mascot } from './components/Mascot';
 import type { Linked } from './components/LinkImport';
+import { UpdateBanner } from './components/AppBanner';
+import { Recover, lazyRetry } from './components/Recover';
 import { Nav, type NavItem } from './components/Nav';
 import { Neuille } from './components/Neuille';
 import { publish } from './neuille/bus';
@@ -30,14 +32,14 @@ import { addGames, replaceResult, better, getResult, loadLibrary, hiddenGames, p
 interface Player { profile: ChessProfile; stats: Stats; archives: string[]; }
 interface Job { game: Game; index: number; count: number; progress: JobProgress; analysis?: Analysis; }
 // pages that are not needed at first are downloaded when opened
-const Compare = lazy(() => import('./pages/Compare'));
-const Training = lazy(() => import('./pages/Training').then((m) => ({ default: m.Training })));
-const Import = lazy(() => import('./pages/Import').then((m) => ({ default: m.Import })));
-const Settings = lazy(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
-const RetroChess = lazy(() => import('./pages/RetroChess').then((m) => ({ default: m.RetroChess })));
-const PlayerProfile = lazy(() => import('./pages/PlayerProfile').then((m) => ({ default: m.PlayerProfile })));
-const AnalyzeAll = lazy(() => import('./pages/AnalyzeAll').then((m) => ({ default: m.AnalyzeAll })));
-const Account = lazy(() => import('./pages/Account').then((m) => ({ default: m.Account })));
+const Compare = lazyRetry(() => import('./pages/Compare'));
+const Training = lazyRetry(() => import('./pages/Training').then((m) => ({ default: m.Training })));
+const Import = lazyRetry(() => import('./pages/Import').then((m) => ({ default: m.Import })));
+const Settings = lazyRetry(() => import('./pages/Settings').then((m) => ({ default: m.Settings })));
+const RetroChess = lazyRetry(() => import('./pages/RetroChess').then((m) => ({ default: m.RetroChess })));
+const PlayerProfile = lazyRetry(() => import('./pages/PlayerProfile').then((m) => ({ default: m.PlayerProfile })));
+const AnalyzeAll = lazyRetry(() => import('./pages/AnalyzeAll').then((m) => ({ default: m.AnalyzeAll })));
+const Account = lazyRetry(() => import('./pages/Account').then((m) => ({ default: m.Account })));
 
 /** A function whose identity never changes but which always runs the latest code, so memoized pages do not redraw. */
 function useStable<A extends unknown[], R>(fn: (...args: A) => R): (...args: A) => R {
@@ -500,6 +502,7 @@ export function App() {
   return (
     <div className="shell">
     <Nav items={menu} current={where} />
+    <UpdateBanner />
     <div className={`mx-auto px-2 pb-36 sm:px-6 lg:pb-24 ${review || route === '@retro' || tab === 'training' ? 'max-w-[1900px]' : 'max-w-7xl'}`}>
       <header className={`${review ? 'lg:hidden' : ''} flex flex-wrap items-center justify-between gap-2 py-3`}>
         <a href="#/" className="brand mobile-head"><Mascot mood="logo" size={40} /><span>Neuille<span className="text-violet">Chess</span></span></a>
@@ -512,6 +515,7 @@ export function App() {
         )}
       </header>
       {error && <div className="mb-3"><ErrorBox>{error} {username && !ready && !loading && <button className="btn ml-2" onClick={() => setRetry(retry + 1)}>Réessayer</button>}</ErrorBox></div>}
+      <Recover reset={`${route}|${rawTab}`}>
       <Suspense fallback={<Loading label="Un instant…" />}>
         {unknown ? <NotFound />
           : route === '@retro' || route === '@play' ? <RetroChess id={rawTab || null} onRoute={(id) => (id ? nav('@retro', id) : nav('@retro'))} />
@@ -533,6 +537,7 @@ export function App() {
                       : tab === 'training' ? <Training username={username} analyzed={analyzed} onOpen={onOpen} />
                         : <Games key={focus?.title ?? ''} focus={focus} onClearFocus={() => setFocus(null)} games={games} analyzed={analyzed} archives={archives ?? none} loadedMonths={covered} loading={loading} busy={!!job} statuses={statuses} queued={!!campaign && !campaign.paused} onLoadMonth={onMonth} onAnalyze={onAnalyze} onOpen={onOpen} onRemove={onRemove} owner={username} />}
       </Suspense>
+      </Recover>
       <Neuille />
       {job && !live && (
         <div className="card fixed bottom-[4.4rem] left-3 right-[4.8rem] z-20 lg:bottom-3 lg:left-[15rem] mx-auto flex max-w-xl items-center gap-3 !p-3 shadow-2xl" role="status">

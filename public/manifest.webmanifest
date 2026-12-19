@@ -1,0 +1,22 @@
+{
+ "name": "NeuilleChess — analyse tes parties d’échecs",
+ "short_name": "NeuilleChess",
+ "description": "Analyse tes parties Chess.com avec Stockfish, ton profil de joueur et RetroChess.",
+ "lang": "fr",
+ "start_url": "./#/",
+ "scope": "./",
+ "display": "standalone",
+ "orientation": "portrait-primary",
+ "background_color": "#140f2e",
+ "theme_color": "#140f2e",
+ "categories": ["games", "education", "sports"],
+ "icons": [
+  { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+  { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+  { "src": "icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+ ],
+ "shortcuts": [
+  { "name": "Analyser mes parties", "url": "./#/@analyze" },
+  { "name": "RetroChess", "url": "./#/@retro" }
+ ]
+}

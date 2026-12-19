@@ -33,6 +33,14 @@ async function build() {
   let page = await readFile('dist/index.html', 'utf8');
   for (const name of ['app.js', 'app.css']) page = page.replace(`"${name}"`, `"${name}?v=${await stamp(name)}"`);
   await writeFile('dist/index.html', page);
+  // offline copy: the page, its stamped entry files, the chunks, the images; Stockfish is cached when first used
+  const list = async (dir) => (await readdir(`dist/${dir}`)).map((f) => `${dir}/${f}`);
+  const files = ['./', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png',
+    ...['app.js', 'app.css'].map((n) => page.match(new RegExp(`"(${n.replace('.', '\\.')}\\?v=[0-9a-f]+)"`))[1]),
+    ...(await list('chunks')), ...(await list('brand'))];
+  const version = createHash('sha256').update(files.join()).digest('hex').slice(0, 10);
+  const sw = (await readFile('dist/sw.js', 'utf8')).replace("'__VERSION__'", `'${version}'`).replace('= __FILES__;', `= ${JSON.stringify(files)};`);
+  await writeFile('dist/sw.js', sw);
   console.log('Built dist/');
 }
 

@@ -1,3 +1,4 @@
+import { InstallCard } from '../components/AppBanner';
 import { useEffect, useMemo, useState } from 'react';
 import type { Game } from '../api/chesscom';
 import { Mascot, type Mood } from '../components/Mascot';
@@ -127,7 +128,23 @@ export function Home({ me, onSearch, onOpen }: {
         </div>
         <img src="brand/hero.webp" alt="Logo NeuilleChess : Neuille entre deux rois" className="mx-auto w-3/5 max-w-[420px] lg:w-full" />
       </div>
-      {me && <MyDay me={me} onOpen={onOpen} />}
+      <InstallCard compact />
+      {me ? <MyDay me={me} onOpen={onOpen} /> : (
+        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ce que fait NeuilleChess">
+          {([
+            ['🔍', 'Chaque coup expliqué', 'Stockfish note chaque coup, de Brillant à Gaffe, avec la meilleure suite.', '#a78bfa'],
+            ['👤', 'Ton profil de joueur', 'Précision, style, forces et faiblesses, progression : en jauges et en couleurs.', '#34d399'],
+            ['🌍', 'Analyses partagées', 'Une partie déjà analysée par quelqu’un arrive tout de suite, vérifiée.', '#38bdf8'],
+            ['♞', 'RetroChess', 'Apprends 25 ouvertures, des pièges et des techniques en jouant.', '#facc15'],
+          ] as const).map(([icon, title, text, color]) => (
+            <li key={title} className="rounded-3xl border border-edge bg-white/[.03] p-4">
+              <span className="grid size-11 place-items-center rounded-2xl text-2xl" style={{ background: `${color}22` }} aria-hidden>{icon}</span>
+              <b className="mt-2 block font-display text-lg" style={{ color }}>{title}</b>
+              <p className="text-sm text-zinc-400">{text}</p>
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }
