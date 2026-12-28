@@ -14,7 +14,7 @@ import { CADENCE_FR, PHASE_FR } from '../components/ui';
 import { cellFor, comparable, sideFacts, type MetricKey, type ReferenceFile, type Spread } from '../references/model';
 
 const DAY = 86400;
-const VIOLET = '#9554fb', GOLD = '#f9ad5b', MINT = '#3ddc97', ROSE = '#f43f5e';
+const VIOLET = '#8e63ff', GOLD = '#ffc53d', MINT = '#4fdc9c', ROSE = '#ff6b81';
 const day = (t: number) => new Date(t * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
 const short = (t: number) => new Date(t * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
 const f1 = (v: number | null, u = '', d = 1) => (v === null ? '—' : `${v.toFixed(d)}${u}`);
@@ -80,7 +80,7 @@ function RatingChart({ h, from, to, onPoint, analysed }: { h: RatingHistory; fro
         onPointerMove={(e) => { if (e.pointerType !== 'mouse') return; const r = e.currentTarget.getBoundingClientRect(); setHover(near(((e.clientX - r.left) / r.width) * W)); }}
         onPointerLeave={(e) => e.pointerType === 'mouse' && setHover(null)}
         onPointerUp={(e) => { const r = e.currentTarget.getBoundingClientRect(); const i = near(((e.clientX - r.left) / r.width) * W); if (e.pointerType === 'mouse' || shown.current === i) onPoint(pts[i].id); else { shown.current = i; setHover(i); } }}>
-        <defs><pattern id="rgap" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#3b2f6b" strokeWidth="2" /></pattern>
+        <defs><pattern id="rgap" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="6" stroke="#2f2752" strokeWidth="2" /></pattern>
           <linearGradient id="rfill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={VIOLET} stopOpacity=".28" /><stop offset="1" stopColor={VIOLET} stopOpacity="0" /></linearGradient></defs>
         {ticks.map((v) => <g key={v}><line x1={L} x2={W - R} y1={y(v)} y2={y(v)} stroke="#2a2448" /><text x={L - 6} y={y(v) + 4} textAnchor="end" fontSize="11" fill="#8b86a6">{Math.round(v)}</text></g>)}
         {xt.map((t) => <text key={t} x={x(t)} y={H - 7} textAnchor="middle" fontSize="11" fill="#7d7898">{short(t)}</text>)}
@@ -88,13 +88,13 @@ function RatingChart({ h, from, to, onPoint, analysed }: { h: RatingHistory; fro
         {h.gaps.map(([a, b]) => <g key={b}><rect x={x(pts[a].time)} y={T} width={x(pts[b].time) - x(pts[a].time)} height={H - T - B} fill="url(#rgap)" opacity=".6" /><text x={(x(pts[a].time) + x(pts[b].time)) / 2} y={T + 16} textAnchor="middle" fontSize="10.5" fill="#a49fba">{Math.round((pts[b].time - pts[a].time) / DAY)} j sans partie</text></g>)}
         {h.best && <line x1={L} x2={W - R} y1={y(h.best.rating)} y2={y(h.best.rating)} stroke={GOLD} strokeDasharray="2 5" opacity=".7" />}
         <path d={d} fill="none" stroke="#d8ccff" strokeWidth="2.2" strokeLinejoin="round" />
-        {pts.length <= 400 && pts.map((q, i) => <circle key={q.id} cx={x(q.time)} cy={y(q.rating)} r={i === hover ? 5 : 2.4} fill={q.result === 'win' ? MINT : q.result === 'loss' ? ROSE : '#94a3b8'} stroke="#120e26" strokeWidth="1" />)}
+        {pts.length <= 400 && pts.map((q, i) => <circle key={q.id} cx={x(q.time)} cy={y(q.rating)} r={i === hover ? 5 : 2.4} fill={q.result === 'win' ? MINT : q.result === 'loss' ? ROSE : '#94a3b8'} stroke="#100c1d" strokeWidth="1" />)}
         {p && <line x1={x(p.time)} x2={x(p.time)} y1={T} y2={H - B} stroke={GOLD} strokeWidth="1" />}
       </svg>
       {p && (
         <div ref={tip} role="status" className="pointer-events-none absolute top-2 z-10 w-56 rounded-lg border border-edge bg-raised p-2 text-xs shadow-xl" style={{ left: Math.max(0, Math.min(W - 228, x(p.time) - 112)) }}>
           <b className="block text-sm">{p.rating}{p.before !== undefined && <span className={p.rating >= p.before ? 'text-mint' : 'text-rose-300'}> ({signed(p.rating - p.before)})</span>}</b>
-          <span className="block text-zinc-300">{day(p.time)} · {RESULT[p.result]}</span>
+          <span className="block text-zinc-300">{RESULT[p.result]}, le {day(p.time)}</span>
           <span className="block text-zinc-400">contre {p.opponent} ({p.opponentRating})</span>
           <span className="block text-electric">{analysed.has(p.id) ? 'Touchez ou cliquez pour ouvrir le bilan' : 'Pas encore analysée : touchez pour la retrouver'}</span>
         </div>
@@ -132,7 +132,7 @@ function Mini({ points, unit, min, max, higher, onPick, name, gap }: { points: B
         {points.map((q, i) => q.value !== null && <circle key={q.time} cx={x(i)} cy={y(q.value)} r={i === hover ? 4.5 : q.n >= 3 ? 2.6 : 1.8} fill={q.n >= 3 ? '#e9e3ff' : 'none'} stroke="#e9e3ff" strokeWidth="1.2" />)}
         {p && p.value !== null && <line x1={x(hover!)} x2={x(hover!)} y1={T} y2={H - B} stroke={GOLD} />}
       </svg>
-      <p className="min-h-4 text-[11px] text-zinc-400">{p ? `${p.label} : ${p.value === null ? 'pas de donnée' : `${+p.value.toFixed(1)}${unit}`} · ${p.n} partie(s) · touchez pour les voir` : ''}</p>
+      <p className="min-h-4 text-[11px] text-zinc-400">{p ? `${p.label} : ${p.value === null ? 'pas de donnée' : `${+p.value.toFixed(1)}${unit}`}, sur ${p.n} partie(s). Touchez pour les voir.` : ''}</p>
     </div>
   );
 }
@@ -175,7 +175,7 @@ function Versus({ label, me, other, unit, higher, n, note, scale }: { label: str
         {me !== null && <i className="absolute -top-1.5 size-5 -translate-x-1/2 rounded-full border-2 border-ink" style={{ left: pos(me), background: better === 'mint' ? MINT : better === 'rose' ? ROSE : VIOLET }} title={`Toi : ${f1(me, unit)}`} />}
       </span>
       <span className="text-right text-sm tabular-nums"><b>{f1(me, unit)}</b> <span className="text-zinc-500">/ {f1(other, unit)}</span></span>
-      <span className="col-span-3 text-[11px] text-zinc-500 max-sm:col-span-2">{n}{note ? ` · ${note}` : ''}</span>
+      <span className="col-span-3 text-[11px] text-zinc-500 max-sm:col-span-2">{n}{note ? `, ${note}` : ''}</span>
     </li>
   );
 }
@@ -224,7 +224,7 @@ export function Reference({ analyzed, rating, cadence, color = 'all' }: { analyz
   return (
     <div data-testid="reference-status">
       <h3 className="mb-1 font-display text-lg">Moi face aux joueurs Chess.com {c.bandLabel} en {(CADENCE_FR[cadence] ?? cadence).toLowerCase()}{color === 'w' ? ', avec les Blancs' : color === 'b' ? ', avec les Noirs' : ''}</h3>
-      <p className="mb-2 text-xs text-zinc-500">{c.players} joueurs · {c.games} parties · du {day(c.from)} au {day(c.to)} · {file!.source} · {file!.method.engine}, profondeur {file!.method.depth} · chaque joueur pèse autant (médiane des moyennes par joueur). {file!.method.note}</p>
+      <p className="mb-2 text-xs text-zinc-500">{c.players} joueurs, {c.games} parties, du {day(c.from)} au {day(c.to)}. {file!.source}, {file!.method.engine}, profondeur {file!.method.depth}. Chaque joueur pèse autant (médiane des moyennes par joueur). {file!.method.note}</p>
       {mine.length < MIN_COMPARE ? <p className="text-sm text-zinc-400">Il faut {MIN_COMPARE} de vos parties en {(CADENCE_FR[cadence] ?? cadence).toLowerCase()} analysées avec {file!.method.engine} en profondeur Standard ({mine.length} pour l’instant). Les autres analyses ne sont pas comparables.</p> : (
         <ul className="divide-y divide-edge/60" aria-label="Moi face à la référence de ma tranche">
           {REF_ROWS.map(([k, label, unit, higher, scale]) => <RefRow key={k} label={label} me={me[k]} s={c.metrics[k]} unit={unit} higher={higher} scale={k === 'cpLoss' ? Math.max(scale, (c.metrics.cpLoss?.q3 ?? 0) * 1.5) : scale} />)}
@@ -245,8 +245,8 @@ export function Others({ analyzed, rating, cadence }: { analyzed: Analyzed[]; ra
   return (
     <div className="space-y-6">
       <div className="grid gap-4 text-sm sm:grid-cols-3">
-        <div className="border-l-2 border-violet pl-3"><b className="block">Mes adversaires</b><span className="text-xs text-zinc-400">{opp ? `Mêmes parties, même moteur, même profondeur · ${opp.games} parties · ${span} · adversaires de ${opp.rating.low} à ${opp.rating.high}` : `Disponible à partir de ${MIN_COMPARE} parties analysées.`}</span></div>
-        <div className="border-l-2 border-edge pl-3"><b className="block">Utilisateurs NeuilleChess{band ? ` (${band.label})` : ''}</b><span className="text-xs text-zinc-400">{shared ? `Base commune · ${shared.games} parties-joueur · toutes cadences` : base === undefined ? 'Vérification…' : 'Pas encore disponible : la base commune n’est pas activée ou compte moins de 200 parties dans cette tranche.'}</span></div>
+        <div className="border-l-2 border-violet pl-3"><b className="block">Mes adversaires</b><span className="text-xs text-zinc-400">{opp ? `Mêmes parties, même moteur, même profondeur : ${opp.games} parties, ${span}, adversaires de ${opp.rating.low} à ${opp.rating.high}` : `Disponible à partir de ${MIN_COMPARE} parties analysées.`}</span></div>
+        <div className="border-l-2 border-edge pl-3"><b className="block">Utilisateurs NeuilleChess{band ? ` (${band.label})` : ''}</b><span className="text-xs text-zinc-400">{shared ? `Base commune : ${shared.games} parties-joueur, toutes cadences` : base === undefined ? 'Vérification…' : 'Pas encore disponible : la base commune n’est pas activée ou compte moins de 200 parties dans cette tranche.'}</span></div>
         <div className="border-l-2 border-edge pl-3"><b className="block">Références par tranche Elo</b><span className="text-xs text-zinc-400">Échantillon de parties publiques Chess.com analysées par NeuilleChess. Ce n’est pas une moyenne mondiale.</span></div>
       </div>
       <p className="text-xs text-zinc-500"><b className="text-zinc-400">Moyenne mondiale</b> : non disponible, aucune source publique ne donne ces mesures avec ce moteur et cette méthode.</p>
@@ -293,7 +293,7 @@ function Calendar({ days, onDay }: { days: { time: number; n: number; ids: strin
   const first = shown[0], lead = first ? (new Date(first.time * 1000).getDay() + 6) % 7 : 0;
   const cells = [...Array(lead).fill(null), ...shown] as ({ time: number; n: number; ids: string[] } | null)[];
   const max = Math.max(1, ...shown.map((d) => d.n));
-  const tone = (n: number) => (n ? `color-mix(in oklab, ${VIOLET} ${25 + (75 * n) / max}%, #1b1636)` : '#1f1a3d');
+  const tone = (n: number) => (n ? `color-mix(in oklab, ${VIOLET} ${25 + (75 * n) / max}%, #19142b)` : '#1f1a3d');
   const cols = Math.ceil(cells.length / 7);
   return (
     <div className="overflow-x-auto pb-1">
@@ -367,7 +367,7 @@ export const ProgressDashboard = memo(function ProgressDashboard({ sel, period, 
       {/* the answer first */}
       <header className="grid items-end gap-4 md:grid-cols-[1fr_auto]">
         <div>
-          <p className="text-xs uppercase tracking-widest text-zinc-500">{PERIOD_FR[period] === 'Tout' ? 'Tout l’historique chargé' : `Sur ${PERIOD_FR[period]}`} · {range}</p>
+          <p className="text-sm text-zinc-400">{PERIOD_FR[period] === 'Tout' ? 'Tout l’historique chargé' : `Sur ${PERIOD_FR[period]}`}, {range}</p>
           <p className="font-display text-4xl leading-tight sm:text-5xl" style={{ color: VERDICT[v.kind][1] }}>{VERDICT[v.kind][0]}</p>
           <p className="mt-1 text-sm text-zinc-300">
             {v.rating !== null && <>Classement {CADENCE_FR[rc]?.toLowerCase()} <b className={v.rating >= 0 ? 'text-mint' : 'text-rose-300'}>{signed(v.rating)}</b>. </>}
@@ -384,7 +384,7 @@ export const ProgressDashboard = memo(function ProgressDashboard({ sel, period, 
       </header>
       {sel.incomplete && <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2 text-sm text-amber-100">Historique incomplet : les parties ne sont chargées que depuis le {day(sel.loadedFrom!)}. {loading ? 'Chargement en cours…' : <button className="cursor-pointer underline" onClick={() => onNeed(Number(period))}>Charger la période entière</button>}</p>}
 
-      <Section id="p-elo" title="Classement" aside={history ? `Source : Chess.com, classement après chaque partie · ${history.points.length} parties classées` : undefined}>
+      <Section id="p-elo" title="Classement" aside={history ? `Source : Chess.com, classement après chaque partie. ${history.points.length} parties classées` : undefined}>
         {cadences.length > 1 && cadence === 'all' && <div className="mb-3"><Chips label="Cadence du classement" value={rc} onChange={setPicked} options={cadences.map((c) => [c.cadence, `${CADENCE_FR[c.cadence] ?? c.cadence} · ${c.n}`])} /></div>}
         {!history || !history.points.length ? <p className="text-sm text-zinc-500">Aucune partie classée dans cette sélection.</p> : (
           <div className="grid gap-6 lg:grid-cols-[12rem_1fr]">
@@ -402,7 +402,7 @@ export const ProgressDashboard = memo(function ProgressDashboard({ sel, period, 
         )}
       </Section>
 
-      <Section id="p-perf" title="Qualité de jeu" aside={`${sel.analyzed.length} parties analysées · un point par ${b === 'day' ? 'jour' : b === 'week' ? 'semaine' : 'mois'} · ${tr.some((t) => t.dir !== null) ? `évolution : ${tr[0].basis}` : 'pas assez de parties pour comparer à la période précédente'}`}>
+      <Section id="p-perf" title="Qualité de jeu" aside={`${sel.analyzed.length} parties analysées, un point par ${b === 'day' ? 'jour' : b === 'week' ? 'semaine' : 'mois'}, ${tr.some((t) => t.dir !== null) ? `évolution : ${tr[0].basis}` : 'pas assez de parties pour comparer à la période précédente'}`}>
         {!sel.analyzed.length ? <p className="text-sm text-zinc-500">Aucune partie analysée dans cette sélection. Lancez une analyse depuis Parties : ces courbes se rempliront avec vos vrais résultats.</p> : (
           <div className="grid gap-x-8 gap-y-6 sm:grid-cols-2 xl:grid-cols-3">
             {([['accuracy', charts.accuracy, 0, 100], ['errors', charts.errors, 0, undefined], ['cpLoss', charts.cpLoss, 0, undefined], ['quality', charts.quality, 0, 100], ['regularity', charts.regularity, 0, undefined]] as const).map(([k, pts, mn, mx]) => (
@@ -480,7 +480,7 @@ export const ProgressDashboard = memo(function ProgressDashboard({ sel, period, 
           </dl>
         </div>
         {sel.games.length > 0 && <div className="mt-6 grid gap-6 md:grid-cols-2">
-          <div><h3 className="mb-2 text-sm text-zinc-300">Par cadence</h3><Split parts={act.cadences.map((c, i) => ({ label: CADENCE_FR[c.cadence] ?? c.cadence, n: c.n, color: ['#9554fb', '#69acfc', '#3ddc97', '#f9ad5b'][i % 4], onClick: () => explore({ title: CADENCE_FR[c.cadence] ?? c.cadence, ids: sel.games.filter((g) => g.timeClass === c.cadence).map((g) => g.id) }) }))} /></div>
+          <div><h3 className="mb-2 text-sm text-zinc-300">Par cadence</h3><Split parts={act.cadences.map((c, i) => ({ label: CADENCE_FR[c.cadence] ?? c.cadence, n: c.n, color: ['#8e63ff', '#6fb2ff', '#4fdc9c', '#ffc53d'][i % 4], onClick: () => explore({ title: CADENCE_FR[c.cadence] ?? c.cadence, ids: sel.games.filter((g) => g.timeClass === c.cadence).map((g) => g.id) }) }))} /></div>
           <div><h3 className="mb-2 text-sm text-zinc-300">Blancs et Noirs</h3><Split parts={[{ label: 'Blancs', n: act.colors.w, color: '#eceaf6', onClick: () => explore({ title: 'Parties avec les Blancs', ids: sel.games.filter((g) => g.color === 'w').map((g) => g.id) }) }, { label: 'Noirs', n: act.colors.b, color: VIOLET, onClick: () => explore({ title: 'Parties avec les Noirs', ids: sel.games.filter((g) => g.color === 'b').map((g) => g.id) }) }]} /></div>
         </div>}
         <p className="mt-3 text-xs text-zinc-500">Parties chargées depuis Chess.com ou importées{allGames.length !== sel.games.length ? ` (${sel.games.length} dans la sélection sur ${allGames.length})` : ''}. Touchez un jour pour voir ses parties.</p>

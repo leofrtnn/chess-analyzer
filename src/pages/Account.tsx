@@ -12,15 +12,15 @@ const ago = (t: number | null) => {
   return s < 60 ? 'à l’instant' : s < 3600 ? `il y a ${Math.round(s / 60)} min` : s < 86400 ? `il y a ${Math.round(s / 3600)} h` : new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' });
 };
 const SYNC: Record<api.SyncState, [string, string]> = {
-  synced: ['Synchronisé', '#3ddc97'], running: ['Synchronisation en cours', '#69acfc'], needed: ['Synchronisation nécessaire', '#f9ad5b'], error: ['Erreur de synchronisation', '#f43f5e'], never: ['Pas encore synchronisé', '#a49fba'],
+  synced: ['Synchronisé', '#4fdc9c'], running: ['Synchronisation en cours', '#6fb2ff'], needed: ['Synchronisation nécessaire', '#ffc53d'], error: ['Erreur de synchronisation', '#f43f5e'], never: ['Pas encore synchronisé', '#a49fba'],
 };
 
 function Status({ link }: { link: Link }) {
   return link.status === 'verified'
     ? <span className="inline-flex items-center gap-1.5 rounded-full bg-gold/15 px-2.5 py-0.5 text-xs font-bold text-gold ring-1 ring-gold/60" data-testid="status-verified">
-      <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true"><path d="M8 1l2 1.6 2.5-.2.6 2.4 2.1 1.4-1 2.3 1 2.3-2.1 1.4-.6 2.4-2.5-.2L8 15l-2-1.6-2.5.2-.6-2.4L.8 9.8l1-2.3-1-2.3L2.9 3.8l.6-2.4 2.5.2z" fill="currentColor" /><path d="M5 8.2l2 2 4-4.2" stroke="#120e26" strokeWidth="1.8" fill="none" /></svg>
+      <svg viewBox="0 0 16 16" className="size-3.5" aria-hidden="true"><path d="M8 1l2 1.6 2.5-.2.6 2.4 2.1 1.4-1 2.3 1 2.3-2.1 1.4-.6 2.4-2.5-.2L8 15l-2-1.6-2.5.2-.6-2.4L.8 9.8l1-2.3-1-2.3L2.9 3.8l.6-2.4 2.5.2z" fill="currentColor" /><path d="M5 8.2l2 2 4-4.2" stroke="#100c1d" strokeWidth="1.8" fill="none" /></svg>
       Propriété vérifiée</span>
-    : <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold text-zinc-300 ring-1 ring-dashed ring-zinc-500" data-testid="status-followed">Suivi · propriété non vérifiée</span>;
+    : <span className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold text-zinc-300 ring-1 ring-dashed ring-zinc-500" data-testid="status-followed">Suivi, propriété non vérifiée</span>;
 }
 
 function Step({ n, children }: { n: number; children: ReactNode }) {
@@ -40,8 +40,8 @@ function Proof({ challenge, onDone, onCancel, login }: { challenge: Challenge; o
   return (
     <section aria-label="Preuve de propriété" className="space-y-5">
       <div>
-        <p className="text-xs uppercase tracking-widest text-zinc-500">{login ? 'Connexion' : 'Preuve de propriété'} · {challenge.username}</p>
-        <h2 className="font-display text-3xl">Écrivez ce code sur votre profil Chess.com</h2>
+        <h2 className="text-3xl">Écrivez ce code sur votre profil Chess.com</h2>
+        <p className="text-sm text-zinc-400">{login ? 'Connexion' : 'Preuve de propriété'} pour {challenge.username}</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <code className="rounded-xl bg-ink px-4 py-3 font-mono text-2xl font-black tracking-wider text-gold ring-1 ring-gold/50 sm:text-3xl" data-testid="proof-code">{challenge.code}</code>
@@ -55,7 +55,7 @@ function Proof({ challenge, onDone, onCancel, login }: { challenge: Challenge; o
       <div className="flex flex-wrap items-center gap-3">
         <button className="btn btn-primary" disabled={busy || expired || left <= 0} onClick={() => void check()}>{busy ? 'Vérification…' : 'Vérifier'}</button>
         <button className="btn" onClick={onCancel}>Annuler</button>
-        <span className="text-xs text-zinc-400">{expired ? 'Code expiré : recommencez pour en obtenir un nouveau.' : `Valable encore ${Math.floor(remaining / 60000)} min ${String(Math.floor((remaining % 60000) / 1000)).padStart(2, '0')} s · ${left} essai(s)`}</span>
+        <span className="text-xs text-zinc-400">{expired ? 'Code expiré : recommencez pour en obtenir un nouveau.' : `Valable encore ${Math.floor(remaining / 60000)} min ${String(Math.floor((remaining % 60000) / 1000)).padStart(2, '0')} s, ${left} essai(s)`}</span>
       </div>
       {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-100">{error}</p>}
       <p className="text-xs text-zinc-500">Chess.com peut mettre quelques minutes à publier un changement de profil. Le code ne sert qu’une fois.</p>
@@ -74,7 +74,7 @@ function LinkRow({ link, onChange, onOpen, onProve }: { link: Link; onChange: ()
         <div className="flex flex-wrap items-center gap-2"><b className="font-display text-2xl">{link.display ?? link.username}</b><Status link={link} /></div>
         <p className="flex flex-wrap items-center gap-x-2 text-sm text-zinc-300" data-testid="sync-state">
           <i className={`size-2 rounded-full ${link.sync.state === 'running' || busy === 'sync' ? 'animate-pulse' : ''}`} style={{ background: color }} />{label}
-          <span className="w-full text-zinc-500 sm:w-auto"><span className="max-sm:hidden">· </span>dernière synchronisation {ago(link.sync.lastSyncAt)} · {link.sync.games} partie(s) sur le serveur</span>
+          <span className="w-full text-zinc-500 sm:w-auto"><span className="max-sm:hidden">· </span>dernière synchronisation {ago(link.sync.lastSyncAt)}, {link.sync.games} partie(s) sur le serveur</span>
         </p>
         {link.sync.error && <p className="text-xs text-rose-300">{link.sync.error}</p>}
         {note && <p role="alert" className="text-xs text-amber-200">{note}</p>}
@@ -109,7 +109,7 @@ export function Account({ onOpen }: { onOpen: (username: string) => void }) {
   if (server === null) return null;
   if (!server) return (
     <section className="mx-auto max-w-2xl space-y-3 py-8" aria-label="Mon compte">
-      <h1 className="font-display text-4xl">Mon compte</h1>
+      <h1 className="text-[clamp(1.9rem,4.6vw,2.9rem)]">Mon compte</h1>
       <p className="text-zinc-300">Les comptes NeuilleChess ne sont pas encore activés sur ce site : le serveur qui conserve l’association et synchronise les parties n’est pas encore en ligne.</p>
       <p className="text-sm text-zinc-500">En attendant, vos parties restent sur cet appareil, comme aujourd’hui.</p>
     </section>
@@ -120,8 +120,7 @@ export function Account({ onOpen }: { onOpen: (username: string) => void }) {
   return (
     <div className="mx-auto max-w-3xl space-y-8 py-6" aria-label="Mon compte">
       <header>
-        <p className="text-xs uppercase tracking-widest text-zinc-500">Compte NeuilleChess</p>
-        <h1 className="font-display text-4xl">{signedIn ? 'Mes profils Chess.com' : 'Associer mon profil Chess.com'}</h1>
+        <h1 className="text-[clamp(1.9rem,4.6vw,2.9rem)]">{signedIn ? 'Mes profils Chess.com' : 'Associer mon profil Chess.com'}</h1>
         <p className="mt-1 text-sm text-zinc-400">L’association est gardée sur le serveur : elle vous suit d’un appareil à l’autre, et vos nouvelles parties arrivent sans rien saisir. Aucun mot de passe Chess.com n’est jamais demandé.</p>
       </header>
       {error && <p role="alert" className="rounded-lg border border-rose-500/40 bg-rose-500/10 p-3 text-sm text-rose-100">{error}</p>}

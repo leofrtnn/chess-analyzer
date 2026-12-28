@@ -4,7 +4,7 @@ import type { Game } from '../api/chesscom';
 import { BackupCard } from '../components/BackupCard';
 import { LinkImport, type Linked } from '../components/LinkImport';
 import { readList } from '../storage/db';
-import { Card, ErrorBox, Select } from '../components/ui';
+import { Card, ErrorBox, PageHead, Select } from '../components/ui';
 import { LOCAL_OWNER, toImportedGame } from '../library/import';
 import { readPgnText, type ImportReport, type ImportedPgn } from '../library/pgnfile';
 
@@ -50,7 +50,7 @@ export function Import({ defaultName, busy, onAdd, onSearch, onLinks, onOpenLink
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <h1 className="font-display text-3xl sm:text-4xl">Importer mes parties</h1>
+      <PageHead title="Importer mes parties">Depuis Chess.com, par le lien d’une partie ou avec un fichier PGN.</PageHead>
       <form className="card" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
         <h2 className="mb-1 text-lg font-bold">Synchroniser avec Chess.com</h2>
         <p className="mb-2 text-sm text-zinc-400">Toutes vos parties publiques, sans compte ni mot de passe. Les nouvelles arrivent à chaque visite.</p>
@@ -85,7 +85,7 @@ export function Import({ defaultName, busy, onAdd, onSearch, onLinks, onOpenLink
               <li key={imp.fp} className="flex flex-wrap items-center gap-2 rounded-xl border border-edge p-3 text-sm">
                 <div className="min-w-0 flex-1">
                   <b>{imp.headers.White ?? 'Blancs'} – {imp.headers.Black ?? 'Noirs'}</b>
-                  <div className="text-xs text-zinc-500">{imp.parsed.moves.length} demi-coups · {imp.unfinished ? 'partie inachevée (hors taux de victoire)' : imp.headers.Result} {imp.headers.Date ? `· ${imp.headers.Date}` : ''}</div>
+                  <div className="text-xs text-zinc-500">{imp.parsed.moves.length} demi-coups, {imp.unfinished ? 'partie inachevée (hors taux de victoire)' : `résultat ${imp.headers.Result}`}{imp.headers.Date ? `, le ${imp.headers.Date}` : ''}</div>
                 </div>
                 <Select label="Analyser" value="" onChange={(d) => d && void onAdd(ownerOf(imp, me), [toImportedGame(imp, me)], d as DepthKey)}
                   options={[['', busy ? 'Analyse en cours…' : 'Analyser…'], ...(busy ? [] : Object.keys(DEPTHS).filter((k) => k !== 'fast').map((k): [string, string] => [k, { fast: 'Rapide', standard: 'Standard', deep: 'Profonde' }[k as DepthKey]]))]} />

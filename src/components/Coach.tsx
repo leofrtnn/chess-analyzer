@@ -46,7 +46,7 @@ export function Coach({ username, games, analyzed, onOpen }: { username: string;
               <div key={w.key} className="grid gap-3 rounded-xl border border-edge p-3 sm:grid-cols-[1fr_9rem]">
                 <div className="text-sm">
                   <b>{w.title}</b><p className="text-zinc-300">{w.problem}</p>
-                  <p className="text-xs text-zinc-500">{w.hits} fois sur {w.chances} coups concernés ({w.rate.toFixed(1)} %){w.trend.older !== null && w.trend.recent !== null ? ` · ${w.trend.older.toFixed(1)} % → ${w.trend.recent.toFixed(1)} %` : ''}</p>
+                  <p className="text-xs text-zinc-500">{w.hits} fois sur {w.chances} coups concernés ({w.rate.toFixed(1)} %){w.trend.older !== null && w.trend.recent !== null ? `, de ${w.trend.older.toFixed(1)} % à ${w.trend.recent.toFixed(1)} %` : ''}</p>
                   <p className="mt-1 text-electric">{w.exercise}</p>
                 </div>
                 <button className="cursor-pointer text-left text-xs text-zinc-400" onClick={() => onOpen(e.gameId, e.ply)}><Board fen={e.fen} flipped={e.flipped} />Exemple : {e.label}</button>

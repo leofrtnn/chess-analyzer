@@ -2,16 +2,21 @@
  * "Analyser toutes mes parties": start, pause, resume or stop the analysis of every game of the profile, and see
  * exactly what is done, running, waiting or failed.
  */
+import type { ReactNode } from 'react';
 import { DEPTHS } from '../analysis/analyze';
 import { eta, type Campaign, type Plan } from '../analysis/campaign';
 import type { Progress as JobProgress } from '../analysis/progressive';
 import type { Game } from '../api/chesscom';
 import { Mascot } from '../components/Mascot';
-import { Progress } from '../components/ui';
+import { Progress, RESULT_COLOR } from '../components/ui';
 import type { Row } from '../storage/db';
 
 const duration = (ms: number) => { const m = Math.round(ms / 60000); return m < 1 ? 'moins d’une minute' : m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${String(m % 60).padStart(2, '0')}`; };
-const label = (g: Game) => `vs ${g.opponent} · ${new Date(g.endTime * 1000).toLocaleDateString('fr-FR')}`;
+const day = (g: Game) => new Date(g.endTime * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });
+/** One game in a list: the opponent, then the day it was played. */
+const GameLine = ({ g, children }: { g: Game; children?: ReactNode }) => (
+  <span className="flex min-w-0 items-baseline justify-between gap-3"><span className="min-w-0 truncate">contre <b>{g.opponent}</b></span><span className="shrink-0 text-xs text-zinc-500">{children ?? day(g)}</span></span>
+);
 
 export function AnalyzeAll({ owner, rows, shared = 0, plan, campaign, live, parallel, missingMonths, loading, busy, onCampaign, onRetryErrors, onLoadEverything, onOpen }: {
   owner: string; rows: Row[]; shared?: number; plan: Plan | null; campaign: Campaign | null; live: Map<string, JobProgress>; parallel: number;
@@ -25,32 +30,35 @@ export function AnalyzeAll({ owner, rows, shared = 0, plan, campaign, live, para
   const time = campaign && left ? eta(left, campaign.mode, parallel) : null;
   const state = !campaign ? 'Arrêtée' : campaign.paused ? 'En pause' : busy ? 'En attente : une analyse que vous avez lancée passe d’abord' : left ? 'En cours' : 'Terminée';
   return (
-    <div className="mx-auto max-w-4xl space-y-5">
+    <div className="mx-auto max-w-4xl space-y-6">
       <header className="flex items-center gap-4">
         <Mascot mood={campaign && !campaign.paused && left ? 'analysis' : left ? 'waiting' : 'proud'} size={88} />
-        <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-gold">{owner}</p>
-          <h1 className="font-display text-3xl sm:text-4xl">Analyser toutes mes parties</h1>
-          {shared > 0 && <p className="text-sm text-emerald-300" data-testid="shared-received">🌍 {shared} partie{shared > 1 ? 's' : ''} déjà analysée{shared > 1 ? 's' : ''} par d’autres joueurs, reçue{shared > 1 ? 's' : ''} sans rien calculer.</p>}
-          <p className="text-sm text-zinc-400" data-testid="campaign-state">{state}{time !== null && campaign && !campaign.paused ? ` · reste environ ${duration(time)}` : ''}</p>
+        <div className="min-w-0">
+          <h1 className="text-[clamp(1.9rem,4.6vw,2.9rem)] leading-[1.05]">Analyser toutes mes parties</h1>
+          <p className="mt-1 text-zinc-400">Les parties de {owner}, analysées par Stockfish sur cet appareil.</p>
         </div>
       </header>
 
-      <section className="card !p-4" aria-label="Avancement">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-5" data-testid="campaign-counts">
-          {([['done', 'Terminées', 'text-emerald-300'], ['running', 'En cours', 'text-violet-300'], ['pending', 'En attente', 'text-zinc-200'], ['error', 'En erreur', 'text-rose-300'], ['obsolete', 'À refaire', 'text-amber-300']] as const).map(([k, l, color]) => (
-            <div key={k} data-count={k}><p className={`text-3xl font-black tabular-nums ${color}`}>{c ? c[k] : '—'}</p><p className="text-xs text-zinc-400">{l}</p></div>
+      <section className="rounded-[1.4rem] bg-gradient-to-b from-raised to-panel p-4 ring-1 ring-white/[.07] sm:p-5" aria-label="Avancement">
+        <p className="flex flex-wrap items-center gap-x-2 text-sm" data-testid="campaign-state">
+          <i className={`size-2 rounded-full ${campaign && !campaign.paused && left && !busy ? 'animate-pulse bg-mint' : 'bg-zinc-500'}`} aria-hidden />
+          <b>{state}</b>{time !== null && campaign && !campaign.paused ? <span className="text-zinc-400">, reste environ {duration(time)}</span> : ''}
+        </p>
+        {shared > 0 && <p className="mt-1 text-sm" style={{ color: RESULT_COLOR.win }} data-testid="shared-received">{shared} partie{shared > 1 ? 's' : ''} déjà analysée{shared > 1 ? 's' : ''} par d’autres joueurs, reçue{shared > 1 ? 's' : ''} sans rien calculer.</p>}
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-5" data-testid="campaign-counts">
+          {([['done', 'Terminées', RESULT_COLOR.win], ['running', 'En cours', '#b79bff'], ['pending', 'En attente', '#f4f1fb'], ['error', 'En erreur', RESULT_COLOR.loss], ['obsolete', 'À refaire', '#ffc53d']] as const).map(([k, l, color]) => (
+            <div key={k} data-count={k} className="rounded-[.9rem] bg-ink/55 px-3 py-2.5 ring-1 ring-white/[.06]"><p className="t-num text-[1.9rem] leading-none" style={{ color: c && c[k] ? color : undefined }}>{c ? c[k] : '—'}</p><p className="mt-1 text-[13px] text-zinc-400">{l}</p></div>
           ))}
         </div>
         <div className="mt-4"><Progress value={total && c ? c.done / total : 0} /></div>
-        <p className="mt-1 text-xs text-zinc-500">{c ? `${c.done} sur ${total} partie${total > 1 ? 's' : ''} de cet appareil analysée${c.done > 1 ? 's' : ''} en profondeur ${DEPTHS.standard.depth} ou plus.` : `${total} partie(s) sur cet appareil.`}</p>
+        <p className="mt-1.5 text-xs text-zinc-500">{c ? `${c.done} sur ${total} partie${total > 1 ? 's' : ''} de cet appareil analysée${c.done > 1 ? 's' : ''} en profondeur ${DEPTHS.standard.depth} ou plus.` : `${total} partie(s) sur cet appareil.`}</p>
       </section>
 
       <section className="grid gap-3 sm:grid-cols-[1fr_auto]">
         <div className="flex flex-wrap gap-2">
           {!campaign && (
-            <button className="btn btn-primary !py-3 text-left" onClick={start} data-mode="standard">
-              <b className="block">Lancer l’analyse</b><span className="text-xs opacity-80">Stockfish, profondeur {DEPTHS.standard.depth} : les résultats servent au profil, aux comparaisons et à Fair Play</span>
+            <button className="btn btn-primary !flex-col !items-start !gap-0.5 !px-5 !py-3 text-left" onClick={start} data-mode="standard">
+              <b className="block text-base">Lancer l’analyse</b><span className="text-xs font-medium opacity-85">Stockfish, profondeur {DEPTHS.standard.depth} : les résultats servent au profil et aux comparaisons</span>
             </button>
           )}
           {campaign && !campaign.paused && <button className="btn btn-primary" onClick={() => onCampaign({ ...campaign, paused: true })}>⏸ Mettre en pause</button>}
@@ -83,27 +91,27 @@ export function AnalyzeAll({ owner, rows, shared = 0, plan, campaign, live, para
       </section>
 
       {plan && plan.running.length > 0 && (
-        <section className="card !p-4">
-          <h2 className="mb-2 font-bold">En cours</h2>
-          <ul className="space-y-2">
+        <section className="border-t border-edge pt-5">
+          <h2 className="text-xl">En cours</h2>
+          <ul className="mt-3 space-y-3">
             {plan.running.map((i) => { const r = byId.get(i.id), p = live.get(i.id); return r && (
-              <li key={i.id}><button className="w-full text-left text-sm" onClick={() => onOpen(r.game.id)}>{label(r.game)} <span className="text-zinc-500">{p ? `profondeur ${p.depth} · ${p.done}/${p.total} positions` : 'démarrage'}</span></button>
+              <li key={i.id}><button className="mb-1.5 w-full text-left text-sm" onClick={() => onOpen(r.game.id)}><GameLine g={r.game}>{p ? `profondeur ${p.depth}, ${p.done} positions sur ${p.total}` : 'démarrage'}</GameLine></button>
                 <Progress value={p ? p.done / Math.max(1, p.total) : 0} /></li>
             ); })}
           </ul>
         </section>
       )}
       {plan && plan.queue.length > 0 && (
-        <section className="card !p-4">
-          <h2 className="font-bold">Prochaines parties <span className="text-sm font-normal text-zinc-400">({plan.queue.length} en file)</span></h2>
-          <p className="text-xs text-zinc-500">La partie ouverte à l’écran passe toujours en premier, puis les plus récentes.</p>
-          <ol className="mt-2 space-y-1 text-sm">{plan.queue.slice(0, 8).map((i) => { const r = byId.get(i.id); return r && <li key={i.id}><button onClick={() => onOpen(r.game.id)}>{label(r.game)}</button></li>; })}</ol>
+        <section className="border-t border-edge pt-5">
+          <h2 className="text-xl">Prochaines parties <span className="t-num text-base font-normal text-zinc-400">{plan.queue.length} en file</span></h2>
+          <p className="mt-1 text-sm text-zinc-400">La partie ouverte à l’écran passe toujours en premier, puis les plus récentes.</p>
+          <ol className="mt-3 divide-y divide-white/[.06] text-sm">{plan.queue.slice(0, 8).map((i) => { const r = byId.get(i.id); return r && <li key={i.id}><button className="w-full py-2 text-left hover:text-white" onClick={() => onOpen(r.game.id)}><GameLine g={r.game} /></button></li>; })}</ol>
         </section>
       )}
       {plan && plan.errors.length > 0 && (
-        <section className="card !p-4">
-          <h2 className="font-bold">Erreurs</h2>
-          <ul className="mt-1 space-y-1 text-sm">{plan.errors.slice(0, 10).map((i) => { const r = byId.get(i.id); return r && <li key={i.id}>{label(r.game)} <span className="text-rose-300">{i.error ?? 'erreur'}</span></li>; })}</ul>
+        <section className="border-t border-edge pt-5">
+          <h2 className="text-xl">Erreurs</h2>
+          <ul className="mt-3 divide-y divide-white/[.06] text-sm">{plan.errors.slice(0, 10).map((i) => { const r = byId.get(i.id); return r && <li key={i.id} className="py-2"><GameLine g={r.game}><span style={{ color: RESULT_COLOR.loss }}>{i.error ?? 'erreur'}</span></GameLine></li>; })}</ul>
         </section>
       )}
 

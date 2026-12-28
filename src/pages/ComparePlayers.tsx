@@ -128,7 +128,7 @@ export function ComparePlayers({ username, games, analyzed, onAnalyze, busy, ver
       </Card>
 
       {others.length > 0 && <>
-        <Card title={players.map((p) => p.name).join(' · ')} note="Précision et erreurs : parties analysées par NeuilleChess uniquement. En couleur : le meilleur de chaque ligne.">
+        <Card title={players.map((p) => p.name).join(' contre ')} note="Précision et erreurs : parties analysées par NeuilleChess uniquement. En couleur : le meilleur de chaque ligne.">
           {weak > 0 && <p className="mb-2 text-sm text-amber-300">{weak} joueur{weak > 1 ? 's ont' : ' a'} moins de 10 parties analysées : leurs chiffres de précision et d’erreurs sont fragiles.</p>}
           <div className="overflow-x-auto">
             <table className="w-full min-w-max text-sm tabular-nums" aria-label="Comparaison des joueurs">
@@ -154,7 +154,7 @@ export function ComparePlayers({ username, games, analyzed, onAnalyze, busy, ver
             <Radar axes={style(analyzed).dims.map((d) => ({ label: d.label, value: d.score }))} others={others.map((o, i) => ({ name: o.name, color: colorOf(i + 1), values: style(o.analyzed).dims.map((d) => d.score) }))} />
           </Card>
           <Card title="Victoires par cadence">
-            <Bars max={100} unit=" %" rows={cadences.map((c) => ({ label: `${CADENCE_FR[c] ?? c} · ${players.map((p) => p.games.filter((g) => g.timeClass === c).length).join(' / ')} parties`, values: players.map((p, i) => ({ value: record(p.games.filter((g) => g.timeClass === c)).winRate, color: colorOf(i), name: p.name })) }))} />
+            <Bars max={100} unit=" %" rows={cadences.map((c) => ({ label: `${CADENCE_FR[c] ?? c}, ${players.map((p) => p.games.filter((g) => g.timeClass === c).length).join(' / ')} parties`, values: players.map((p, i) => ({ value: record(p.games.filter((g) => g.timeClass === c)).winRate, color: colorOf(i), name: p.name })) }))} />
           </Card>
         </div>
         <Card title="Classement dans le temps" note="Dernier classement de chaque semaine, dans la cadence la plus jouée de chacun.">

@@ -4,17 +4,17 @@
  */
 import type { ReactNode } from 'react';
 import { CATEGORIES, type AnalyzedMove, type Category } from '../analysis/analyze';
-import { CAT } from './ui';
+import { CAT, RESULT_COLOR } from './ui';
 
 /** Grade of an accuracy, for a quick read: colour + word. Bands chosen by NeuilleChess. */
 export function grade(acc: number | null): { label: string; color: string } {
-  if (acc === null) return { label: '—', color: '#71717a' };
-  if (acc >= 90) return { label: 'Excellent', color: '#22c55e' };
-  if (acc >= 80) return { label: 'Très bien', color: '#4ade80' };
-  if (acc >= 70) return { label: 'Bien', color: '#a3e635' };
-  if (acc >= 60) return { label: 'Correct', color: '#fbbf24' };
-  if (acc >= 50) return { label: 'Fragile', color: '#fb923c' };
-  return { label: 'À travailler', color: '#f43f5e' };
+  if (acc === null) return { label: '—', color: '#8b82ab' };
+  if (acc >= 90) return { label: 'Excellent', color: '#4fdc9c' };
+  if (acc >= 80) return { label: 'Très bien', color: '#8ee08a' };
+  if (acc >= 70) return { label: 'Bien', color: '#c9e06b' };
+  if (acc >= 60) return { label: 'Correct', color: '#ffc53d' };
+  if (acc >= 50) return { label: 'Fragile', color: '#ff9a52' };
+  return { label: 'À travailler', color: '#ff6b81' };
 }
 
 /** Half-circle gauge from 0 to 100 with its grade. */
@@ -25,27 +25,24 @@ export function Gauge({ value, label, size = 'md' }: { value: number | null; lab
       <svg viewBox="0 0 100 58" className={size === 'sm' ? 'w-28' : 'w-40'} role="img" aria-label={`${label} : ${value === null ? 'inconnue' : value.toFixed(1)} sur 100, ${g.label}`}>
         <path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke="var(--color-edge)" strokeWidth="10" strokeLinecap="round" />
         {value !== null && <path d="M10 50 A40 40 0 0 1 90 50" fill="none" stroke={g.color} strokeWidth="10" strokeLinecap="round" strokeDasharray={`${(v / 100) * len} ${len}`} />}
-        <text x="50" y="47" textAnchor="middle" fontSize="20" fontWeight="800" fill="currentColor">{value === null ? '—' : value.toFixed(0)}</text>
+        <text x="50" y="47" textAnchor="middle" fontSize="22" fontWeight="760" fill="currentColor" style={{ fontStretch: '78%' }}>{value === null ? '—' : value.toFixed(0)}</text>
       </svg>
       <figcaption className="-mt-1 text-center"><b className="block text-sm" style={{ color: g.color }}>{g.label}</b><span className="text-xs text-zinc-400">{label}</span></figcaption>
     </figure>
   );
 }
 
-/** Colour tile: big number, short label, optional icon and click. */
-export function Tile({ icon, value, label, color, onClick, sub }: { icon: string; value: string; label: string; color: string; onClick?: () => void; sub?: string }) {
+/** Scoreboard cell: what it counts, then the number in its colour, then a short note. Clickable when it leads somewhere. */
+export function Tile({ value, label, color, onClick, sub }: { icon?: string; value: string; label: string; color: string; onClick?: () => void; sub?: string }) {
   const body = (
     <>
-      <span className="grid size-9 shrink-0 place-items-center rounded-xl text-lg" style={{ background: `${color}26`, color }} aria-hidden>{icon}</span>
-      <span className="min-w-0">
-        <b className="block font-display text-2xl leading-none tabular-nums" style={{ color }}>{value}</b>
-        <span className="block truncate text-xs text-zinc-300">{label}</span>
-        {sub && <span className="block truncate text-[11px] text-zinc-500">{sub}</span>}
-      </span>
+      <span className="block truncate text-[13px] text-zinc-400">{label}</span>
+      <b className="t-num mt-0.5 block text-[1.85rem] leading-none" style={{ color }}>{value}</b>
+      {sub && <span className="mt-1 block truncate text-xs text-zinc-500">{sub}</span>}
     </>
   );
-  const cls = 'flex min-w-0 items-center gap-3 rounded-2xl border border-edge bg-white/[.03] p-3 text-left';
-  return onClick ? <button className={`${cls} hover:border-zinc-500`} onClick={onClick} data-stat={label}>{body}</button> : <div className={cls} data-stat={label}>{body}</div>;
+  const cls = 'block min-w-0 rounded-[.9rem] bg-ink/55 px-3.5 py-3 text-left ring-1 ring-white/[.06]';
+  return onClick ? <button className={`${cls} transition hover:bg-ink/80 hover:ring-white/[.14]`} onClick={onClick} data-stat={label}>{body}</button> : <div className={cls} data-stat={label}>{body}</div>;
 }
 
 /** How the moves were spread among the qualities, as one bar from brilliant to blunder. */
@@ -55,7 +52,7 @@ export function QualityBar({ moves, onPick, legend = true }: { moves: AnalyzedMo
   if (!total) return null;
   return (
     <div data-quality-bar>
-      <div className="flex h-4 overflow-hidden rounded-full" role="img" aria-label={counts.map(([c, n]) => `${CAT[c].label} ${Math.round((100 * n) / total)} %`).join(', ')}>
+      <div className="flex h-3 gap-px overflow-hidden rounded-full" role="img" aria-label={counts.map(([c, n]) => `${CAT[c].label} ${Math.round((100 * n) / total)} %`).join(', ')}>
         {counts.map(([c, n]) => <i key={c} style={{ width: `${(100 * n) / total}%`, background: CAT[c].color }} title={`${CAT[c].label} : ${n}`} />)}
       </div>
       {legend && (
@@ -80,27 +77,30 @@ export function ResultBar({ win, draw, loss, compact = false }: { win: number; d
   const pct = (n: number) => `${Math.round((100 * n) / total)} %`;
   return (
     <div>
-      <div className={`flex overflow-hidden rounded-full ${compact ? 'h-2' : 'h-3'}`} role="img" aria-label={`Victoires ${pct(win)}, nulles ${pct(draw)}, défaites ${pct(loss)}`}>
-        {[[win, '#22c55e'], [draw, '#a1a1aa'], [loss, '#f43f5e']].map(([n, c]) => <i key={c} style={{ width: `${(100 * Number(n)) / total}%`, background: String(c) }} />)}
+      <div className={`flex gap-px overflow-hidden rounded-full ${compact ? 'h-1.5' : 'h-2.5'}`} role="img" aria-label={`Victoires ${pct(win)}, nulles ${pct(draw)}, défaites ${pct(loss)}`}>
+        {[[win, RESULT_COLOR.win], [draw, RESULT_COLOR.draw], [loss, RESULT_COLOR.loss]].map(([n, c]) => <i key={c} style={{ width: `${(100 * Number(n)) / total}%`, background: String(c) }} />)}
       </div>
-      {!compact && <p className="mt-1 flex gap-3 text-xs tabular-nums"><span className="text-emerald-400">{win} V</span><span className="text-zinc-400">{draw} N</span><span className="text-rose-400">{loss} D</span></p>}
+      {!compact && <p className="mt-1 flex gap-3 text-xs tabular-nums"><span style={{ color: RESULT_COLOR.win }}>{win} V</span><span className="text-zinc-400">{draw} N</span><span style={{ color: RESULT_COLOR.loss }}>{loss} D</span></p>}
     </div>
   );
 }
 
-/** Section with an icon, a title and optional one-line help for beginners. */
-export function Block({ icon, title, help, children, id }: { icon: string; title: string; help?: string; children: ReactNode; id?: string }) {
+/** Section of a page: a title over a hairline, optional one-line help for beginners, then the content. */
+export function Block({ title, help, children, id, aside }: { icon?: string; title: string; help?: string; children: ReactNode; id?: string; aside?: ReactNode }) {
   return (
-    <section aria-labelledby={id} className="rounded-3xl border border-edge bg-white/[.02] p-4 sm:p-5">
-      <h2 id={id} className="flex items-center gap-2 font-display text-2xl"><span aria-hidden>{icon}</span>{title}</h2>
-      {help && <p className="mb-3 mt-0.5 text-xs text-zinc-500">{help}</p>}
-      <div className={help ? '' : 'mt-3'}>{children}</div>
+    <section aria-labelledby={id} className="border-t border-edge pt-5">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+        <h2 id={id} className="text-[1.6rem] leading-tight">{title}</h2>
+        {aside}
+      </div>
+      {help && <p className="mt-1 text-sm text-zinc-400">{help}</p>}
+      <div className="mt-4">{children}</div>
     </section>
   );
 }
 
 /** Line of values over time with a soft area, e.g. accuracy game after game (rolling average). */
-export function TrendLine({ values, color = '#a78bfa', label, min = 0, max = 100 }: { values: number[]; color?: string; label: string; min?: number; max?: number }) {
+export function TrendLine({ values, color = '#8e63ff', label, min = 0, max = 100 }: { values: number[]; color?: string; label: string; min?: number; max?: number }) {
   if (values.length < 3) return <p className="text-xs text-zinc-500">Pas encore assez de parties.</p>;
   const W = 320, H = 90, lo = Math.min(min, ...values), hi = Math.max(max, ...values);
   const x = (i: number) => (i / (values.length - 1)) * W, y = (v: number) => H - 6 - ((v - lo) / Math.max(1, hi - lo)) * (H - 12);

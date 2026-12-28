@@ -138,8 +138,8 @@ export const EvalCurve = memo(function EvalCurve({ curve, moves, labels, marks, 
             return m.shape === 'ring'
               ? <circle key={k} cx={cx} cy={cy} r={m.size + 3} fill="none" stroke={m.color} strokeWidth="2"><title>{m.title}</title></circle>
               : m.shape === 'star'
-                ? <path key={k} d={`M${cx},${cy - m.size - 1} l${m.size},${m.size + 1} l${-m.size},${m.size + 1} l${-m.size},${-m.size - 1}z`} fill={m.color} stroke="#120e26" strokeWidth="1.5"><title>{m.title}</title></path>
-                : <circle key={k} cx={cx} cy={cy} r={m.size} fill={m.color} stroke="#120e26" strokeWidth="1.5"><title>{m.title}</title></circle>;
+                ? <path key={k} d={`M${cx},${cy - m.size - 1} l${m.size},${m.size + 1} l${-m.size},${m.size + 1} l${-m.size},${-m.size - 1}z`} fill={m.color} stroke="#100c1d" strokeWidth="1.5"><title>{m.title}</title></path>
+                : <circle key={k} cx={cx} cy={cy} r={m.size} fill={m.color} stroke="#100c1d" strokeWidth="1.5"><title>{m.title}</title></circle>;
           })}
         </g>
         {pendingFrom > 0 && pendingFrom <= b && <text x={Math.max(x(pendingFrom), L) + 6} y={y(0) - 6} fontSize="11" fill="#b8b2d4">Pas encore analysé</text>}
@@ -149,7 +149,7 @@ export const EvalCurve = memo(function EvalCurve({ curve, moves, labels, marks, 
             const s = sideOf(p.win);
             return <rect key={p.ply} x={x(p.ply) - cell / 2} width={cell + 0.5} height={RIBBON} fill={s === null ? `url(#${id}h)` : s === 'w' ? WHITE : s === 'b' ? BLACK : EVEN} />;
           })}
-          {dyn.changes.filter((c) => c.ply >= a && c.ply <= b).map((c) => <path key={c.ply} d={`M${x(c.ply) - 4},${-1} l4,-5 l4,5z`} fill="#f9ad5b"><title>{`L’avantage passe aux ${c.to === 'w' ? 'Blancs' : 'Noirs'}`}</title></path>)}
+          {dyn.changes.filter((c) => c.ply >= a && c.ply <= b).map((c) => <path key={c.ply} d={`M${x(c.ply) - 4},${-1} l4,-5 l4,5z`} fill="#ffc53d"><title>{`L’avantage passe aux ${c.to === 'w' ? 'Blancs' : 'Noirs'}`}</title></path>)}
         </g>
       </>
     );
@@ -247,7 +247,7 @@ export const EvalCurve = memo(function EvalCurve({ curve, moves, labels, marks, 
       <div className="mt-1 flex flex-wrap items-center gap-1">
         {zones.map((z) => <button key={z.label} className={`btn ${small}`} onClick={() => setView(clampView(z.from, z.to))}>{z.label}</button>)}
         <button className={`btn ${small}`} aria-pressed={selecting} onClick={() => setSelecting(!selecting)}>Sélection</button>
-        <span className="ml-auto text-[11px] text-zinc-500">{engine} · vu des Blancs{curve.missing.length ? ` · ${curve.missing.length} position(s) non évaluée(s)` : ''}{curve.analysed < curve.total ? ` · ${curve.total - curve.analysed} coup(s) pas encore analysé(s)` : ''}</span>
+        <span className="ml-auto text-[11px] text-zinc-500">{engine}, vu des Blancs{curve.missing.length ? `, ${curve.missing.length} position(s) non évaluée(s)` : ''}{curve.analysed < curve.total ? `, ${curve.total - curve.analysed} coup(s) pas encore analysé(s)` : ''}</span>
       </div>
     </figure>
   );

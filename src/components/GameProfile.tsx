@@ -46,7 +46,7 @@ function PhaseBlock({ r, curve, labels, onGo }: { r: PhaseReport; curve: Curve; 
         </span>
         <b className="w-10 text-right tabular-nums" title="Précision">{s.accuracy === null ? '—' : Math.round(s.accuracy)}</b>
         <span />
-        <span className="col-span-2 text-xs text-zinc-400">{errs ? `${errs} erreur(s) ou gaffe(s)` : 'aucune erreur'}{s.counts.inaccuracy ? ` · ${s.counts.inaccuracy} imprécision(s)` : ''}{s.missed ? ` · ${s.missed} occasion(s) manquée(s)` : ''}</span>
+        <span className="col-span-2 text-xs text-zinc-400">{errs ? `${errs} erreur(s) ou gaffe(s)` : 'aucune erreur'}{s.counts.inaccuracy ? `, ${s.counts.inaccuracy} imprécision(s)` : ''}{s.missed ? `, ${s.missed} occasion(s) manquée(s)` : ''}</span>
       </div>
     );
   };
@@ -69,7 +69,7 @@ function TraitRow({ t, labels, onGo }: { t: Trait; labels: string[]; onGo: (p: n
   const next = () => { const p = t.plies.find((q) => q > seen.current) ?? t.plies[0]; seen.current = p; onGo(p); };
   return (
     <li className={`grid grid-cols-[minmax(0,9.5rem)_1fr_auto] items-center gap-x-3 gap-y-0.5 py-1.5 ${t.met ? '' : 'opacity-60'}`}>
-      <b className={t.met ? 'text-gold' : 'font-medium text-zinc-300'}>{t.label}{t.met && t.side ? ` · ${NAME[t.side]}` : ''}</b>
+      <b className={t.met ? 'text-gold' : 'font-medium text-zinc-300'}>{t.label}{t.met && t.side ? `, ${NAME[t.side]}` : ''}</b>
       <span className="relative h-2 rounded-full bg-edge" role="img" aria-label={`${t.label} : ${t.value}${t.unit}, seuil ${t.threshold}${t.unit}${t.met ? ', atteint' : ', non atteint'}`}>
         <i className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, (100 * t.value) / scale)}%`, background: t.met ? 'var(--color-gold)' : '#6b6390' }} />
         <i className="absolute -inset-y-1 w-0.5 bg-zinc-300" style={{ left: `${Math.min(100, (100 * t.threshold) / scale)}%` }} title={`Seuil : ${t.threshold}${t.unit}`} />

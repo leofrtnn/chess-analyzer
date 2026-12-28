@@ -1,7 +1,8 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { colorOf, inCheck, legalMoves, parseFen, squareIndex, squareName, typeOf, type Move, type PieceType } from '../chess/chess';
 import { NOTE_COLORS, notesFor, saveNotes, toggle, type Note } from './annotations';
 import { PieceShape } from './pieces';
+import { planMotion, type MotionPlan } from './motion';
 import { BOARD_THEMES, type Prefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
 
@@ -14,11 +15,14 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
 }) {
   const stored = usePrefs(), look = preview ?? stored;
   const pos = parseFen(fen);
+  const motion = useMotion(pos.board, fen, look.animations);
   const checked = inCheck(pos) ? pos.board.indexOf(pos.turn === 'w' ? 'K' : 'k') : -1;
   const [picked, setPicked] = useState<{ fen: string; from: number } | null>(null);
   const selected = picked?.fen === fen ? picked.from : -1;
   const [promoting, setPromoting] = useState<{ fen: string; moves: Move[] } | null>(null);
   const [drag, setDrag] = useState<{ from: number; x: number; y: number } | null>(null);
+  // a piece let go where it cannot go slides back to its square from where it was dropped
+  const [back, setBack] = useState<{ fen: string; square: number; dx: number; dy: number; n: number } | null>(null);
   const press = useRef<{ from: number; x: number; y: number; wasSelected: boolean } | null>(null);
   const svg = useRef<SVGSVGElement | null>(null);
   const [, redraw] = useState(0);
@@ -82,7 +86,13 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
     press.current = null;
     if (!p) return;
     const { square } = point(e);
-    if (drag) { setDrag(null); if (square !== p.from) play(square); }
+    if (drag) {
+      setDrag(null);
+      let ok = false;
+      // a piece put down by hand is already where it goes: it must not slide there again
+      if (square !== p.from) { motion.dropped.current = { fen, square }; ok = play(square); if (!ok) motion.dropped.current = null; }
+      if (!ok && look.animations) { const [fx, fy] = xy(p.from); setBack({ fen, square: p.from, dx: drag.x - fx * 100 - 50, dy: drag.y - fy * 100 - 58, n: (back?.n ?? 0) + 1 }); }
+    }
     else if (p.wasSelected && square === p.from) setPicked(null);
   };
   return (
@@ -106,17 +116,26 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
           </g>
         );
       })}
+      {motion.ghosts.map((g) => {
+        const [x, y] = xy(g.square);
+        return <g key={`ghost${motion.tick}-${g.square}`} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none"><g className="fade-out" style={{ '--speed': `${look.speed}ms` } as React.CSSProperties}><PieceShape type={typeOf(g.piece)} color={colorOf(g.piece)} set={look.pieces} /></g></g>;
+      })}
       {pos.board.map((p, i) => {
         if (!p) return null;
-        const [x, y] = xy(i);
-        let style: React.CSSProperties | undefined;
-        if (look.animations && last && i === last.to) {
-          const [fx, fy] = xy(last.from);
-          style = { '--dx': `${(fx - x) * 100}px`, '--dy': `${(fy - y) * 100}px`, animationDuration: `${look.speed}ms` } as React.CSSProperties;
-        }
+        const [x, y] = xy(i), from = motion.from.get(i);
+        let style: React.CSSProperties | undefined, cls: string | undefined, key: string | number = i;
+        if (back && back.fen === fen && back.square === i) {
+          cls = 'slide'; key = `back${back.n}`;
+          style = { '--dx': `${back.dx}px`, '--dy': `${back.dy}px`, '--speed': `${Math.round(look.speed * 0.8)}ms` } as React.CSSProperties;
+        } else if (from !== undefined) {
+          const [fx, fy] = xy(from);
+          cls = 'slide';
+          style = { '--dx': `${(fx - x) * 100}px`, '--dy': `${(fy - y) * 100}px`, '--speed': `${look.speed}ms` } as React.CSSProperties;
+        } else if (motion.appeared.has(i)) { cls = 'fade-in'; style = { '--speed': `${look.speed}ms` } as React.CSSProperties; }
+        if (cls && key === i) key = `${motion.tick}-${i}`;
         return (
-          <g key={style ? `${fen}${i}` : i} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none" opacity={drag?.from === i ? 0.3 : 1}>
-            <g className={style ? 'slide' : undefined} style={style}><PieceShape type={typeOf(p)} color={colorOf(p)} set={look.pieces} /></g>
+          <g key={key} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none" opacity={drag?.from === i ? 0.3 : 1}>
+            <g className={cls} style={style}><PieceShape type={typeOf(p)} color={colorOf(p)} set={look.pieces} /></g>
           </g>
         );
       })}
@@ -124,7 +143,12 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
       {notes.filter((n) => n.from === n.to).map((n) => { const [x, y] = xy(n.from); return <rect key={`s${n.from}`} data-note="square" x={x * 100 + 5} y={y * 100 + 5} width="90" height="90" rx="14" fill={n.color} fillOpacity=".35" stroke={n.color} strokeWidth="7" pointerEvents="none" />; })}
       {arrows.map(({ uci, color, faint }, k) => <ArrowShape key={k} from={xy(squareIndex(uci.slice(0, 2)))} to={xy(squareIndex(uci.slice(2, 4)))} color={color} faint={faint} dashed />)}
       {notes.filter((n) => n.from !== n.to).map((n) => <ArrowShape key={`a${n.from}-${n.to}`} from={xy(n.from)} to={xy(n.to)} color={n.color} />)}
-      {badge && last && (() => { const [x, y] = xy(last.to), cx = Math.min(776, x * 100 + 86), cy = Math.max(24, y * 100 + 14); return <g pointerEvents="none"><circle cx={cx} cy={cy} r="23" fill={badge.color} stroke="#0f1020" strokeWidth="3" /><text x={cx} y={cy + 8} textAnchor="middle" fontSize="23" fontWeight="800" fill="#0f1020">{badge.icon}</text></g>; })()}
+      {badge && last && (() => {
+        const [x, y] = xy(last.to), cx = Math.min(776, x * 100 + 86), cy = Math.max(24, y * 100 + 14);
+        // the verdict pops up once the piece has landed
+        const landing = motion.from.has(last.to);
+        return <g key={landing ? `badge${motion.tick}` : 'badge'} pointerEvents="none" className={landing ? 'badge-in' : undefined} style={landing ? { animationDelay: `${Math.round(look.speed * 0.8)}ms` } : undefined}><circle cx={cx} cy={cy} r="23" fill={badge.color} stroke="#0f1020" strokeWidth="3" /><text x={cx} y={cy + 8} textAnchor="middle" fontSize="23" fontWeight="800" fill="#0f1020">{badge.icon}</text></g>;
+      })()}
       {drag && pos.board[drag.from] && <g pointerEvents="none" transform={`translate(${drag.x - 60} ${drag.y - 68}) scale(1.2)`}><PieceShape type={typeOf(pos.board[drag.from])} color={colorOf(pos.board[drag.from])} set={look.pieces} /></g>}
     </svg>
     {promoting?.fen === fen && (
@@ -153,12 +177,36 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
   );
 }
 
+/** Remembers the board shown before, and plans how the pieces move to the new one (see planMotion). */
+function useMotion(board: string[], fen: string, on: boolean) {
+  const before = useRef<string[] | null>(null);
+  // the square a piece was put down on by hand, in the position where it was dropped
+  const dropped = useRef<{ fen: string; square: number } | null>(null);
+  const plan = useRef<MotionPlan & { fen: string; tick: number }>({ fen, tick: 0, from: new Map(), appeared: new Set(), ghosts: [] });
+  if (plan.current.fen !== fen) {
+    const hand = dropped.current?.fen === plan.current.fen ? dropped.current.square : null;
+    const next = on && before.current ? planMotion(before.current, board, hand) : { from: new Map(), appeared: new Set<number>(), ghosts: [] };
+    dropped.current = null;
+    plan.current = { fen, tick: plan.current.tick + 1, ...next };
+  }
+  useLayoutEffect(() => { before.current = board; });
+  return { ...plan.current, dropped };
+}
+
+/** Centre of a square in board units. */
+const centre = (s: number[]) => [s[0] * 100 + 50, s[1] * 100 + 50];
+
 function ArrowShape({ from, to, color, faint, dashed }: { from: number[]; to: number[]; color: string; faint?: boolean; dashed?: boolean }) {
-  const x1 = from[0] * 100 + 50, y1 = from[1] * 100 + 50, x2 = to[0] * 100 + 50, y2 = to[1] * 100 + 50;
-  const a = Math.atan2(y2 - y1, x2 - x1), head = (d: number, w: number) => `${x2 - d * Math.cos(a) - w * Math.sin(a)},${y2 - d * Math.sin(a) + w * Math.cos(a)}`;
+  const dx = to[0] - from[0], dy = to[1] - from[1];
+  // a knight's jump is drawn as an L: two squares straight, then one to the side, like the piece moves
+  const knight = (Math.abs(dx) === 1 && Math.abs(dy) === 2) || (Math.abs(dx) === 2 && Math.abs(dy) === 1);
+  const [x1, y1] = centre(from), [x2, y2] = centre(to);
+  const [cx, cy] = knight ? (Math.abs(dx) === 2 ? [x2, y1] : [x1, y2]) : [x1, y1];
+  const a = Math.atan2(y2 - cy, x2 - cx), head = (d: number, w: number) => `${x2 - d * Math.cos(a) - w * Math.sin(a)},${y2 - d * Math.sin(a) + w * Math.cos(a)}`;
+  const ex = x2 - 30 * Math.cos(a), ey = y2 - 30 * Math.sin(a);
   return (
-    <g fill={color} opacity={faint ? 0.45 : dashed ? 0.95 : 0.75} pointerEvents="none" data-arrow={dashed ? 'engine' : 'mine'}>
-      <line x1={x1} y1={y1} x2={x2 - 30 * Math.cos(a)} y2={y2 - 30 * Math.sin(a)} stroke={color} strokeWidth={dashed ? 13 : 19} strokeDasharray={dashed ? '24 12' : undefined} strokeLinecap={dashed ? 'butt' : 'round'} />
+    <g fill={color} opacity={faint ? 0.45 : dashed ? 0.95 : 0.75} pointerEvents="none" data-arrow={dashed ? 'engine' : 'mine'} data-shape={knight ? 'knight' : 'straight'}>
+      <polyline points={knight ? `${x1},${y1} ${cx},${cy} ${ex},${ey}` : `${x1},${y1} ${ex},${ey}`} fill="none" stroke={color} strokeWidth={dashed ? 13 : 19} strokeDasharray={dashed ? '24 12' : undefined} strokeLinecap={dashed ? 'butt' : 'round'} strokeLinejoin="round" />
       <polygon points={`${x2},${y2} ${head(42, 27)} ${head(42, -27)}`} />
     </g>
   );

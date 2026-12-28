@@ -30,7 +30,7 @@ export function ErrorReview({ moves, me, ply, onGo, onClose }: { moves: Analyzed
         <>
           <ul className="max-h-44 space-y-1 overflow-y-auto">{shown.map((m) => (
             <li key={m.ply}><button className={`flex w-full cursor-pointer justify-between gap-2 rounded px-2 py-1 text-left text-sm ${m.ply === ply ? 'bg-violet/35' : 'hover:bg-raised'}`} onClick={() => onGo(m.ply)}>
-              <span>{moveLabel(m)}{m.bestUci !== m.uci && <span className="text-zinc-400"> · mieux : {frSan(m.bestSan)}</span>}</span><span className="text-zinc-500">−{lossOf(m).toFixed(0)}</span></button></li>
+              <span>{moveLabel(m)}{m.bestUci !== m.uci && <span className="text-zinc-400">, mieux : {frSan(m.bestSan)}</span>}</span><span className="text-zinc-500">−{lossOf(m).toFixed(0)}</span></button></li>
           ))}</ul>
           <div className="mt-2 flex items-center justify-between text-sm"><button className="btn !py-1" onClick={() => step(-1)}>‹ Précédente</button><span className="text-zinc-400">{at >= 0 ? at + 1 : '–'} / {shown.length}</span><button className="btn !py-1" onClick={() => step(1)}>Suivante ›</button></div>
         </>

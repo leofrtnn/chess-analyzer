@@ -17,7 +17,7 @@ const SILHOUETTE = `data:image/svg+xml,${encodeURIComponent('<svg xmlns="http://
 export function Avatar({ src, name, size }: { src?: string; name: string; size: number }) {
   const [failed, setFailed] = useState<string[]>([]);
   const url = [src, CHESSCOM_DEFAULT].find((u): u is string => !!u && !failed.includes(u)) ?? SILHOUETTE;
-  return <img src={url} alt={`Photo de ${name}`} width={size} height={size} loading="lazy" onError={() => setFailed((f) => [...f, url])} className="shrink-0 rounded-xl object-cover" style={{ width: size, height: size }} />;
+  return <img src={url} alt={`Photo de ${name}`} width={size} height={size} loading="lazy" onError={() => setFailed((f) => [...f, url])} className="shrink-0 rounded-xl bg-raised object-cover ring-1 ring-white/10" style={{ width: size, height: size }} />;
 }
 
 const SPECIAL: Record<string, string> = { XE: 'gb-eng', XS: 'gb-sct', XW: 'gb-wls' };
@@ -41,13 +41,13 @@ export function PlayerBar({ name, color, rating, score, you, lookup }: { name: s
   const [profile, setProfile] = useState<Profile | null>(null);
   useEffect(() => { let live = true; setProfile(null); if (lookup) void publicProfile(name).then((p) => live && setProfile(p)); return () => { live = false; }; }, [name, lookup]);
   return (
-    <div className="flex items-center gap-2 rounded-xl border border-edge px-2 py-1 text-sm">
-      <Avatar key={name} src={profile?.avatar} name={name} size={28} />
-      <span className={`flex items-center gap-1 rounded-md border border-zinc-400 px-1.5 text-xs font-bold ${color === 'w' ? 'bg-white text-black' : 'bg-black text-white'}`}><span aria-hidden="true">{color === 'w' ? '♔' : '♚'}</span>{color === 'w' ? 'Blancs' : 'Noirs'}</span>
+    <div className="flex items-center gap-2 rounded-xl px-1 py-1 text-sm">
+      <Avatar key={name} src={profile?.avatar} name={name} size={30} />
+      <span className={`flex items-center gap-1 rounded-md px-1.5 py-px text-[11px] font-bold ring-1 ring-white/20 ${color === 'w' ? 'bg-white text-black' : 'bg-black text-white'}`}><span aria-hidden="true">{color === 'w' ? '♔' : '♚'}</span>{color === 'w' ? 'Blancs' : 'Noirs'}</span>
       <b className="min-w-0 truncate">{name}</b>
-      {!!rating && <span className="text-zinc-400">{rating}</span>}
-      {you && <span className="rounded bg-violet/30 px-1 text-xs">Toi</span>}
-      <b className="ml-auto tabular-nums" title="Résultat">{score}</b>
+      {!!rating && <span className="t-num text-zinc-400">{rating}</span>}
+      {you && <span className="rounded-md bg-violet/30 px-1.5 text-xs font-semibold">Toi</span>}
+      <b className="t-num ml-auto text-lg" title="Résultat">{score}</b>
     </div>
   );
 }

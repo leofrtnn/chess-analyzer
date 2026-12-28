@@ -48,7 +48,7 @@ function Summary() {
   const data = useMemo(() => {
     if (!app?.games.length) return null;
     const week = Date.now() / 1000 - 7 * 86400, now = app.games.filter((g) => g.endTime >= week), before = app.games.filter((g) => g.endTime < week && g.endTime >= week - 7 * 86400);
-    const count = (list: typeof now) => `${list.filter((g) => g.result === 'win').length} V · ${list.filter((g) => g.result === 'draw').length} N · ${list.filter((g) => g.result === 'loss').length} D`;
+    const count = (list: typeof now) => `${list.filter((g) => g.result === 'win').length} V, ${list.filter((g) => g.result === 'draw').length} N, ${list.filter((g) => g.result === 'loss').length} D`;
     const trend = compareRecent(app.games, app.analyzed, 30);
     return { now: count(now), before: count(before), games: now.length, trend, advice: coach(app.games, app.analyzed) };
   }, [app?.games, app?.analyzed]);
@@ -56,7 +56,7 @@ function Summary() {
   const line = (label: string, a: unknown, b: unknown, unit = '') => <tr key={label}><td className="text-zinc-400">{label}</td><td className="text-right font-semibold">{String(a)}{unit}</td><td className="text-right text-zinc-500">{String(b)}{unit}</td></tr>;
   return (
     <div className="space-y-3 overflow-y-auto p-3 text-sm">
-      <section><h3 className="font-semibold">Cette semaine</h3><p>{data.games} parties · {data.now}</p><p className="text-zinc-500">Semaine d’avant : {data.before}</p></section>
+      <section><h3 className="font-semibold">Cette semaine</h3><p>{data.games} parties : {data.now}</p><p className="text-zinc-500">Semaine d’avant : {data.before}</p></section>
       <section><h3 className="font-semibold">30 dernières contre 30 précédentes</h3>
         <table className="w-full tabular-nums"><tbody>
           {line('Victoires', data.trend.recentes.taux_victoire, data.trend.precedentes.taux_victoire, ' %')}
