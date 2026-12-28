@@ -92,12 +92,12 @@ b, strong { font-weight: 680; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } }
 .pop { animation: pop .25s ease both; }
 @keyframes pop { from { transform: scale(.85); } }
-.slide { animation: slide .22s cubic-bezier(.3, .1, .2, 1) both; }
+.slide { animation: slide var(--speed, .22s) cubic-bezier(.3, .1, .2, 1) both; }
 @keyframes slide { from { transform: translate(var(--dx), var(--dy)); } }
 /* pieces leaving the board (a capture) and arriving (a promotion) */
-.fade-out { animation: fade-out .22s ease-in both; }
+.fade-out { animation: fade-out var(--speed, .22s) ease-in both; }
 @keyframes fade-out { to { opacity: 0; transform: scale(.85); } }
-.fade-in { animation: fade-in .22s ease-out both; }
+.fade-in { animation: fade-in var(--speed, .22s) ease-out both; }
 @keyframes fade-in { from { opacity: 0; transform: scale(.7); } }
 .fade-out, .fade-in { transform-origin: 50px 50px; }
 .badge-in { animation: badge-in .3s cubic-bezier(.3, 1.5, .5, 1) both; transform-box: fill-box; transform-origin: center; }
@@ -110,9 +110,9 @@ b, strong { font-weight: 680; }
 /* without hardware acceleration every effect is painted by the processor */
 html.lite *, html.lite *::before, html.lite *::after { animation: none !important; transition: none !important; box-shadow: none !important; backdrop-filter: none !important; }
 /* the pieces still move on the board: one transform, cheap even without a graphics card */
-html.lite g.slide { animation: slide .22s cubic-bezier(.3, .1, .2, 1) both !important; }
-html.lite g.fade-out { animation: fade-out .22s ease-in both !important; }
-html.lite g.fade-in { animation: fade-in .22s ease-out both !important; }
+html.lite g.slide { animation: slide var(--speed, .22s) cubic-bezier(.3, .1, .2, 1) both !important; }
+html.lite g.fade-out { animation: fade-out var(--speed, .22s) ease-in both !important; }
+html.lite g.fade-in { animation: fade-in var(--speed, .22s) ease-out both !important; }
 html.lite body::before { display: none; }
 
 /* Neuille chat: floating button, side panel on wide screens, bottom sheet on phones */

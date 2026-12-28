@@ -118,7 +118,7 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
       })}
       {motion.ghosts.map((g) => {
         const [x, y] = xy(g.square);
-        return <g key={`ghost${motion.tick}-${g.square}`} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none"><g className="fade-out" style={{ animationDuration: `${look.speed}ms` }}><PieceShape type={typeOf(g.piece)} color={colorOf(g.piece)} set={look.pieces} /></g></g>;
+        return <g key={`ghost${motion.tick}-${g.square}`} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none"><g className="fade-out" style={{ '--speed': `${look.speed}ms` } as React.CSSProperties}><PieceShape type={typeOf(g.piece)} color={colorOf(g.piece)} set={look.pieces} /></g></g>;
       })}
       {pos.board.map((p, i) => {
         if (!p) return null;
@@ -126,12 +126,12 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
         let style: React.CSSProperties | undefined, cls: string | undefined, key: string | number = i;
         if (back && back.fen === fen && back.square === i) {
           cls = 'slide'; key = `back${back.n}`;
-          style = { '--dx': `${back.dx}px`, '--dy': `${back.dy}px`, animationDuration: `${Math.round(look.speed * 0.8)}ms` } as React.CSSProperties;
+          style = { '--dx': `${back.dx}px`, '--dy': `${back.dy}px`, '--speed': `${Math.round(look.speed * 0.8)}ms` } as React.CSSProperties;
         } else if (from !== undefined) {
           const [fx, fy] = xy(from);
           cls = 'slide';
-          style = { '--dx': `${(fx - x) * 100}px`, '--dy': `${(fy - y) * 100}px`, animationDuration: `${look.speed}ms` } as React.CSSProperties;
-        } else if (motion.appeared.has(i)) { cls = 'fade-in'; style = { animationDuration: `${look.speed}ms` }; }
+          style = { '--dx': `${(fx - x) * 100}px`, '--dy': `${(fy - y) * 100}px`, '--speed': `${look.speed}ms` } as React.CSSProperties;
+        } else if (motion.appeared.has(i)) { cls = 'fade-in'; style = { '--speed': `${look.speed}ms` } as React.CSSProperties; }
         if (cls && key === i) key = `${motion.tick}-${i}`;
         return (
           <g key={key} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none" opacity={drag?.from === i ? 0.3 : 1}>
