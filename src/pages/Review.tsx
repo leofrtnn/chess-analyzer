@@ -45,7 +45,7 @@ type Live = { fen: string; result?: CachedSearch; score?: Score; thinking: boole
 const MoveRow = memo(function MoveRow({ move: m, active, onGo }: { move: Analyzed['analysis']['moves'][number]; active: boolean; onGo: (ply: number) => void }) {
   const special = isError(m) || m.category === 'inaccuracy' || m.category === 'brilliant' || m.category === 'great';
   const c = shown(m);
-  return <li><button title={c.label} onClick={() => onGo(m.ply)} className={`flex w-full cursor-pointer justify-between rounded px-1.5 py-1 text-left ${active ? 'bg-violet/35' : 'hover:bg-raised'}`}><span style={{ color: special || m.tricky ? c.color : undefined }}>{frSan(m.san)}</span><b style={{ color: c.color }}>{c.icon}</b></button></li>;
+  return <li><button title={c.label} aria-current={active ? 'step' : undefined} onClick={() => onGo(m.ply)} className={`flex w-full cursor-pointer items-center justify-between gap-1 rounded-lg px-2 py-1 text-left transition ${active ? 'bg-violet/40 text-white' : 'hover:bg-white/[.06]'}`}><span className="font-medium" style={{ color: special || m.tricky ? c.color : undefined }}>{frSan(m.san)}</span><b className="text-[13px]" style={{ color: c.color, fontStretch: '112%' }}>{c.icon}</b></button></li>;
 });
 
 export function Review({ data, job, username, startPly, errorsOnly, onBack, onReanalyze, search, peek, prefetch, busy }: {
@@ -212,7 +212,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
         <div className="g-top min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn" onClick={onBack}>← Parties</button>
-        <div className="mr-auto min-w-0 text-sm max-sm:hidden">♔ <b>{names.w}</b> (Blancs) contre ♚ <b>{names.b}</b> (Noirs) <span className="text-zinc-500">· {date(game.endTime)} · {game.opening}</span></div>
+        <div className="mr-auto min-w-0 max-sm:hidden"><b className="font-display text-lg">{names.w} contre {names.b}</b><span className="block truncate text-xs text-zinc-400">{date(game.endTime)}, {game.opening}</span></div>
         <Select label="Profondeur" value={depth} onChange={setDepth} options={Object.keys(DEPTHS).map((k): [DepthKey, string] => [k as DepthKey, DEPTH_FR[k as DepthKey]])} />
         <button className="btn" disabled={busy} onClick={() => onReanalyze(depth)}>Ré-analyser</button>
         <button className="btn" onClick={() => ask()}>Demander à Neuille</button>
@@ -220,13 +220,13 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
       {running ? (
         <div className="card !p-3 text-sm" role="status">
           <div className="mb-1.5 flex flex-wrap justify-between gap-x-3">
-            <b>{job.phase === 'quick' ? 'Analyse rapide en cours' : 'Analyse rapide terminée · analyse approfondie en cours'}</b>
-            <span className="tabular-nums text-zinc-400">{Math.round((100 * job.done) / job.total)} % · {job.done}/{job.total} positions · profondeur {job.depth}</span>
+            <b>{job.phase === 'quick' ? 'Analyse rapide en cours' : 'Analyse rapide terminée, analyse approfondie en cours'}</b>
+            <span className="tabular-nums text-zinc-400">{Math.round((100 * job.done) / job.total)} %, {job.done} positions sur {job.total}, profondeur {job.depth}</span>
           </div>
           <Progress value={job.done / job.total} />
         </div>
       ) : (
-        <p className="text-xs text-zinc-500">{analysis.stage === 'quick' || analysis.stage === 'partial' ? 'Analyse provisoire (première passe). Relance l’analyse pour la terminer.' : `Analyse complète · ${moves.length} coups · profondeur ${DEPTHS[analysis.depth].depth}.`}</p>
+        <p className="text-xs text-zinc-500">{analysis.stage === 'quick' || analysis.stage === 'partial' ? 'Analyse provisoire (première passe). Relance l’analyse pour la terminer.' : `Analyse complète : ${moves.length} coups, profondeur ${DEPTHS[analysis.depth].depth}.`}</p>
       )}
         </div>
         <div id="board" className={`g-board min-w-0 ${full ? 'full' : ''}`}>
@@ -236,22 +236,22 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
             <div className="min-w-0 flex-1"><Board fen={fen} flipped={flipped} arrows={drawn ? [...arrows, ...drawn.arrows.map((uci) => ({ uci, color: '#22d3ee' }))] : arrows} last={line ? step : move} badge={!line && move ? shown(move) : undefined} marks={[...(!line && info && why ? info.marks : []), ...toSquares(drawn?.squares ?? []).map((square) => ({ square, color: '#22d3ee' }))]} onMove={explore} annotate /></div>
           </div>
                     <div className="mt-1">{bar(flipped ? 'b' : 'w')}</div>
-          <div className="mt-2 grid grid-cols-7 gap-1">
-            <button className="btn !px-0" aria-label="Début" onClick={() => go(0)}>⏮</button>
-            <button className="btn !px-0" aria-label="Coup précédent" onClick={() => (line ? stepLine(-1) : go(ply - 1))}>◀</button>
-            <button className="btn !px-0" onClick={() => { if (!playing && ply >= moves.length) go(0); else setLine(null); setPlaying(!playing); }}>{playing ? 'Pause' : 'Lire'}</button>
-            <button className="btn !px-0" aria-label="Coup suivant" onClick={() => (line ? stepLine(1) : go(ply + 1))}>▶</button>
-            <button className="btn !px-0" aria-label="Fin" onClick={() => go(moves.length)}>⏭</button>
-            <button className="btn !px-0" aria-label="Retourner l’échiquier" onClick={() => setFlipped(!flipped)}>⇅</button>
-            <button className="btn !px-0" aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} aria-pressed={full} onClick={toggleFull}>{full ? '✕' : '⛶'}</button>
+          <div className="toolbar mt-2" role="toolbar" aria-label="Lecture de la partie">
+            <button className="tool" aria-label="Début" onClick={() => go(0)}>⏮</button>
+            <button className="tool" aria-label="Coup précédent" onClick={() => (line ? stepLine(-1) : go(ply - 1))}>◀</button>
+            <button className="tool tool-main" onClick={() => { if (!playing && ply >= moves.length) go(0); else setLine(null); setPlaying(!playing); }}>{playing ? 'Pause' : 'Lire'}</button>
+            <button className="tool" aria-label="Coup suivant" onClick={() => (line ? stepLine(1) : go(ply + 1))}>▶</button>
+            <button className="tool" aria-label="Fin" onClick={() => go(moves.length)}>⏭</button>
+            <button className="tool" aria-label="Retourner l’échiquier" onClick={() => setFlipped(!flipped)}>⇅</button>
+            <button className="tool" aria-label={full ? 'Quitter le plein écran' : 'Plein écran'} aria-pressed={full} onClick={toggleFull}>{full ? '✕' : '⛶'}</button>
           </div>
-          <p className="mt-1 text-center text-xs text-zinc-400">{score ? `${formatScore(score)} · ${leader(score)}` : 'Stockfish réfléchit…'}</p>
-          <div className="mt-1 grid grid-cols-3 gap-1">
+          <p className="mt-1.5 text-center text-[13px] text-zinc-400"><b className="t-num text-base text-zinc-100">{score ? formatScore(score) : '…'}</b> {score ? leader(score) : 'Stockfish réfléchit…'}</p>
+          <div className="mt-1.5 grid grid-cols-3 gap-1.5">
             {([['Erreur', errors, '#f9703e'], ['Meilleur', bests, '#22c55e'], ['Moment', moments, '#a78bfa']] as const).map(([label, list, color]) => (
-              <div key={label} className="flex items-center justify-between rounded-xl border border-edge">
-                <button className="cursor-pointer px-2 py-1.5 disabled:opacity-30" aria-label={`${label} précédent`} disabled={!list.length} onClick={() => jump(list, -1)}>‹</button>
-                <span className="text-xs font-semibold" style={{ color }}>{label} ({list.length})</span>
-                <button className="cursor-pointer px-2 py-1.5 disabled:opacity-30" aria-label={`${label} suivant`} disabled={!list.length} onClick={() => jump(list)}>›</button>
+              <div key={label} className="flex items-center justify-between rounded-xl bg-white/[.04] ring-1 ring-white/[.06]">
+                <button className="cursor-pointer rounded-l-xl px-2.5 py-1.5 hover:bg-white/10 disabled:opacity-30" aria-label={`${label} précédent`} disabled={!list.length} onClick={() => jump(list, -1)}>‹</button>
+                <span className="text-xs font-semibold" style={{ color }}>{label} <span className="t-num">{list.length}</span></span>
+                <button className="cursor-pointer rounded-r-xl px-2.5 py-1.5 hover:bg-white/10 disabled:opacity-30" aria-label={`${label} suivant`} disabled={!list.length} onClick={() => jump(list)}>›</button>
               </div>
             ))}
           </div>
@@ -267,9 +267,9 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
                 <button className="btn btn-primary !py-1 !text-xs" onClick={() => setLine(null)}>Revenir à la partie</button>
               </div>
               <p className="text-xs text-zinc-300">
-                {here?.error ?? (here?.result && here.score ? <>Meilleur coup : <b>{frSan(lineToSan(fen, [here.result.best], 1)[0] ?? '—')}</b> · {numbered(fen, lineToSan(fen, here.result.lines[0]?.pv ?? [], 6).map(frSan))} (prof. {here.result.depth}{here.thinking ? ', j’approfondis…' : ''})</> : here?.score ? leader(here.score) : 'Stockfish réfléchit…')}
+                {here?.error ?? (here?.result && here.score ? <>Meilleur coup : <b>{frSan(lineToSan(fen, [here.result.best], 1)[0] ?? '—')}</b>, puis {numbered(fen, lineToSan(fen, here.result.lines[0]?.pv ?? [], 6).map(frSan))} (prof. {here.result.depth}{here.thinking ? ', j’approfondis…' : ''})</> : here?.score ? leader(here.score) : 'Stockfish réfléchit…')}
               </p>
-              {here?.score && move && <p className="text-xs text-zinc-500">Position de la partie : {formatScore(move.after)} · ta variante : {formatScore(here.score)}</p>}
+              {here?.score && move && <p className="text-xs text-zinc-500">Position de la partie : {formatScore(move.after)}, ta variante : {formatScore(here.score)}</p>}
             </div>
           )}
           <div className="mt-2 flex flex-wrap items-center gap-2">
@@ -282,7 +282,9 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
             <div className="mt-2 flex flex-wrap gap-2">
               <a className="btn !py-1 !text-xs" href="#/@settings">Thèmes, pièces et couleurs ›</a>
               <code className="w-full break-all text-xs text-zinc-500">{fen}</code>
-              <p className="w-full text-xs text-zinc-500 max-sm:hidden">Clavier : ← → coups · E erreur · B meilleur coup · M moment (avec Maj : précédent) · F retourner · Échap revenir à la partie · Ctrl+Z annuler.</p>
+              <dl className="keys w-full text-xs text-zinc-400 max-sm:hidden" aria-label="Raccourcis clavier">
+                {([['← →', 'coups'], ['E', 'erreur'], ['B', 'meilleur coup'], ['M', 'moment (avec Maj : précédent)'], ['F', 'retourner'], ['Échap', 'revenir à la partie'], ['Ctrl Z', 'annuler']] as const).map(([k, v]) => <div key={k}><dt><kbd>{k}</kbd></dt><dd>{v}</dd></div>)}
+              </dl>
             </div>
           )}
         </div>
@@ -295,7 +297,7 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
 
         <div className={`g-moves min-w-0 ${only('moves')}`}>
           <div className="card !p-3">
-            <h2 className="mb-2 font-semibold">Coups {moves.length < total && <span className="text-xs font-normal text-zinc-500">({moves.length}/{total})</span>}</h2>
+            <h2 className="mb-2 text-lg">Coups {moves.length < total && <span className="text-xs font-normal text-zinc-500">({moves.length}/{total})</span>}</h2>
             <button className="btn btn-primary mb-2 w-full" disabled={!errors.length} onClick={() => { const t = following(errors); if (t) goReview(t.ply); }}>{errors.length ? `Revoir mes erreurs (${errors.length})` : 'Aucune erreur à revoir'}</button>
             <ol className="grid max-h-[26rem] lg:max-h-48 min-[1680px]:max-h-[calc(100dvh-14rem)] grid-cols-[2rem_1fr_1fr] gap-x-1 overflow-y-auto text-sm">
               {moves.map((m, i) => [
@@ -335,18 +337,18 @@ export function Review({ data, job, username, startPly, errorsOnly, onBack, onRe
                 </div>
               )}
               <div className="card !p-3 text-sm">
-                <b>{describeMove(move)}</b> <span className="text-zinc-400">· {Math.ceil(move.ply / 2)}{move.color === 'w' ? '.' : '…'} {frSan(move.san)} · {move.color === 'w' ? 'Blancs' : 'Noirs'}</span>
+                <b>{describeMove(move)}</b> <span className="text-zinc-400">({Math.ceil(move.ply / 2)}{move.color === 'w' ? '.' : '…'} {frSan(move.san)}, {move.color === 'w' ? 'Blancs' : 'Noirs'})</span>
                 <p className="text-zinc-300">{move.bestUci === move.uci ? 'C’est le coup recommandé par le moteur.' : <>Coup recommandé : <b className="text-mint">{frSan(move.bestSan)}</b>. Écart avec le coup joué : {move.cpLoss} centipions, {Math.max(0, move.color === 'w' ? move.winBefore - move.winAfter : move.winAfter - move.winBefore).toFixed(0)} points de chances de gain.</>}</p>
               </div>
               <div className="card grid grid-cols-3 gap-2 text-center text-sm">
-                <div><div className="text-xs text-zinc-500">Avant → après<Info text="Avantage en pions, vu des Blancs. Positif : les Blancs sont mieux. M3 : mat en 3." /></div><b>{formatScore(move.before)} → {formatScore(move.after)}</b></div>
-                <div><div className="text-xs text-zinc-500">Écart<Info text="En centipions : 100 équivaut à la valeur d’un pion." /></div><b>{move.cpLoss} cp</b></div>
-                <div><div className="text-xs text-zinc-500">Temps</div><b>{move.spent !== undefined ? `${move.spent} s` : '—'}</b></div>
+                <div><div className="text-xs text-zinc-400">Avant → après<Info text="Avantage en pions, vu des Blancs. Positif : les Blancs sont mieux. M3 : mat en 3." /></div><b className="t-num text-lg">{formatScore(move.before)} → {formatScore(move.after)}</b></div>
+                <div><div className="text-xs text-zinc-400">Écart<Info text="En centipions : 100 équivaut à la valeur d’un pion." /></div><b className="t-num text-lg">{move.cpLoss} cp</b></div>
+                <div><div className="text-xs text-zinc-400">Temps</div><b className="t-num text-lg">{move.spent !== undefined ? `${move.spent} s` : '—'}</b></div>
               </div>
               {([['Meilleur coup', move.pv, '#22c55e'], ['Deuxième choix', move.altPv, '#60a5fa']] as const).map(([label, sans, color]) => sans.length > 0 && (
                 <div key={label} className="card !p-3">
                   <div className="mb-2 flex items-center justify-between gap-2"><b className="text-sm" style={{ color }}>{label} : {frSan(sans[0])}</b><CopyButton label="Copier la variante" text={`[SetUp "1"]\n[FEN "${move.fenBefore}"]\n\n${numbered(move.fenBefore, sans)}`} /></div>
-                  <div className="flex flex-wrap gap-1">{sans.map((s, i) => <button key={i} className={`cursor-pointer rounded px-1.5 py-0.5 text-xs ${line && !line.free && line.sans === sans && line.step === i ? 'bg-violet text-white' : 'bg-raised'}`} onClick={() => { setPlaying(false); setLine({ base: move.fenBefore, sans, step: i }); }}>{frSan(s)}</button>)}</div>
+                  <div className="flex flex-wrap gap-1">{sans.map((s, i) => <button key={i} className={`cursor-pointer rounded-md px-1.5 py-0.5 text-xs font-medium ${line && !line.free && line.sans === sans && line.step === i ? 'bg-violet text-white' : 'bg-white/[.07] hover:bg-white/[.12]'}`} onClick={() => { setPlaying(false); setLine({ base: move.fenBefore, sans, step: i }); }}>{frSan(s)}</button>)}</div>
                 </div>
               ))}
                           </>

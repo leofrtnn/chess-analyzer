@@ -6,7 +6,7 @@ import type { Game } from '../api/chesscom';
 import { GameSummary } from '../components/GameSummary';
 import { Insights, SelectionReport } from '../components/Insights';
 import { Avatar, publicProfile } from '../components/Players';
-import { CADENCE_FR, Card, Empty, Loading, RESULT_FR, Progress, Select } from '../components/ui';
+import { CADENCE_FR, Card, Empty, Loading, PageHead, RESULT_COLOR, RESULT_FR, Progress, Select } from '../components/ui';
 import type { Focus } from '../explore';
 import { LOCAL_OWNER } from '../library/import';
 import { headersOf } from '../library/pgnfile';
@@ -15,8 +15,8 @@ import type { Status } from '../storage/db';
 
 type Shown = Status | 'queued';
 const STATUS_FR: Record<Shown, string> = { pending: 'Non analysée', queued: 'En attente', running: 'Analyse en cours', quick: 'Analyse rapide terminée', done: 'Analyse approfondie terminée', error: 'Erreur d’analyse' };
-const STATUS_COLOR: Record<Shown, string> = { pending: '#8b87a3', queued: '#69acfc', running: '#c084fc', quick: '#fbbf24', done: '#34d399', error: '#f43f5e' };
-const RESULT_COLOR = { win: '#34d399', loss: '#fb7185', draw: '#8b87a3' };
+const STATUS_COLOR: Record<Shown, string> = { pending: '#8b87a3', queued: '#6fb2ff', running: '#c084fc', quick: '#fbbf24', done: '#34d399', error: '#f43f5e' };
+const RESULT_LETTER = { win: 'V', loss: 'D', draw: 'N' };
 
 const PAGE = 30;
 type Sort = 'date' | 'old' | 'rating' | 'accuracy' | 'blunders' | 'result';
@@ -52,6 +52,26 @@ function PlayerLine({ game, side, owner }: { game: Game; side: 'w' | 'b'; owner:
       <span className={`min-w-0 truncate ${you ? 'font-bold' : ''}`}>{name}</span>
       <span className="text-zinc-500">{rating || '?'}</span>
       {you && <span className="rounded bg-violet/30 px-1 text-xs">Toi</span>}
+    </div>
+  );
+}
+
+/** Your own games: the opponent comes first, with their picture once the card is on screen. */
+function Opponent({ game }: { game: Game }) {
+  const [picture, setPicture] = useState<string | undefined>(undefined);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    let live = true;
+    if (!box.current) return;
+    const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) { seen.disconnect(); void publicProfile(game.opponent).then((p) => live && setPicture(p?.avatar)); } });
+    seen.observe(box.current);
+    return () => { live = false; seen.disconnect(); };
+  }, [game.opponent]);
+  return (
+    <div ref={box} className="flex min-w-0 items-center gap-2">
+      <Avatar key={game.opponent} src={picture} name={game.opponent} size={24} />
+      <b className="min-w-0 truncate text-[15px]">{game.opponent}</b>
+      <span className="t-num text-sm text-zinc-400">{game.opponentRating || '?'}</span>
     </div>
   );
 }
@@ -126,33 +146,27 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
   const analysed = games.length - tally.pending - tally.running - tally.error;
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-2">
-        <h1 className="text-2xl font-bold">{owner === LOCAL_OWNER ? 'Parties importées' : 'Mes parties'} <span className="text-base font-normal text-zinc-500">({list.length})</span></h1>
-        <div className="flex flex-wrap gap-2">
-          {owner !== LOCAL_OWNER && <a className="btn !text-xs" href={`#/${encodeURIComponent(LOCAL_OWNER)}/games`}>Liens et PGN d’autres joueurs</a>}
-          <a className="btn btn-primary" href="#/@import">+ Ajouter une partie</a>
-        </div>
-      </div>
-      {focus && <div className="flex flex-wrap items-center gap-2 rounded-xl border border-violet p-2 text-sm"><b className="mr-auto">{focus.title}</b><button className="btn !py-1 !text-xs" onClick={onClearFocus}>✕ Toutes les parties</button></div>}
+      <PageHead title={<>{owner === LOCAL_OWNER ? 'Parties importées' : 'Mes parties'} <span className="t-num text-[.6em] text-zinc-500">{list.length}</span></>}
+        actions={<>{owner !== LOCAL_OWNER && <a className="btn" href={`#/${encodeURIComponent(LOCAL_OWNER)}/games`}>Parties d’autres joueurs</a>}<a className="btn btn-primary" href="#/@import">Ajouter une partie</a></>}>
+        {analysed}/{games.length} analysées{archives.length > 0 ? `, ${loadedMonths.length}/${archives.length} mois chargés` : ''}
+      </PageHead>
+      {focus && <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-violet/15 p-2.5 text-sm ring-1 ring-violet/50"><b className="mr-auto">{focus.title}</b><button className="btn !py-1 !text-xs" onClick={onClearFocus}>✕ Toutes les parties</button></div>}
       <Insights games={games} analyzed={analyzed} onOpen={onOpen} />
-      <div className="card !p-3 text-sm">
-        <div className="mb-2 flex items-center gap-2"><div className="flex-1"><Progress value={games.length ? analysed / games.length : 0} /></div><b className="tabular-nums">{analysed}/{games.length} analysées</b></div>
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs text-zinc-400">Analyse en arrière-plan</span>
-          <a className="btn" href={`#/${encodeURIComponent(owner)}/analyze`}>Analyser toutes mes parties →</a>
-          {archives.length > 0 && <span className="text-xs text-zinc-500">{loadedMonths.length}/{archives.length} mois chargés</span>}
-        </div>
+      <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-white/[.03] p-3 ring-1 ring-white/[.06]">
+        <div className="min-w-[10rem] flex-1"><Progress value={games.length ? analysed / games.length : 0} /></div>
+        <b className="t-num text-lg">{analysed}<span className="text-zinc-500">/{games.length}</span></b>
+        <a className="btn" href={`#/${encodeURIComponent(owner)}/analyze`}>Analyser toutes mes parties</a>
       </div>
-      <div className="card !p-3">
-        <div className="mb-2 flex flex-wrap gap-2">
+      <div className="space-y-2.5">
+        <div className="flex flex-wrap gap-2">
           <input className="field min-w-0 flex-1 !text-sm" type="search" aria-label="Rechercher une partie" placeholder="Pseudo de l’adversaire" value={search} onChange={(e) => set(setSearch)(e.target.value)} />
           <Select label="Trier" value={sort} onChange={set(setSort)} options={[['date', 'Plus récentes'], ['old', 'Plus anciennes'], ['rating', 'Adversaire le plus fort'], ['accuracy', 'Meilleure précision'], ['blunders', 'Plus de gaffes'], ['result', 'Résultat']]} />
         </div>
         <div className="flex flex-wrap gap-1.5">
-          {QUICK.map(([k, l]) => <button key={k} className={`btn !rounded-full !px-3 !py-1 !text-xs ${quick === k ? 'btn-primary' : ''}`} aria-pressed={quick === k} onClick={() => set(setQuick)(k)}>{l}</button>)}
-          <button className="btn !rounded-full !px-3 !py-1 !text-xs" aria-expanded={more} onClick={() => setMore(!more)}>Plus de filtres</button>
+          {QUICK.map(([k, l]) => <button key={k} className="chip" aria-pressed={quick === k} onClick={() => set(setQuick)(k)}>{l}</button>)}
+          <button className="chip" aria-expanded={more} onClick={() => setMore(!more)}>{more ? 'Moins de filtres' : 'Plus de filtres'}</button>
         </div>
-        <div className={`mt-2 flex flex-wrap gap-2 ${more ? '' : 'hidden'}`}>
+        <div className={`flex flex-wrap gap-2 rounded-2xl bg-white/[.03] p-2.5 ring-1 ring-white/[.06] ${more ? '' : 'hidden'}`}>
           <Select label="Couleur" value={color} onChange={set(setColor)} options={[['all', 'Deux couleurs'], ['w', 'Blancs'], ['b', 'Noirs']]} />
           <Select label="Résultat" value={result} onChange={set(setResult)} options={[['all', 'Tous résultats'], ['win', 'Victoires'], ['loss', 'Défaites'], ['draw', 'Nulles']]} />
           <Select label="Cadence" value={cadence} onChange={set(setCadence)} options={[['all', 'Toutes cadences'], ['bullet', 'Bullet'], ['blitz', 'Blitz'], ['rapid', 'Rapide'], ['daily', 'Différé']]} />
@@ -169,7 +183,7 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
         <button className="btn" disabled={!unanalyzed.length || busy} onClick={() => analyzeAll(unanalyzed)}>Tout analyser ({unanalyzed.length})</button>
       </div>
       {chosen.length > 0 && (
-        <div className="card sticky top-2 z-10 flex flex-wrap items-center gap-2 !p-2 !border-violet">
+        <div className="sticky top-2 z-10 flex flex-wrap items-center gap-2 rounded-2xl bg-raised/95 p-2.5 shadow-2xl ring-1 ring-violet/60 backdrop-blur">
           <b className="mr-auto text-sm">{chosen.length} sélectionnée(s)</b>
           <button className="btn btn-primary !py-1" disabled={busy} onClick={() => { analyzeAll(chosen); setSelected(new Set()); }}>Analyser la sélection {chosen.length}</button>
           <button className="btn !py-1" disabled={chosenAnalyzed.length < 2} title="Il faut au moins deux parties analysées" onClick={() => setCompare(true)}>Comparer</button>
@@ -185,21 +199,31 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
           const provisional = !!a && isProvisional(a.a.analysis);
           const moves = Math.ceil((a?.a.analysis.total ?? a?.a.analysis.moves.length ?? 0) / 2);
           return (
-            <li key={g.id} className="card game-card !p-3" style={{ borderTopColor: RESULT_COLOR[g.result] }}>
-              <div className="mb-2 flex items-center gap-2 text-xs text-zinc-400">
-                <input type="checkbox" className="size-5 accent-violet" aria-label={`Sélectionner la partie contre ${g.opponent}`} checked={selected.has(g.id)} onChange={(e) => toggle(g.id, e.target.checked)} />
-                <b style={{ color: RESULT_COLOR[g.result] }} className="text-sm">{g.unfinished ? 'Inachevée' : g.neutral ? headers(g).Result : RESULT_FR[g.result]}</b>
-                <span className="truncate">{date(g.endTime)} · {CADENCE_FR[g.timeClass] ?? g.timeClass} {g.timeControl}{moves ? ` · ${moves} coups` : ''}</span>
-                {(g.source === 'pgn' || g.source === 'lichess') && <span className="ml-auto rounded bg-raised px-1 text-[10px]">{g.source === 'pgn' ? 'PGN' : 'Lichess'}</span>}
+            <li key={g.id} className="game-card">
+              <div className="flex gap-3">
+                <span className="t-num grid size-12 shrink-0 place-items-center rounded-2xl text-2xl" style={{ background: `${RESULT_COLOR[g.result]}1f`, color: RESULT_COLOR[g.result] }} title={g.unfinished ? 'Inachevée' : RESULT_FR[g.result]}>
+                  {g.unfinished ? '…' : g.neutral ? (headers(g).Result ?? '?') : RESULT_LETTER[g.result]}
+                </span>
+                <div className="min-w-0 flex-1">
+                  {g.neutral || owner === LOCAL_OWNER ? <div className="space-y-0.5"><PlayerLine game={g} side="w" owner={owner} /><PlayerLine game={g} side="b" owner={owner} /></div> : <Opponent game={g} />}
+                  <p className="mt-0.5 truncate text-[13px] text-zinc-400">
+                    <span className={`piece-dot ${g.color} mr-1.5 !size-4 align-[-3px] !text-[10px]`} title={g.color === 'w' ? 'Tu avais les Blancs' : 'Tu avais les Noirs'}>{g.color === 'w' ? '♔' : '♚'}</span>
+                    {date(g.endTime)}, {CADENCE_FR[g.timeClass] ?? g.timeClass} {g.timeControl}{moves ? `, ${moves} coups` : ''}
+                  </p>
+                  <p className="truncate text-[13px] text-zinc-500">{g.opening}{(g.source === 'pgn' || g.source === 'lichess') ? ` (${g.source === 'pgn' ? 'PGN' : 'Lichess'})` : ''}</p>
+                </div>
+                <div className="shrink-0 text-right">
+                  {a?.accuracy !== null && a ? (
+                    <span title={provisional ? 'Précision provisoire' : 'Précision calculée par Stockfish'}>
+                      <b className="t-num block text-[2rem] leading-none" style={{ color: grade(a.accuracy).color }}>{provisional ? '~' : ''}{a.accuracy!.toFixed(0)}</b>
+                      <span className="text-[11px] font-semibold" style={{ color: grade(a.accuracy).color }}>{grade(a.accuracy).label}</span>
+                    </span>
+                  ) : <span className="text-xs font-semibold" style={{ color: STATUS_COLOR[shown] }} title={statuses.get(g.id)?.error}>{STATUS_FR[shown]}</span>}
+                </div>
               </div>
-              <div className="space-y-1"><PlayerLine game={g} side="w" owner={owner} /><PlayerLine game={g} side="b" owner={owner} /></div>
-              <div className="mt-2 truncate text-xs text-zinc-500">{g.opening}</div>
-              <div className="mt-1 flex items-center justify-between gap-2 text-xs">
-                <span style={{ color: STATUS_COLOR[shown] }} title={statuses.get(g.id)?.error}><i className="mr-1 inline-block size-2 rounded-full" style={{ background: STATUS_COLOR[shown] }} />{STATUS_FR[shown]}</span>
-                {a?.accuracy !== null && a && <span className="rounded-full px-2 py-0.5 font-semibold" style={{ background: `${grade(a.accuracy).color}26`, color: grade(a.accuracy).color }} title={provisional ? 'Précision provisoire' : 'Précision calculée par Stockfish'}>🎯 {provisional ? '~' : ''}{a.accuracy!.toFixed(0)} % · {grade(a.accuracy).label}</span>}
-              </div>
-              {a && <div className="mt-2"><QualityBar moves={a.a.analysis.moves.filter((m) => m.color === g.color)} legend={false} /></div>}
-              <div className="mt-2 flex flex-wrap gap-1.5">
+              {a && <div className="mt-3"><QualityBar moves={a.a.analysis.moves.filter((m) => m.color === g.color)} legend={false} /></div>}
+              <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                <input type="checkbox" className="mr-1 size-5 accent-violet" aria-label={`Sélectionner la partie contre ${g.opponent}`} checked={selected.has(g.id)} onChange={(e) => toggle(g.id, e.target.checked)} />
                 {a ? (
                   <>
                     <button className="btn btn-primary !py-1 !text-xs" onClick={() => onOpen(g.id)}>Revoir</button>
@@ -208,7 +232,7 @@ export const Games = memo(function Games({ focus, onClearFocus, games: allGames,
                     {provisional && <button className="btn !py-1 !text-xs" disabled={busy} onClick={() => onAnalyze([g], depth === 'fast' ? 'standard' : depth)}>Approfondir</button>}
                   </>
                 ) : <button className="btn btn-primary !py-1 !text-xs" disabled={busy} onClick={() => onAnalyze([g], depth)}>{raw === 'error' ? 'Relancer l’analyse' : 'Analyser'}</button>}
-                <button className="btn ml-auto !py-1 !text-xs" aria-label={`Retirer la partie contre ${g.opponent}`} title="Retirer de mon historique" onClick={() => remove([g])}>✕</button>
+                <button className="ml-auto grid size-8 place-items-center rounded-lg text-zinc-500 transition hover:bg-white/10 hover:text-zinc-200" aria-label={`Retirer la partie contre ${g.opponent}`} title="Retirer de mon historique" onClick={() => remove([g])}>✕</button>
               </div>
               {a && open === g.id && <div className="mt-2"><GameSummary moves={a.a.analysis.moves} me={g.color} won={g.result === 'win'} onGo={(ply) => onOpen(g.id, ply)} /></div>}
             </li>

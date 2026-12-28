@@ -107,7 +107,7 @@ const results = games.slice(-ANALYSED).map((g) => {
         links: [...document.querySelectorAll('a[href^="#"]')].map((a) => a.getAttribute('href')) }));
       for (const l of info.links) links.add(l);
       if (view === 'mobile' && info.overflow > 2) errors.push(`horizontal overflow ${info.overflow}px`);
-      await page.screenshot({ path: `${out}/${view}-${route.replace(/[^a-z0-9]+/gi, '_').slice(0, 60)}.png` });
+      await page.screenshot({ path: `${out}/${view}-${route.replace(/[^a-z0-9]+/gi, '_').slice(0, 60)}.png`, fullPage: !!process.env.FULL });
       report.push({ view, route, ms, errors: [...errors], text: info.text.slice(0, 80) });
     }
     // every internal link found on those pages

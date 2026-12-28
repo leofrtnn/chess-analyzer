@@ -27,7 +27,7 @@ export function ProgressCharts({ games, analyzed, initial = 'accuracy' }: { game
   const span = times.length ? `${day(Math.min(...times))} → ${day(Math.max(...times))}` : 'aucune';
   const provisional = analyzed.filter((a) => isProvisional(a.analysis)).length;
   const engine = metric?.engine || key === 'advantage';
-  const source = `${used.length} parties${engine ? ` analysées${provisional ? ` (dont ${provisional} provisoires)` : ''}` : ''} · période ${span} · mis à jour le ${day(Date.now() / 1000)}.`;
+  const source = `${used.length} parties${engine ? ` analysées${provisional ? ` (dont ${provisional} provisoires)` : ''}` : ''}, période ${span}, mis à jour le ${day(Date.now() / 1000)}.`;
 
   const body = () => {
     if (metric) return <Series metric={metric} games={pool} analyzed={analyzed} size={size} />;
@@ -35,18 +35,18 @@ export function ProgressCharts({ games, analyzed, initial = 'accuracy' }: { game
       const { list, size: b } = buckets(games, analyzed, size === 'auto' ? undefined : size);
       const rate = (rows: (typeof list)[number]['rows'], c: 'w' | 'b') => record(rows.filter((r) => r.game.color === c).map((r) => r.game)).winRate;
       return <TimeChart name="Victoires Blancs et Noirs" min={0} max={100} format={(v) => `${Math.round(v)} %`} color="#e4e4e7"
-        points={list.map((x) => ({ label: x.label, value: rate(x.rows, 'w'), note: `Blancs : ${fmt(rate(x.rows, 'w'), ' %', 0)} · par ${BUCKET_FR[b]}` }))}
+        points={list.map((x) => ({ label: x.label, value: rate(x.rows, 'w'), note: `Blancs : ${fmt(rate(x.rows, 'w'), ' %', 0)}, par ${BUCKET_FR[b]}` }))}
         second={{ name: 'Noirs', color: '#a78bfa', values: list.map((x) => rate(x.rows, 'b')) }} />;
     }
-    if (key === 'cadence') return <Bars max={100} unit=" %" rows={groupBy(games, (g) => g.timeClass).map(([k, gs]) => ({ onClick: () => explore({ title: CADENCE_FR[k] ?? k, ids: gs.map((g) => g.id) }), label: `${CADENCE_FR[k] ?? k} · ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.timeClass === k).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
-    if (key === 'openings') return <Bars max={100} unit=" %" rows={openings(games, analyzed).slice(0, 8).map((o) => ({ onClick: () => explore({ title: o.name, ids: games.filter((g) => openingFamily(g.opening) === o.name).map((g) => g.id) }), label: `${o.name} · ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
+    if (key === 'cadence') return <Bars max={100} unit=" %" rows={groupBy(games, (g) => g.timeClass).map(([k, gs]) => ({ onClick: () => explore({ title: CADENCE_FR[k] ?? k, ids: gs.map((g) => g.id) }), label: `${CADENCE_FR[k] ?? k}, ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.timeClass === k).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
+    if (key === 'openings') return <Bars max={100} unit=" %" rows={openings(games, analyzed).slice(0, 8).map((o) => ({ onClick: () => explore({ title: o.name, ids: games.filter((g) => openingFamily(g.opening) === o.name).map((g) => g.id) }), label: `${o.name}, ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} />;
     if (key === 'advantage') {
       const avg = averageAdvantage(analyzed);
       return <TimeChart name="Courbe d’avantage moyenne" split baseline={0} format={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}`} points={avg.map((p) => ({ label: `${p.move}. coup`, value: p.value, note: `${p.value > 0 ? '+' : ''}${p.value.toFixed(2)} sur ${p.n} parties` }))} />;
     }
     return <Bars max={100} unit=" %" rows={BANDS.flatMap(([label, lo, hi]) => {
       const gs = games.filter((g) => g.opponentRating >= lo && g.opponentRating < hi);
-      return gs.length ? [{ onClick: () => explore({ title: `Adversaires ${label}`, ids: gs.map((g) => g.id) }), label: `Adversaires ${label} · ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.opponentRating >= lo && a.game.opponentRating < hi).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }] : [];
+      return gs.length ? [{ onClick: () => explore({ title: `Adversaires ${label}`, ids: gs.map((g) => g.id) }), label: `Adversaires ${label}, ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((a) => a.game.opponentRating >= lo && a.game.opponentRating < hi).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }] : [];
     })} />;
   };
   const how = metric?.how ?? (key === 'advantage' ? 'Avantage moyen en pions, de ton point de vue, après chaque coup (au moins 3 parties).' : '');
@@ -80,7 +80,7 @@ function Series({ metric, games, analyzed, size }: { metric: Metric; games: Game
     <>
       <TimeChart onSelect={setPicked} name={`Courbe ${metric.label}`} trend={!lower} height={260} points={points} min={metric.min} max={metric.max} format={(v) => `${+v.toFixed(1)}${metric.unit}`} />
       {picked !== null && list[picked] && <button className="btn btn-primary mt-2 !text-xs" onClick={() => explore({ title: `${metric.label} · ${list[picked].label}`, ids: list[picked].rows.map((r) => r.game.id) })}>Voir les {list[picked].rows.length} parties du {list[picked].label}</button>}
-      {best && worst && <p className="mt-2 text-xs text-zinc-400">Meilleure période : <b className="text-mint">{best.label}</b> ({+best.value!.toFixed(1)}{metric.unit}) · pire : <b className="text-rose-300">{worst.label}</b> ({+worst.value!.toFixed(1)}{metric.unit}), périodes de 3 parties ou plus.</p>}
+      {best && worst && <p className="mt-2 text-xs text-zinc-400">Meilleure période : <b className="text-mint">{best.label}</b> ({+best.value!.toFixed(1)}{metric.unit}), pire : <b className="text-rose-300">{worst.label}</b> ({+worst.value!.toFixed(1)}{metric.unit}), périodes de 3 parties ou plus.</p>}
     </>
   );
 }

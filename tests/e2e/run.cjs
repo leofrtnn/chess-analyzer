@@ -61,15 +61,30 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.locator('#board [data-square="e2"] rect').first().click();
     await page.locator('#board [data-square="e4"] rect').first().click();
     await page.waitForSelector('text=Ta variante');
+    // the piece slides to its square (animation), except when it was put down by hand
+    must(await page.locator('#board g.slide').count() === 1, `${name}: the moved piece slides`);
     const [fx, fy] = await sq('e7'), [tx, ty] = await sq('e5');
     await page.mouse.move(fx, fy); await page.mouse.down(); await page.mouse.move(fx, fy - 30, { steps: 4 }); await page.mouse.move(tx, ty, { steps: 6 }); await page.mouse.up();
     await page.waitForSelector('button:has-text("e5")');
+    must(await page.locator('#board g.slide').count() === 0, `${name}: a dropped piece does not slide again`);
+    if (name === 'desktop') {
+      // a knight's arrow is an L
+      const [gx, gy] = await sq('g1'), [hx, hy] = await sq('f3');
+      await page.mouse.move(gx, gy); await page.mouse.down({ button: 'right' }); await page.mouse.move(hx, hy, { steps: 5 }); await page.mouse.up({ button: 'right' });
+      must(await page.locator('#board [data-shape="knight"]').count() === 1, 'knight arrow drawn as an L');
+      await page.click('button:has-text("Tout effacer")');
+    }
     await page.waitForSelector('text=Meilleur coup :');
     await page.click('button:has-text("Annuler")'); await page.click('button:has-text("Refaire")');
     await shot('explore');
     await page.click('text=Revenir à la partie');
+    // stepping through the game: the pieces slide forward and back
+    await page.click('button[aria-label="Coup suivant"]');
+    must(await page.locator('#board g.slide').count() >= 1, `${name}: next move animated`);
+    await page.click('button[aria-label="Coup précédent"]');
+    must(await page.locator('#board g.slide').count() >= 1, `${name}: previous move animated too`);
     for (let i = 0; i < 9; i++) await page.keyboard.press('ArrowRight');
-    const selected = () => page.locator('ol li button.bg-violet\\/35').first().textContent().catch(() => '');
+    const selected = () => page.locator('ol li button[aria-current]').first().textContent().catch(() => '');
     // the central curve, the board and the move list stay in step, in both directions
     const curve = page.locator('svg[aria-label^="Courbe d’avantage"]');
     const boardLabel = () => page.locator('#board svg[aria-label^="Échiquier"]').first().getAttribute('aria-label');

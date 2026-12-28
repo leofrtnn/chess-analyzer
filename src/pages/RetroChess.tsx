@@ -74,7 +74,7 @@ function LessonCard({ lesson, onReplay }: { lesson: Lesson; onReplay: () => void
   const line = lesson.san.split(' ');
   return (
     <div className="rounded-2xl border border-teal-500/40 bg-teal-500/10 p-3 text-sm" data-testid="lesson-card">
-      <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-300">{lesson.kind === 'ouverture' ? `📖 Ouverture${lesson.eco ? ` · ${lesson.eco}` : ''}` : lesson.kind === 'piege' ? '🪤 Piège' : '🛠️ Technique'}</p>
+      <p className="text-xs font-semibold text-teal-300">{lesson.kind === 'ouverture' ? `📖 Ouverture${lesson.eco ? ` · ${lesson.eco}` : ''}` : lesson.kind === 'piege' ? '🪤 Piège' : '🛠️ Technique'}</p>
       <b className="block font-display text-xl">{lesson.name}</b>
       <p className="mt-1 font-mono text-xs leading-relaxed text-zinc-200">{line.map((s, i) => <span key={i} className={i % 2 ? 'text-zinc-400' : ''}>{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{frSan(s)} </span>)}</p>
       <p className="mt-2 text-zinc-200">{lesson.idea}</p>
@@ -183,7 +183,7 @@ function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
         <div className="min-w-0 space-y-3">
           <div className="overflow-hidden rounded-2xl p-3 text-white shadow-lg" style={{ background: grad(world) }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-semibold uppercase tracking-wider opacity-90">{lesson ? `📚 École · ${lesson.kind === 'ouverture' ? lesson.group : lesson.kind === 'piege' ? 'Pièges' : 'Techniques'}` : `${mode === 'daily' ? '📅 Défi du jour' : mode === 'rush' ? '⚡ Rush' : `${world.emoji} Monde ${world.n} · ${world.name}`} · défi ${puzzle.id.slice(1)}${puzzle.title ? ` · ${puzzle.title}` : ''}`}</p>
+              <p className="text-[13px] font-semibold opacity-90">{lesson ? `📚 École · ${lesson.kind === 'ouverture' ? lesson.group : lesson.kind === 'piege' ? 'Pièges' : 'Techniques'}` : `${mode === 'daily' ? '📅 Défi du jour' : mode === 'rush' ? '⚡ Rush' : `${world.emoji} Monde ${world.n} · ${world.name}`} · défi ${puzzle.id.slice(1)}${puzzle.title ? ` · ${puzzle.title}` : ''}`}</p>
               <span className={`rounded-full bg-black/30 px-2.5 py-0.5 font-mono text-sm tabular-nums ${remaining !== null && remaining < 10_000 ? 'animate-pulse text-red-300' : ''}`} data-testid="retro-clock">⏱ {remaining !== null ? time(remaining) : time(elapsed)}</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl">{lesson ? <>Rejouez : {lesson.name} <span className="text-yellow-200">({puzzle.plies} demi-coups)</span></> : <>Atteins la cible en <span className="text-yellow-200">{puzzle.plies}</span> demi-coups</>}</h1>
@@ -200,7 +200,7 @@ function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
           </div>
           <Plies total={puzzle.plies} played={moves.length} />
           <div className={`mx-auto max-w-[640px] ${state === 'wrong' || state === 'timeout' ? 'shake' : ''}`} data-testid="retro-board">
-            <Board fen={toFen(pos)} flipped={false} last={last} onMove={state === 'play' ? play : undefined}
+            <Board key={puzzle.id} fen={toFen(pos)} flipped={false} last={last} onMove={state === 'play' ? play : undefined}
               marks={[...diff.map((s) => ({ square: s, color: '#ef4444' })), ...(hm ? [{ square: hm.from, color: '#fbbf24' }] : [])]}
               arrows={hm ? [{ uci: hintMove!, color: '#fbbf24' }] : []} />
           </div>
@@ -332,8 +332,7 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
         <div className="pointer-events-none absolute -right-10 -top-10 text-[10rem] opacity-10" aria-hidden>♞</div>
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[.3em] text-gold">Le jeu</p>
-            <h1 className="font-display text-4xl sm:text-6xl">RetroChess</h1>
+            <h1 className="t-display text-[clamp(2.6rem,8vw,4.4rem)]">RetroChess</h1>
             <p className="mt-1 max-w-xl text-sm text-zinc-200">Une position. Un nombre exact de demi-coups. Rejouez la partie qui y mène, en jouant les deux camps.</p>
           </div>
           <button className="btn !py-1 !text-xs" aria-pressed={on} onClick={() => { setSound(!on); setOn(!on); onSound(); }}>{on ? '🔊 Son' : '🔇 Son'}</button>
@@ -343,10 +342,10 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
             <p className="text-xs text-zinc-300">Niveau {r.level}</p>
             <p className="font-display text-xl">{r.title}</p>
             <div className="mt-1 h-2 rounded-full bg-white/10"><div className="h-2 rounded-full bg-gradient-to-r from-gold to-amber-300" style={{ width: `${Math.round(100 * r.progress)}%` }} /></div>
-            <p className="mt-1 text-[11px] text-zinc-400">{xp} XP · encore {r.next} XP</p>
+            <p className="mt-1 text-xs text-zinc-300">{xp} XP, encore {r.next} pour le niveau suivant</p>
           </div>
-          <div className="rounded-2xl bg-black/30 p-3"><p className="text-xs text-zinc-300">Étoiles</p><p className="font-display text-3xl text-yellow-300">★ {stars}<span className="text-base text-zinc-400"> / {maxStars}</span></p></div>
-          <div className="rounded-2xl bg-black/30 p-3"><p className="text-xs text-zinc-300">Défis réussis</p><p className="font-display text-3xl">{ALL.filter((p) => progress[p.id]?.solved).length}<span className="text-base text-zinc-400"> / {ALL.length}</span></p></div>
+          <div className="rounded-2xl bg-black/30 p-3"><p className="text-xs text-zinc-300">Étoiles</p><p className="t-num text-4xl text-yellow-300">★ {stars}<span className="text-base text-zinc-400"> / {maxStars}</span></p></div>
+          <div className="rounded-2xl bg-black/30 p-3"><p className="text-xs text-zinc-300">Défis réussis</p><p className="t-num text-4xl">{ALL.filter((p) => progress[p.id]?.solved).length}<span className="text-base text-zinc-400"> / {ALL.length}</span></p></div>
         </div>
       </header>
 
@@ -354,7 +353,7 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
         <button className="group flex items-center gap-4 rounded-3xl bg-gradient-to-br from-sky-700 to-indigo-800 p-4 text-left text-white shadow-lg transition hover:-translate-y-0.5" onClick={() => onRoute('jour')} data-testid="retro-daily">
           <MiniBoard fen={daily.target} size={88} />
           <span className="min-w-0">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-sky-200">📅 Défi du jour</span>
+            <span className="block text-[13px] font-semibold text-sky-200">📅 Défi du jour</span>
             <span className="block font-display text-2xl">{dailyDone ? 'Réussi ✓' : `${daily.plies} demi-coups`}</span>
             <span className="block text-sm">{streak > 0 ? `🔥 Série de ${streak} jour${streak > 1 ? 's' : ''}` : 'Commencez une série !'}</span>
           </span>
@@ -362,7 +361,7 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
         <button className="flex items-center gap-4 rounded-3xl bg-gradient-to-br from-amber-600 to-fuchsia-700 p-4 text-left text-white shadow-lg transition hover:-translate-y-0.5" onClick={() => onRoute('rush')} data-testid="retro-rush">
           <span className="grid size-[88px] shrink-0 place-items-center rounded-2xl bg-black/25 text-5xl">⚡</span>
           <span className="min-w-0">
-            <span className="block text-xs font-semibold uppercase tracking-wider text-amber-100">Rush · 3 minutes</span>
+            <span className="block text-[13px] font-semibold text-amber-100">⚡ Rush de 3 minutes</span>
             <span className="block font-display text-2xl">Record : {rush.best}</span>
             <span className="block text-sm">Un maximum de défis avant la fin du sablier.</span>
           </span>
@@ -380,7 +379,7 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
               <button key={w.level} role="tab" aria-selected={w === world} onClick={() => setWorld(w)} data-world={w.level}
                 className={`min-w-[9.5rem] snap-start rounded-2xl p-3 text-left text-white transition ${w === world ? 'ring-2 ring-white' : 'opacity-80 hover:opacity-100'}`} style={{ background: grad(w) }}>
                 <span className="block text-2xl">{w.emoji}</span>
-                <span className="block text-[11px] uppercase tracking-wider opacity-80">Monde {w.n} · {w.label}</span>
+                <span className="block text-xs opacity-85">Monde {w.n}, {w.label.toLowerCase()}</span>
                 <span className="block text-sm font-bold leading-tight">{w.name}</span>
                 <span className="mt-1 block text-xs">★ {s} / {3 * l.length}</span>
               </button>
@@ -388,7 +387,7 @@ function Hub({ progress, onRoute, onSound }: { progress: Record<string, Result>;
           })}
         </div>
         <div className="mt-3 rounded-3xl p-4 text-white" style={{ background: `linear-gradient(180deg, ${world.from}66, transparent)` }}>
-          <p className="mb-3 text-sm">{world.emoji} <b>{world.name}</b> — {world.ruleText}</p>
+          <p className="mb-3 text-sm">{world.emoji} <b>{world.name}</b> : {world.ruleText}</p>
           {!list.length ? <p className="text-sm text-zinc-400">Les défis de ce monde arrivent bientôt.</p> : (
             <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4" aria-label="Défis">
               {list.map((p, k) => { const res = progress[p.id]; return (

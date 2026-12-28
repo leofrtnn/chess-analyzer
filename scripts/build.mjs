@@ -35,7 +35,7 @@ async function build() {
   await writeFile('dist/index.html', page);
   // offline copy: the page, its stamped entry files, the chunks, the images; Stockfish is cached when first used
   const list = async (dir) => (await readdir(`dist/${dir}`)).map((f) => `${dir}/${f}`);
-  const files = ['./', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png',
+  const files = ['./', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'fonts/archivo.woff',
     ...['app.js', 'app.css'].map((n) => page.match(new RegExp(`"(${n.replace('.', '\\.')}\\?v=[0-9a-f]+)"`))[1]),
     ...(await list('chunks')), ...(await list('brand'))];
   const version = createHash('sha256').update(files.join()).digest('hex').slice(0, 10);

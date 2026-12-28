@@ -32,7 +32,7 @@ function Player({ name, color, rating, you, lookup, right }: { name: string; col
       <span className={`rounded-2xl p-1 ${color === 'w' ? 'bg-zinc-100' : 'bg-black ring-1 ring-zinc-600'}`}><Avatar key={name} src={avatar} name={name} size={56} /></span>
       <span className="min-w-0 max-w-full">
         <b className="block truncate font-display text-lg leading-tight">{name}</b>
-        <span className="block text-xs text-zinc-400">{NAME[color]}{rating ? ` · ${rating}` : ''}{you ? ' · toi' : ''}</span>
+        <span className="block text-xs text-zinc-400">{NAME[color]}{rating ? `, ${rating}` : ''}{you ? ', toi' : ''}</span>
       </span>
     </div>
   );
@@ -44,7 +44,7 @@ function Gauge({ value, color }: { value: number | null; color: C }) {
     <figure className="flex flex-col items-center">
       <svg viewBox="0 0 100 100" className="size-24 sm:size-28" role="img" aria-label={`Précision des ${NAME[color]} : ${value === null ? 'inconnue' : value.toFixed(1) + ' %'}`}>
         <circle cx="50" cy="50" r={r} fill="none" stroke="var(--color-edge)" strokeWidth="9" />
-        <circle cx="50" cy="50" r={r} fill="none" stroke={color === 'w' ? '#f4f4f5' : '#9554fb'} strokeWidth="9" strokeDasharray={`${(v / 100) * len} ${len}`} transform="rotate(-90 50 50)" />
+        <circle cx="50" cy="50" r={r} fill="none" stroke={color === 'w' ? '#f4f4f5' : '#8e63ff'} strokeWidth="9" strokeDasharray={`${(v / 100) * len} ${len}`} transform="rotate(-90 50 50)" />
         <text x="50" y="56" textAnchor="middle" fontSize="21" fontWeight="800" fill="currentColor">{value === null ? '—' : value.toFixed(1)}</text>
       </svg>
       <figcaption className="text-center text-xs text-zinc-400"><b className="block text-sm" style={{ color: grade(value).color }}>{grade(value).label}</b>Précision {NAME[color]}</figcaption>
@@ -113,7 +113,7 @@ export const GameReport = memo(function GameReport({ game, moves, names, moments
           <b className="font-display text-3xl tabular-nums sm:text-5xl">{score}</b>
           <Player name={names.b} color="b" rating={rating('b')} you={game.color === 'b'} lookup={lookup('b')} right />
         </div>
-        <p className="text-center text-sm text-zinc-300">{[when, CADENCE_FR[game.timeClass] ?? game.timeClass, timeControl(game.timeControl), `${Math.ceil(moves.length / 2)} coups`].filter(Boolean).join(' · ')}</p>
+        <p className="text-center text-sm text-zinc-300">{[when, CADENCE_FR[game.timeClass] ?? game.timeClass, timeControl(game.timeControl), `${Math.ceil(moves.length / 2)} coups`].filter(Boolean).join(', ')}</p>
         <p className="text-center font-display text-base">{game.opening}</p>
         {game.source !== 'pgn' && <p className="text-center text-xs text-zinc-500">Classements donnés par le site après la partie.</p>}
         <nav aria-label="Dans ce bilan" className="flex flex-wrap justify-center gap-2">

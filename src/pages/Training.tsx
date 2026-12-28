@@ -5,7 +5,7 @@ import { fromUci, lineToSan, makeMove, parseFen, toFen, toUci, type Move } from 
 import { Board } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
 import { TimeChart } from '../components/TimeChart';
-import { Card, Empty, Progress, Select, Stat } from '../components/ui';
+import { Card, Empty, PageHead, Progress, Select, Stat } from '../components/ui';
 import { fmt, type Analyzed } from '../stats/stats';
 import { THEME_FR, exercises, next, readHistory, trainingStats, writeHistory, type Attempt, type Exercise } from '../stats/training';
 import { date } from './Games';
@@ -27,7 +27,7 @@ export function Training({ username, analyzed, onOpen }: { username: string; ana
 
   return (
     <div className="space-y-4">
-      <h1 className="text-xl font-black">Entraînement</h1>
+      <PageHead title="Entraînement">Les positions de vos parties où un meilleur coup existait. À vous de le trouver.</PageHead>
       <div id="exercise" className="flex flex-wrap items-center gap-2">
         <Select label="Thème" value={kind} onChange={choose} options={[['all', `Tous les thèmes (${all.length})`], ...kinds.map((k): [string, string] => [k, `${THEME_FR[k]} (${all.filter((e) => e.kind === k).length})`])]} />
         <label className="text-sm text-zinc-300"><input type="checkbox" className="accent-violet" checked={revision} onChange={(e) => { setRevision(e.target.checked); setCurrentId(''); }} /> Réviser les exercices déjà faits</label>
@@ -49,7 +49,8 @@ export function Training({ username, analyzed, onOpen }: { username: string; ana
           <Stat label="Progression" value={s.recent === null ? '—' : `${s.recent >= s.before! ? '+' : ''}${(s.recent - s.before!).toFixed(0)} pt`} hint={s.recent === null ? 'à partir de 20 essais' : '10 derniers vs 10 précédents'} />
         </div>
         {s.byKind.length > 0 && <>
-          <p className="mt-3 text-sm"><b className="text-mint">Maîtrisés :</b> {s.mastered.map((k) => THEME_FR[k]).join(', ') || 'aucun pour l’instant (5 essais, 80 %)'} · <b className="text-rose-300">À retravailler :</b> {s.weak.map((k) => THEME_FR[k]).join(', ') || 'aucun'}</p>
+          <p className="mt-3 text-sm"><b className="text-mint">Maîtrisés :</b> {s.mastered.map((k) => THEME_FR[k]).join(', ') || 'aucun pour l’instant (5 essais, 80 %)'}</p>
+          <p className="mt-1 text-sm"><b style={{ color: '#ff6b81' }}>À retravailler :</b> {s.weak.map((k) => THEME_FR[k]).join(', ') || 'aucun'}</p>
           <ul className="mt-2 space-y-2">{s.byKind.map((k) => <li key={k.kind}><button className="w-full cursor-pointer rounded-lg p-1 text-left text-sm hover:bg-raised" onClick={() => choose(k.kind)}><span className="flex justify-between"><span>{THEME_FR[k.kind]} ›</span><span className="text-zinc-400">{k.rate.toFixed(0)} % sur {k.n}</span></span><Progress value={k.rate / 100} /></button></li>)}</ul>
         </>}
         {history.length >= 5 && <div className="mt-3"><TimeChart name="Réussite aux exercices" height={180} min={0} max={100} format={(v) => `${Math.round(v)} %`} points={history.map((h, i) => { const l = history.slice(Math.max(0, i - 9), i + 1); return { label: new Date(h.at).toLocaleDateString('fr-FR', { day: '2-digit', month: 'short' }), value: (100 * l.filter((x) => x.ok && !x.hint).length) / l.length }; })} /></div>}
@@ -89,14 +90,14 @@ function Puzzle({ exercise, onRestart, onStart, onAttempt, onNext, onOpen }: { e
   return (
     <div className="board-grid">
       <div className="g-board min-w-0">
-        <Board annotate fen={fen} flipped={exercise.flipped} last={last} onMove={done ? undefined : play}
+        <Board key={exercise.id} annotate fen={fen} flipped={exercise.flipped} last={last} onMove={done ? undefined : play}
           marks={hint > 0 && !done ? [{ square: best.from, color: '#fbbf24' }] : []} arrows={state === 'shown' || hint > 1 && !done ? [{ uci: move.bestUci, color: '#22c55e' }] : []} />
       </div>
       <div className="g-top min-w-0 space-y-3">
         <ChessCoach mood={state === 'solved' ? 'proud' : state === 'wrong' ? 'sad' : state === 'shown' ? 'teacher' : 'focused'}
           title={state === 'solved' ? 'Trouvé !' : state === 'wrong' ? 'Pas celui-là' : state === 'shown' ? 'La solution' : `${parseFen(move.fenBefore).turn === 'w' ? 'Les Blancs' : 'Les Noirs'} jouent`}
           text={done ? `Le meilleur coup était ${frSan(move.bestSan)}. ${mineInGame ? `Dans la partie tu avais joué ${frSan(move.san)}. ${info.headline}` : `Dans la partie, ${frSan(move.san)} avait été joué.`}`
-            : state === 'wrong' ? 'Réessaie, ou demande un indice.' : `${mineInGame ? 'Tiré d’une de tes erreurs' : 'Découverte'} · contre ${exercise.opponent}, le ${date(exercise.date)}. Trouve le meilleur coup.`} />
+            : state === 'wrong' ? 'Réessaie, ou demande un indice.' : `${mineInGame ? 'Tiré d’une de tes erreurs' : 'Une découverte'}, contre ${exercise.opponent}, le ${date(exercise.date)}. Trouve le meilleur coup.`} />
         {done && <div className="card !p-3 text-sm"><p><b>Suite du moteur :</b> {move.pv.map(frSan).join(' ')}</p><p className="mt-1 text-zinc-400">{info.strategic[0]}</p></div>}
         <div className="flex flex-wrap gap-2">
           {!done && <button className="btn" disabled={hint >= 2} onClick={() => { onStart(); setHint(hint + 1); }}>{hint ? 'Autre indice' : 'Indice'}</button>}

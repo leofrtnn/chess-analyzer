@@ -13,7 +13,7 @@ import { Bars, Donut, Heatmap, Radar } from '../components/charts';
 import { TimeChart } from '../components/TimeChart';
 import { isProvisional, DEPTHS } from '../analysis/analyze';
 import { Mascot } from '../components/Mascot';
-import { CADENCE_FR, CAT, Card, Empty, Info, PHASE_FR, Progress, Select, Stat, Tabs } from '../components/ui';
+import { CADENCE_FR, Card, CAT, Empty, Info, PageHead, PHASE_FR, Progress, Select, Stat, Tabs } from '../components/ui';
 import { coach, type Insight } from '../stats/coach';
 import { GOAL_LABEL, MIN_GAMES, createGoal, goalProgress, type Goal, type GoalKind } from '../stats/goals';
 import { PHASES, accuracy, aggregate, fmt, groupBy, mean, openings, playerMoves, rate, record, summarize, within, type Analyzed } from '../stats/stats';
@@ -48,8 +48,8 @@ function DataStatus({ games, analyzed }: { games: Game[]; analyzed: Analyzed[] }
   return (
     <Card title="Toutes mes parties" note={`${latest ? `Dernière analyse le ${new Date(latest).toLocaleString('fr-FR')}. ` : ''}Seules les parties analysées comptent pour la précision et les erreurs. Profondeurs : ${[...new Set(analyzed.map((a) => DEPTHS[a.analysis.depth].depth))].join(', ') || '—'}.`}>
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-        <Stat onClick={of('Parties importées', games)} label="Importées" value={games.length} hint={cadences.map(([k, l]) => `${CADENCE_FR[k] ?? k} ${l.length}`).join(' · ')} />
-        <Stat onClick={of('Parties analysées', analyzed.map((a) => a.game))} label="Analysées" value={analyzed.length} hint={provisional ? `dont ${provisional} provisoires` : 'toutes complètes'} color="#34d399" />
+        <Stat onClick={of('Parties importées', games)} label="Importées" value={games.length} hint={cadences.map(([k, l]) => `${CADENCE_FR[k] ?? k} ${l.length}`).join(', ')} />
+        <Stat onClick={of('Parties analysées', analyzed.map((a) => a.game))} label="Analysées" value={analyzed.length} hint={provisional ? `dont ${provisional} provisoires` : 'toutes complètes'} color="#4fdc9c" />
         <Stat label="Restant à analyser" value={games.length - analyzed.length} />
         <Stat label="Précision moyenne" value={fmt(accMean(analyzed), ' %')} hint={`sur ${analyzed.length} parties`} color="#a78bfa" />
         <Stat onClick={moments('Gaffes', 'blunder')} label="Gaffes" value={all.counts.blunder} color="#f43f5e" hint={`sur ${analyzed.length} parties`} />
@@ -82,7 +82,7 @@ function Goals({ username, games, analyzed }: { username: string; games: Game[];
             <div key={g.id}>
               <div className="mb-1 flex justify-between gap-2 text-sm"><b>{GOAL_LABEL[g.kind]}{g.opening ? ` : ${g.opening}` : ''}</b><button className="cursor-pointer text-xs text-zinc-500" onClick={() => save(goals.filter((x) => x.id !== g.id))}>Retirer</button></div>
               <Progress value={p.progress ?? 0} color={p.progress === 1 ? '#22c55e' : undefined} />
-              <p className="mt-1 text-xs text-zinc-400">Départ {g.baseline.toFixed(1)}{unit} · cible {g.target.toFixed(1)}{unit} · {p.value === null ? `en attente de nouvelles parties (${p.n}/${MIN_GAMES})` : `actuel ${p.value.toFixed(1)}${unit} sur ${p.n} parties`}</p>
+              <p className="mt-1 text-xs text-zinc-400">Départ {g.baseline.toFixed(1)}{unit}, cible {g.target.toFixed(1)}{unit}, {p.value === null ? `en attente de nouvelles parties (${p.n}/${MIN_GAMES})` : `actuel ${p.value.toFixed(1)}${unit} sur ${p.n} parties`}</p>
             </div>
           );
         })}
@@ -163,7 +163,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
         <div className="flex flex-wrap items-center gap-4">
           <Avatar key={username} src={profile.avatar} name={username} size={104} />
           <div className="min-w-0 flex-1">
-            <h1 className="truncate text-2xl font-black">{profile.title && <span className="mr-2 text-amber-300">{profile.title}</span>}{profile.url.split('/').pop() || username}</h1>
+            <h1 className="t-display truncate text-[clamp(1.9rem,5vw,2.6rem)] leading-none">{profile.title && <span className="mr-2 text-gold">{profile.title}</span>}{profile.url.split('/').pop() || username}</h1>
             {profile.name && <p className="truncate text-zinc-300">{profile.name}</p>}
             <p className="flex flex-wrap items-center gap-x-3 text-sm text-zinc-300">
               <Country url={profile.country} />
@@ -174,7 +174,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
               {!!profile.last_online && <span>vu le {new Date(profile.last_online * 1000).toLocaleDateString('fr-FR')}</span>}
               <a className="text-electric underline" href={profile.url} target="_blank" rel="noreferrer">Profil Chess.com</a>
             </p>
-            <p className="text-sm text-zinc-400">{main ? `${main.r!.last!.rating} en ${CADENCE_FR[main.k]}` : 'Aucun classement public'}{profile.joined ? ` · membre depuis ${new Date(profile.joined * 1000).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}` : ''}</p>
+            <p className="text-sm text-zinc-400">{main ? `${main.r!.last!.rating} en ${CADENCE_FR[main.k]}` : 'Aucun classement public'}{profile.joined ? `, membre depuis ${new Date(profile.joined * 1000).toLocaleDateString('fr-FR', { month: 'long', year: 'numeric' })}` : ''}</p>
             <p className="mt-1 text-xs text-zinc-500"><i className={`mr-1 inline-block size-2 rounded-full ${loading ? 'bg-amber-400' : 'bg-mint'}`} />{sync}</p>
           </div>
           {level && <div className="w-full sm:w-56">
@@ -188,9 +188,9 @@ export const Profile = memo(function Profile({ section, username, profile, stats
           <Stat label="Meilleur rating" value={main?.r?.best?.rating ?? '—'} hint="record Chess.com" />
           <Stat label="Parties (total)" value={totals.n || '—'} hint={`${allGames.length} importées ici`} />
           <Stat onClick={() => explore({ title: 'Parties analysées', ids: allAnalyzed.map((a) => a.game.id) })} label="Analysées" value={allAnalyzed.length} hint={`sur ${allGames.length}`} color="#34d399" />
-          <Stat label="Précision" value={fmt(accMean(allAnalyzed), ' %')} hint={`${allAnalyzed.length} parties`} color="#a78bfa" info="Moyenne par partie, sur les parties analysées par NeuilleChess." />
+          <Stat label="Précision" value={fmt(accMean(allAnalyzed), ' %')} hint={`${allAnalyzed.length} parties`} color="#b79bff" info="Moyenne par partie, sur les parties analysées par NeuilleChess." />
         </div>
-      </div> : <h1 className="text-xl font-black">{section === 'progress' ? 'Progression' : 'Ouvertures'}</h1>}
+      </div> : section === 'progress' ? <PageHead title="Progression">Comment votre jeu évolue, partie après partie.</PageHead> : <PageHead title="Ouvertures">Vos ouvertures, leurs résultats et votre précision dans chacune.</PageHead>}
 
       {section === 'progress' && <Tabs label="Sections des progrès" value={tab} onChange={setTab} options={[['board', 'Tableau de bord'], ['progress', 'Courbes'], ['style', 'Style de jeu'], ['errors', 'Erreurs'], ['performance', 'Performances']]} />}
       {section === 'progress' && <div className="z-20 -mx-1 flex flex-wrap items-center gap-2 bg-ink/95 px-1 py-2 sm:sticky sm:top-0">
@@ -221,17 +221,17 @@ export const Profile = memo(function Profile({ section, username, profile, stats
           {insights('Points forts', tips.strengths, '#22c55e')}
           {insights('À travailler', tips.weaknesses, '#f43f5e')}
         </div>
-        {tips.review.length > 0 && <Card title="Parties à revoir en priorité"><div className="space-y-2">{tips.review.map((x) => <button key={x.game.id} className="btn flex w-full justify-between gap-2" onClick={() => onOpen(x.game.id)}><span className="truncate">vs {x.game.opponent} · {date(x.game.endTime)}</span><span className="text-rose-300">{x.blunders} gaffe(s) · {x.acc.toFixed(0)} %</span></button>)}</div></Card>}
+        {tips.review.length > 0 && <Card title="Parties à revoir en priorité"><div className="space-y-2">{tips.review.map((x) => <button key={x.game.id} className="btn flex w-full justify-between gap-2" onClick={() => onOpen(x.game.id)}><span className="truncate">contre {x.game.opponent}, le {date(x.game.endTime)}</span><span className="shrink-0 text-rose-300">{x.blunders} gaffe(s), {x.acc.toFixed(0)} %</span></button>)}</div></Card>}
       </>}
 
       {tab === 'progress' && <>
         <WeekCard games={allGames} analyzed={allAnalyzed} onOpen={onOpen} />
         <ProgressCharts games={games} analyzed={analyzed} />
         <Goals username={username} games={allGames} analyzed={allAnalyzed} />
-        {period !== 'all' && <p className="text-sm text-zinc-400">Précision sur la période : {fmt(accMean(analyzed), ' %')} · {delta(accMean(analyzed), accMean(previous), ' pt')}</p>}
+        {period !== 'all' && <p className="text-sm text-zinc-400">Précision sur la période : {fmt(accMean(analyzed), ' %')}, {delta(accMean(analyzed), accMean(previous), ' pt')}</p>}
         <div className="grid gap-4 md:grid-cols-2">
           {([['Occasions tactiques manquées', '#fbab3c', (x: Analyzed) => playerMoves(x).filter((m) => m.missedTactic).length, ''], ['Précision en finale', '#34d399', (x: Analyzed) => accuracy(playerMoves(x).filter((m) => m.phase === 'endgame')), ' %']] as const).map(([title, color, value, unit]) => (
-            <Card key={title} title={title} note={`Moyenne mobile sur 5 parties · ${analyzed.length} analysées.`}>{noData || <TimeChart name={title} color={color} min={0} max={unit ? 100 : undefined} points={rolling(analyzed.map(value)).map((v, i) => ({ label: labels[i], value: v }))} format={(v) => `${+v.toFixed(1)}${unit}`} height={220} />}</Card>
+            <Card key={title} title={title} note={`Moyenne mobile sur 5 parties, ${analyzed.length} analysées.`}>{noData || <TimeChart name={title} color={color} min={0} max={unit ? 100 : undefined} points={rolling(analyzed.map(value)).map((v, i) => ({ label: labels[i], value: v }))} format={(v) => `${+v.toFixed(1)}${unit}`} height={220} />}</Card>
           ))}
           <Card title="Par ouverture" info="Score des 10 dernières parties comparé aux précédentes (victoire = 1, nulle = ½).">
             {ops.some((o) => o.total >= 6) ? <Bars max={100} unit=" %" rows={ops.filter((o) => o.total >= 6).slice(0, 4).map((o) => {
@@ -271,7 +271,7 @@ export const Profile = memo(function Profile({ section, username, profile, stats
             ['Avantage souvent perdu', [...rank].filter((o) => o.lostAdvantage > 0).sort((x, y) => y.lostAdvantage - x.lostAdvantage)[0], (o: (typeof ops)[number]) => `${o.lostAdvantage} partie(s)`]] as const)
             .map(([label, o, detail]) => <Stat key={label} label={label} value={<span className="text-base">{o?.name ?? '—'}</span>} hint={o ? detail(o) : 'données insuffisantes'} />)}
         </div>
-        <Card title="Ouvertures les plus jouées"><Bars max={100} unit=" %" rows={ops.slice(0, 6).map((o) => ({ onClick: () => explore({ title: o.name, ids: games.filter((g) => openingFamily(g.opening) === o.name).map((g) => g.id) }), label: `${o.name} · ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
+        <Card title="Ouvertures les plus jouées"><Bars max={100} unit=" %" rows={ops.slice(0, 6).map((o) => ({ onClick: () => explore({ title: o.name, ids: games.filter((g) => openingFamily(g.opening) === o.name).map((g) => g.id) }), label: `${o.name}, ${o.total} parties`, values: [{ value: o.score, color: '#22c55e', name: 'score' }, { value: o.accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
         <Card title="Ma bibliothèque">
           <Select label="Ouverture" value={openingDetail!.name} onChange={setOpening} options={ops.map((o): [string, string] => [o.name, `${o.name} (${o.total})`])} />
           {openingDetail && <div className="mt-3 space-y-3">
@@ -310,8 +310,8 @@ export const Profile = memo(function Profile({ section, username, profile, stats
 
       {tab === 'performance' && <>
         <div className="grid gap-4 md:grid-cols-2">
-          <Card title="Par cadence"><Bars max={100} unit=" %" rows={groupBy(games, (g) => g.timeClass).map(([k, gs]) => ({ label: `${CADENCE_FR[k] ?? k} · ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((x) => x.game.timeClass === k).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
-          <Card title="Blancs contre Noirs"><Bars max={100} unit=" %" rows={(['w', 'b'] as const).map((c) => ({ label: `${c === 'w' ? 'Blancs' : 'Noirs'} · ${games.filter((g) => g.color === c).length} parties`, values: [{ value: record(games.filter((g) => g.color === c)).winRate, color: '#22c55e', name: 'vict.' }, { value: (c === 'w' ? a.white : a.black).accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
+          <Card title="Par cadence"><Bars max={100} unit=" %" rows={groupBy(games, (g) => g.timeClass).map(([k, gs]) => ({ label: `${CADENCE_FR[k] ?? k}, ${gs.length} parties`, values: [{ value: record(gs).winRate, color: '#22c55e', name: 'vict.' }, { value: summarize(analyzed.filter((x) => x.game.timeClass === k).flatMap(playerMoves)).accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
+          <Card title="Blancs contre Noirs"><Bars max={100} unit=" %" rows={(['w', 'b'] as const).map((c) => ({ label: `${c === 'w' ? 'Blancs' : 'Noirs'}, ${games.filter((g) => g.color === c).length} parties`, values: [{ value: record(games.filter((g) => g.color === c)).winRate, color: '#22c55e', name: 'vict.' }, { value: (c === 'w' ? a.white : a.black).accuracy, color: '#a78bfa', name: 'préc.' }] }))} /></Card>
         </div>
         {noData || <>
           <Card title="Par phase de jeu"><Bars max={100} unit=" %" rows={a.phases.map((p) => ({ label: PHASE_FR[p.phase], values: [{ value: p.accuracy, color: '#a78bfa', name: 'préc.' }, { value: p.optimalRate, color: '#22c55e', name: 'optimal' }] }))} /></Card>
@@ -323,13 +323,13 @@ export const Profile = memo(function Profile({ section, username, profile, stats
             <Stat label="Écart moyen" value={fmt(a.acpl, ' cp', 0)} info="Perte moyenne en centipions par coup (100 = un pion). Plus bas = mieux." />
             <Stat label="Erreurs en avantage" value={fmt(a.winningPositions.rate, ' %')} />
             <Stat label="Erreurs à égalité" value={fmt(a.equalPositions.rate, ' %')} />
-            <Stat label="Coups rapides ratés" value={fmt(a.fast.errorRate, ' %')} hint={`sous 5 s · réfléchis : ${fmt(a.slow.errorRate, ' %')}`} />
+            <Stat label="Coups rapides ratés" value={fmt(a.fast.errorRate, ' %')} hint={`sous 5 s, réfléchis : ${fmt(a.slow.errorRate, ' %')}`} />
           </div>
           <Card title="Régularité" info="Écart-type de ta précision : plus il est bas, plus tu es régulier." note={`Sur la sélection : écart-type ${fmt(stdev(acc.filter((x): x is number => x !== null)), ' pt')}. Les mois de moins de 3 parties analysées sont ignorés.`}>
-            {months.length >= 2 ? <Bars max={100} unit=" %" rows={months.map((m, i) => ({ label: `${m.m} · ${m.n} parties · ±${m.sd.toFixed(1)}${i === 0 ? ' · meilleure période' : i === months.length - 1 ? ' · pire période' : ''}`, values: [{ value: m.avg, color: i === 0 ? '#22c55e' : i === months.length - 1 ? '#f43f5e' : '#a78bfa' }] }))} /> : <Empty>Il faut au moins deux mois avec 3 parties analysées.</Empty>}
+            {months.length >= 2 ? <Bars max={100} unit=" %" rows={months.map((m, i) => ({ label: `${m.m}, ${m.n} parties, ±${m.sd.toFixed(1)}${i === 0 ? ', meilleure période' : i === months.length - 1 ? ', pire période' : ''}`, values: [{ value: m.avg, color: i === 0 ? '#22c55e' : i === months.length - 1 ? '#f43f5e' : '#a78bfa' }] }))} /> : <Empty>Il faut au moins deux mois avec 3 parties analysées.</Empty>}
           </Card>
         </>}
-        {period !== 'all' && <p className="text-sm text-zinc-400">Victoires : {fmt(r.winRate, ' %')} · {delta(r.winRate, record(prevGames).winRate, ' pt')}<Info text="Comparaison avec la période de même durée juste avant." /></p>}
+        {period !== 'all' && <p className="text-sm text-zinc-400">Victoires : {fmt(r.winRate, ' %')}, {delta(r.winRate, record(prevGames).winRate, ' pt')}<Info text="Comparaison avec la période de même durée juste avant." /></p>}
       </>}
     </div>
   );

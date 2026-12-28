@@ -73,8 +73,8 @@ function NotFound() {
   return (
     <div className="mx-auto max-w-xl py-10 text-center" data-testid="not-found">
       <Mascot mood="sad" size={120} />
-      <p className="mt-4 text-sm font-semibold uppercase tracking-wider text-gold">Erreur 404</p>
-      <h1 className="font-display text-3xl">Cette page n’existe pas</h1>
+      <p className="t-num mt-4 text-6xl text-gold">404</p>
+      <h1 className="text-3xl">Cette page n’existe pas</h1>
       <p className="mt-2 text-zinc-400">L’adresse est peut-être incomplète, ou la page a été déplacée.</p>
       <div className="mt-5 flex flex-wrap justify-center gap-2">
         <a className="btn btn-primary" href="#/">Accueil</a>
@@ -473,7 +473,7 @@ export function App() {
     const have = new Set(games.map((g) => { const d = new Date(g.endTime * 1000); return `${d.getUTCFullYear()}/${String(d.getUTCMonth() + 1).padStart(2, '0')}`; }));
     return (archives ?? []).filter((a) => months.includes(a) || have.has(a.slice(-7)));
   }, [archives, months, games]);
-  const sync = loading ? 'Synchronisation avec Chess.com…' : `Synchronisé avec Chess.com · ${covered.length}/${archives?.length ?? 0} mois chargés`;
+  const sync = loading ? 'Synchronisation avec Chess.com…' : `Synchronisé avec Chess.com, ${covered.length}/${archives?.length ?? 0} mois chargés`;
   const none = useMemo((): string[] => [], []);
 
   // the menu keeps pointing at your games while you are on a page without a player
@@ -543,7 +543,7 @@ export function App() {
         <div className="card fixed bottom-[4.4rem] left-3 right-[4.8rem] z-20 lg:bottom-3 lg:left-[15rem] mx-auto flex max-w-xl items-center gap-3 !p-3 shadow-2xl" role="status">
           <Mascot mood="analysis" size={52} />
           <div className="min-w-0 flex-1">
-            <button className="mb-2 block w-full cursor-pointer truncate text-left text-sm" onClick={() => job.analysis?.moves.length && nav(username, 'review', job.game.id)}>Partie {job.index + 1}/{job.count} · vs {job.game.opponent} · {job.progress.phase === 'quick' ? 'rapide' : `approfondie (prof. ${job.progress.depth})`} {job.progress.done}/{job.progress.total}</button>
+            <button className="mb-2 block w-full cursor-pointer truncate text-left text-sm" onClick={() => job.analysis?.moves.length && nav(username, 'review', job.game.id)}>Partie <b className="t-num">{job.index + 1}/{job.count}</b> contre <b>{job.game.opponent}</b> <span className="text-zinc-400">{job.progress.phase === 'quick' ? 'analyse rapide' : `analyse approfondie, profondeur ${job.progress.depth}`}, <span className="tabular-nums">{job.progress.done}/{job.progress.total}</span></span></button>
             <Progress value={(job.index + job.progress.done / job.progress.total) / job.count} />
           </div>
           <button className="btn !py-1" onClick={() => { controller.current?.abort(); setJob(null); }}>Annuler</button>
