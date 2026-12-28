@@ -103,7 +103,7 @@ function MyDay({ me, onOpen }: { me: string; onOpen: (owner: string, id: string,
             return (
               <button key={a.game.id} className="flex items-center gap-3 rounded-2xl bg-white/[.04] p-2.5 text-left ring-1 ring-white/[.06] transition hover:bg-white/[.07]" onClick={() => onOpen(me, a.game.id)}>
                 <span className="t-num grid size-10 shrink-0 place-items-center rounded-xl text-lg" style={{ background: `${RES[r]}22`, color: RES[r] }} aria-label={r === 'win' ? 'Victoire' : r === 'loss' ? 'Défaite' : 'Nulle'}>{r === 'win' ? 'V' : r === 'loss' ? 'D' : 'N'}</span>
-                <span className="min-w-0 flex-1"><b className="block truncate">vs {a.game.opponent}</b><span className="text-xs text-zinc-400">{new Date(a.game.endTime * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span></span>
+                <span className="min-w-0 flex-1"><b className="block truncate"><span className="font-normal text-zinc-400">contre</span> {a.game.opponent}</b><span className="text-xs text-zinc-400">{new Date(a.game.endTime * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })}</span></span>
                 {acc !== null && <span className="t-num text-2xl" style={{ color: grade(acc).color }} title="Précision">{acc.toFixed(0)}</span>}
               </button>
             );
@@ -128,8 +128,9 @@ export function Home({ me, onSearch, onOpen }: {
       <Onboarding />
       <section className="grid items-center gap-x-10 gap-y-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)]" aria-labelledby="hero-title">
         <img src="brand/hero.webp" alt="Neuille, la mascotte, entre deux rois" className="mx-auto w-44 sm:w-56 lg:order-2 lg:w-full lg:max-w-[440px]" />
-        <div className="min-w-0 lg:order-1">
-          <h1 id="hero-title" className="t-display text-[clamp(2.7rem,9.5vw,4.4rem)]">Comprends <span className="block">chaque coup.</span></h1>
+        <div className="@container min-w-0 lg:order-1">
+          {/* the title is sized on its column, so that « chaque coup. » always holds on one line */}
+          <h1 id="hero-title" className="t-display text-[clamp(2.3rem,11cqi,4.6rem)]">Comprends <span className="block whitespace-nowrap">chaque coup.</span></h1>
           <p className="mt-4 max-w-xl text-lg text-zinc-300">Tes parties Chess.com analysées par Stockfish, sur ton appareil. Ton style, tes erreurs et tes progrès, calculés sur tes vraies parties.</p>
           <form className="mt-6 flex max-w-xl flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); if (name.trim()) onSearch(name.trim()); }}>
             <input className="field flex-1 !py-3.5 !text-base" placeholder="Ton pseudo Chess.com" aria-label="Pseudo Chess.com" autoCapitalize="none" autoCorrect="off" value={name} onChange={(e) => setName(e.target.value)} />
@@ -151,7 +152,7 @@ export function Home({ me, onSearch, onOpen }: {
       </section>
       <InstallCard compact />
       {me ? <MyDay me={me} onOpen={onOpen} /> : (
-        <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Ce que fait NeuilleChess">
+        <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" aria-label="Ce que fait NeuilleChess">
           {([
             ['analysis', 'Chaque coup expliqué', 'La meilleure suite, ce que tu as manqué et pourquoi.'],
             ['proud', 'Ton profil de joueur', 'Précision, style, forces, faiblesses et progression.'],
@@ -159,8 +160,8 @@ export function Home({ me, onSearch, onOpen }: {
             ['teacher', 'RetroChess', '25 ouvertures, des pièges et des techniques à rejouer.'],
           ] as const).map(([mood, title, text]) => (
             <li key={title} className="flex items-start gap-3 rounded-2xl bg-white/[.03] p-4 ring-1 ring-white/[.06]">
-              <Mascot mood={mood} size={56} />
-              <span className="min-w-0"><b className="block font-display text-lg leading-tight">{title}</b><span className="mt-1 block text-sm text-zinc-400">{text}</span></span>
+              <Mascot mood={mood} size={52} />
+              <span className="min-w-0"><b className="block text-lg leading-tight [overflow-wrap:anywhere]">{title}</b><span className="mt-1 block text-sm text-zinc-400">{text}</span></span>
             </li>
           ))}
         </ul>

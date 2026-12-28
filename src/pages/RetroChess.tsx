@@ -74,7 +74,7 @@ function LessonCard({ lesson, onReplay }: { lesson: Lesson; onReplay: () => void
   const line = lesson.san.split(' ');
   return (
     <div className="rounded-2xl border border-teal-500/40 bg-teal-500/10 p-3 text-sm" data-testid="lesson-card">
-      <p className="text-xs font-semibold text-teal-300">{lesson.kind === 'ouverture' ? `📖 Ouverture${lesson.eco ? ` · ${lesson.eco}` : ''}` : lesson.kind === 'piege' ? '🪤 Piège' : '🛠️ Technique'}</p>
+      <p className="text-xs font-semibold text-teal-300">{lesson.kind === 'ouverture' ? `📖 Ouverture${lesson.eco ? ` ${lesson.eco}` : ''}` : lesson.kind === 'piege' ? '🪤 Piège' : '🛠️ Technique'}</p>
       <b className="block font-display text-xl">{lesson.name}</b>
       <p className="mt-1 font-mono text-xs leading-relaxed text-zinc-200">{line.map((s, i) => <span key={i} className={i % 2 ? 'text-zinc-400' : ''}>{i % 2 === 0 ? `${i / 2 + 1}.` : ''}{frSan(s)} </span>)}</p>
       <p className="mt-2 text-zinc-200">{lesson.idea}</p>
@@ -183,7 +183,7 @@ function Solve({ puzzle, mode, onNext, onBack, onSaved, onSolved }: {
         <div className="min-w-0 space-y-3">
           <div className="overflow-hidden rounded-2xl p-3 text-white shadow-lg" style={{ background: grad(world) }}>
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-[13px] font-semibold opacity-90">{lesson ? `📚 École · ${lesson.kind === 'ouverture' ? lesson.group : lesson.kind === 'piege' ? 'Pièges' : 'Techniques'}` : `${mode === 'daily' ? '📅 Défi du jour' : mode === 'rush' ? '⚡ Rush' : `${world.emoji} Monde ${world.n} · ${world.name}`} · défi ${puzzle.id.slice(1)}${puzzle.title ? ` · ${puzzle.title}` : ''}`}</p>
+              <p className="text-[13px] font-semibold opacity-90">{lesson ? `📚 École, ${lesson.kind === 'ouverture' ? lesson.group : lesson.kind === 'piege' ? 'pièges' : 'techniques'}` : `${mode === 'daily' ? '📅 Défi du jour' : mode === 'rush' ? '⚡ Rush' : `${world.emoji} Monde ${world.n}, ${world.name}`}, défi ${puzzle.id.slice(1)}${puzzle.title ? ` : ${puzzle.title}` : ''}`}</p>
               <span className={`rounded-full bg-black/30 px-2.5 py-0.5 font-mono text-sm tabular-nums ${remaining !== null && remaining < 10_000 ? 'animate-pulse text-red-300' : ''}`} data-testid="retro-clock">⏱ {remaining !== null ? time(remaining) : time(elapsed)}</span>
             </div>
             <h1 className="font-display text-2xl sm:text-3xl">{lesson ? <>Rejouez : {lesson.name} <span className="text-yellow-200">({puzzle.plies} demi-coups)</span></> : <>Atteins la cible en <span className="text-yellow-200">{puzzle.plies}</span> demi-coups</>}</h1>
@@ -307,7 +307,7 @@ function School({ progress, onRoute }: { progress: Record<string, Result>; onRou
                   <MiniBoard fen={l.target} size={56} />
                   <span className="min-w-0">
                     <b className="block text-sm leading-tight">{l.name}</b>
-                    <span className="block text-[11px] text-zinc-400">{l.eco ? `${l.eco} · ` : ''}{l.plies} demi-coups</span>
+                    <span className="block text-[11px] text-zinc-400">{l.eco ? `${l.eco}, ` : ''}{l.plies} demi-coups</span>
                     {res?.solved ? <Stars n={starsOf(res)} size="text-xs" /> : <span className="text-[11px] text-teal-300">À apprendre</span>}
                   </span>
                 </button>

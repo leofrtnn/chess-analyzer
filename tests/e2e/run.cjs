@@ -68,6 +68,11 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     await page.waitForSelector('button:has-text("e5")');
     must(await page.locator('#board g.slide').count() === 0, `${name}: a dropped piece does not slide again`);
     if (name === 'desktop') {
+      // a piece let go on a square it cannot reach slides back to its square
+      const [rx, ry] = await sq('a1'), [ax, ay] = await sq('a5');
+      await page.mouse.move(rx, ry); await page.mouse.down(); await page.mouse.move(rx, ry - 30, { steps: 3 }); await page.mouse.move(ax, ay, { steps: 5 }); await page.mouse.up();
+      must(await page.locator('#board g.slide').count() === 1, 'an illegal drop slides back');
+      must(!(await page.locator('button:has-text("Ta5")').count()), 'the illegal move is not played');
       // a knight's arrow is an L
       const [gx, gy] = await sq('g1'), [hx, hy] = await sq('f3');
       await page.mouse.move(gx, gy); await page.mouse.down({ button: 'right' }); await page.mouse.move(hx, hy, { steps: 5 }); await page.mouse.up({ button: 'right' });

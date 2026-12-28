@@ -21,6 +21,8 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
   const selected = picked?.fen === fen ? picked.from : -1;
   const [promoting, setPromoting] = useState<{ fen: string; moves: Move[] } | null>(null);
   const [drag, setDrag] = useState<{ from: number; x: number; y: number } | null>(null);
+  // a piece let go where it cannot go slides back to its square from where it was dropped
+  const [back, setBack] = useState<{ fen: string; square: number; dx: number; dy: number; n: number } | null>(null);
   const press = useRef<{ from: number; x: number; y: number; wasSelected: boolean } | null>(null);
   const svg = useRef<SVGSVGElement | null>(null);
   const [, redraw] = useState(0);
@@ -84,8 +86,13 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
     press.current = null;
     if (!p) return;
     const { square } = point(e);
-    // a piece put down by hand is already where it goes: it must not slide there again
-    if (drag) { setDrag(null); if (square !== p.from) { motion.dropped.current = { fen, square }; play(square); } }
+    if (drag) {
+      setDrag(null);
+      let ok = false;
+      // a piece put down by hand is already where it goes: it must not slide there again
+      if (square !== p.from) { motion.dropped.current = { fen, square }; ok = play(square); if (!ok) motion.dropped.current = null; }
+      if (!ok && look.animations) { const [fx, fy] = xy(p.from); setBack({ fen, square: p.from, dx: drag.x - fx * 100 - 50, dy: drag.y - fy * 100 - 58, n: (back?.n ?? 0) + 1 }); }
+    }
     else if (p.wasSelected && square === p.from) setPicked(null);
   };
   return (
@@ -116,14 +123,18 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
       {pos.board.map((p, i) => {
         if (!p) return null;
         const [x, y] = xy(i), from = motion.from.get(i);
-        let style: React.CSSProperties | undefined, cls: string | undefined;
-        if (from !== undefined) {
+        let style: React.CSSProperties | undefined, cls: string | undefined, key: string | number = i;
+        if (back && back.fen === fen && back.square === i) {
+          cls = 'slide'; key = `back${back.n}`;
+          style = { '--dx': `${back.dx}px`, '--dy': `${back.dy}px`, animationDuration: `${Math.round(look.speed * 0.8)}ms` } as React.CSSProperties;
+        } else if (from !== undefined) {
           const [fx, fy] = xy(from);
           cls = 'slide';
           style = { '--dx': `${(fx - x) * 100}px`, '--dy': `${(fy - y) * 100}px`, animationDuration: `${look.speed}ms` } as React.CSSProperties;
         } else if (motion.appeared.has(i)) { cls = 'fade-in'; style = { animationDuration: `${look.speed}ms` }; }
+        if (cls && key === i) key = `${motion.tick}-${i}`;
         return (
-          <g key={cls ? `${motion.tick}-${i}` : i} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none" opacity={drag?.from === i ? 0.3 : 1}>
+          <g key={key} transform={`translate(${x * 100} ${y * 100})`} pointerEvents="none" opacity={drag?.from === i ? 0.3 : 1}>
             <g className={cls} style={style}><PieceShape type={typeOf(p)} color={colorOf(p)} set={look.pieces} /></g>
           </g>
         );

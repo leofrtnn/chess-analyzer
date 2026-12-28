@@ -17,7 +17,7 @@ export function CompareOwn({ games, analyzed }: { games: Game[]; analyzed: Analy
   const pick = (side: 0 | 1): { name: string; games: Game[]; analyzed: Analyzed[] } => {
     if (mode === 'games') {
       const x = sorted.find((a) => a.game.id === [ga, gb][side]) ?? sorted[side];
-      return { name: x ? `vs ${x.game.opponent}` : '—', games: x ? [x.game] : [], analyzed: x ? [x] : [] };
+      return { name: x ? `contre ${x.game.opponent}` : '—', games: x ? [x.game] : [], analyzed: x ? [x] : [] };
     }
     const test = mode === 'colors' ? (g: Game) => g.color === (side ? 'b' : 'w') : (g: Game) => inRange(g, side ? pb : pa);
     return { name: mode === 'colors' ? (side ? 'Noirs' : 'Blancs') : side ? 'Période B' : 'Période A', games: games.filter(test), analyzed: analyzed.filter((a) => test(a.game)) };
@@ -41,7 +41,7 @@ export function CompareOwn({ games, analyzed }: { games: Game[]; analyzed: Analy
           <Select label="Comparison" value={mode} onChange={setMode} options={[['periods', 'Deux périodes'], ['games', 'Deux parties'], ['colors', 'Blancs vs Noirs']]} />
           {mode === 'games' && sorted.length > 1 && [[ga, setGa, 0], [gb, setGb, 1]].map(([v, set, i]) => (
             <Select key={i as number} label={`Partie ${i}`} value={(v as string) || sorted[i as number].game.id} onChange={set as (s: string) => void}
-              options={sorted.map((a): [string, string] => [a.game.id, `${date(a.game.endTime)} vs ${a.game.opponent}`])} />
+              options={sorted.map((a): [string, string] => [a.game.id, `${date(a.game.endTime)}, contre ${a.game.opponent}`])} />
           ))}
           {mode === 'periods' && ([['A', pa, setPa], ['B', pb, setPb]] as const).map(([n, v, set]) => (
             <div key={n} className="flex flex-wrap items-center gap-1 text-sm">Période {n}

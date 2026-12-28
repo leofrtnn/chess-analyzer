@@ -364,7 +364,7 @@ export function App() {
         finished++;
       } catch (e) {
         if ((e as Error).name === 'AbortError') break;
-        failed.push(`vs ${game.opponent} : ${(e as Error).message}`);
+        failed.push(`contre ${game.opponent} : ${(e as Error).message}`);
       }
     }
     if (controller.current !== abort) return;

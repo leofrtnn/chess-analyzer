@@ -1,0 +1,20 @@
+# Every day, checks that the shared analysis database answers (read only, with the public key; nothing is written).
+# A free Supabase project is paused after a week without any request, which silently turns shared analyses off:
+# this daily read keeps the project awake, and a failure here shows at once that shared analyses are down.
+name: Shared analysis database
+on:
+  schedule:
+    - cron: '17 4 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Read the database (public key), check that writing directly is refused
+        run: node scripts/check-supabase.mjs
