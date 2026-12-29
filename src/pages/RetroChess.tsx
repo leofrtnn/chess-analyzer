@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { START_FEN, colorOf, fromUci, makeMove, parseFen, toFen, toSan, toUci, typeOf, type Move, type Position } from '../chess/chess';
 import { PieceShape } from '../components/pieces';
+import { usePrefs } from '../usePrefs';
 import { frSan } from '../analysis/explain';
 import { Board } from '../components/Board';
 import { ChessCoach } from '../components/ChessCoach';
@@ -28,7 +29,7 @@ function Stars({ n, size = 'text-base', animate = false }: { n: number; size?: s
 
 /** Small board for the lists (no interaction), with the site's own pieces. */
 function MiniBoard({ fen, size = 112, hidden = false }: { fen: string; size?: number; hidden?: boolean }) {
-  const p = parseFen(fen);
+  const p = parseFen(fen), { pieces } = usePrefs();
   return (
     <svg viewBox="0 0 800 800" width={size} height={size} role="img" aria-label={hidden ? 'Position cible cachée' : 'Position cible'} className="shrink-0 rounded-md shadow-lg">
       {p.board.map((pc, i) => {
@@ -36,7 +37,7 @@ function MiniBoard({ fen, size = 112, hidden = false }: { fen: string; size?: nu
         return (
           <g key={i}>
             <rect x={x} y={y} width={100} height={100} fill={dark ? '#7a5c3e' : '#e9d8b4'} />
-            {pc && !hidden && <g transform={`translate(${x} ${y})`}><PieceShape type={typeOf(pc)} color={colorOf(pc)} /></g>}
+            {pc && !hidden && <g transform={`translate(${x} ${y})`}><PieceShape type={typeOf(pc)} color={colorOf(pc)} set={pieces} /></g>}
           </g>
         );
       })}

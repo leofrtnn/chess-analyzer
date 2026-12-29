@@ -281,5 +281,43 @@ const games = [...pgns, ...pgns, ...pgns].map((p, i) => {
     console.log(name, errors.length ? errors : 'OK');
     await page.close();
   }
+  {
+    // a computer with a graphics card whose system asks for less motion still sees the pieces move (only the site's
+    // own setting turns them off), and the moves make their sound unless sounds are off
+    const errors = [];
+    for (const prefs of [{}, { animations: false }, { sound: false }]) {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
+      await ctx.addInitScript((p) => {
+        localStorage.setItem('lite', 'off'); localStorage.setItem('prefs', JSON.stringify(p));
+        window.__sounds = [];
+        const start = AudioBufferSourceNode.prototype.start;
+        AudioBufferSourceNode.prototype.start = function (...args) { if (this.buffer && this.buffer.length > 1) window.__sounds.push(Math.round((1000 * this.buffer.length) / this.buffer.sampleRate)); return start.apply(this, args); };
+      }, prefs);
+      const page = await ctx.newPage();
+      await page.goto('http://localhost:5173/#/@import');
+      await page.click('text=Passer').catch(() => {});
+      if (await page.evaluate(() => document.documentElement.classList.contains('lite'))) errors.push('CHECK lite display should be off here');
+      await page.fill('textarea[aria-label="PGN"]', '[White "A"]\n[Black "B"]\n[Result "*"]\n\n1. e4 d5 2. exd5 *');
+      await page.click('text=Vérifier le PGN');
+      await page.selectOption('select[aria-label="Analyser"]', 'standard');
+      await page.waitForSelector('text=/Analyse complète|Analyse terminée/', { timeout: 30000 });
+      await page.click('button[aria-label="Début"]'); await page.waitForTimeout(400);
+      await page.evaluate(() => { window.__sounds = []; });
+      await page.click('button[aria-label="Coup suivant"]');
+      const running = await page.evaluate(() => document.getAnimations().map((a) => a.animationName));
+      const animated = prefs.animations !== false;
+      if (animated !== running.includes('slide')) errors.push(`CHECK reduced motion ${JSON.stringify(prefs)}: animations ${JSON.stringify(running)}`);
+      await page.waitForTimeout(300);
+      await page.click('button[aria-label="Fin"]'); await page.waitForTimeout(300);
+      await page.click('button[aria-label="Coup précédent"]'); await page.waitForTimeout(300);
+      await page.click('button[aria-label="Coup suivant"]'); await page.waitForTimeout(300);
+      const sounds = await page.evaluate(() => window.__sounds);
+      // e4 (a move: 140 ms), the jump to the end (silent), back (a move), exd5 again (a capture: 180 ms)
+      if (prefs.sound === false ? sounds.length : JSON.stringify(sounds) !== JSON.stringify([140, 140, 180])) errors.push(`CHECK sounds ${JSON.stringify(prefs)}: ${JSON.stringify(sounds)}`);
+      await ctx.close();
+    }
+    console.log('reduced motion and sounds', errors.length ? errors : 'OK');
+    if (errors.length) process.exitCode = 1;
+  }
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });

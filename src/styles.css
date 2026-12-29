@@ -104,7 +104,9 @@ b, strong { font-weight: 680; }
 @keyframes badge-in { from { opacity: 0; transform: scale(.3); } }
 .bob { animation: bob 1.6s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-6px); } }
-@media (prefers-reduced-motion: reduce) { .rise, .pop, .slide, .bob, .fade-in, .badge-in { animation: none; } .fade-out { animation: none; opacity: 0; } }
+/* The pieces' movements follow the site's own setting (Réglages, « Animations des pièces »), as on chess sites,
+   not the system's « reduce motion » option, which many computers have on without knowing it. */
+@media (prefers-reduced-motion: reduce) { .rise, .pop, .bob { animation: none; } }
 
 .chart-caret { visibility: hidden; will-change: transform; }
 /* without hardware acceleration every effect is painted by the processor */

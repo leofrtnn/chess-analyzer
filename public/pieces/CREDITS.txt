@@ -1,0 +1,15 @@
+# Piece sets
+
+The drawings in these folders are not by NeuilleChess. They come, unchanged, from the open piece sets
+collected by Lichess (https://github.com/lichess-org/lila, `public/piece`), under their authors' licences:
+
+| Folder | Author | Licence |
+| --- | --- | --- |
+| cburnett | Colin M.L. Burnett | GPL 2.0 or later (LICENSES/GPL-2.0.txt) |
+| merida | Armando Hernandez Marroquin | GPL 2.0 or later (LICENSES/GPL-2.0.txt) |
+| mpchess | Maxime Chupin | GPL 3.0 or later (LICENSES/GPL-3.0.txt) |
+| celtic, fantasy, spatial | Maurizio Monge (https://github.com/maurimo/chess-art) | MIT (LICENSES/MIT-Maurizio-Monge.txt) |
+| chessnut | Alexis Luengas (https://github.com/LexLuengas/chessnut-pieces) | Apache 2.0 (LICENSES/Apache-2.0.txt) |
+| rhosgfx | RhosGFX (https://rhosgfx.itch.io/) | CC0 1.0, public domain |
+
+The SVG files are their own source: they can be copied, studied and changed under the licence of their folder.

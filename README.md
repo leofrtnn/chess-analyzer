@@ -99,6 +99,12 @@ The build downloads Stockfish 19 lite (single thread) from the
 Stockfish 10 from cdnjs: weaker and slower. Depths: Fast 10, Standard 14, Deep 18, each with a time cap.
 Stockfish is GPL-3.0; keep that in mind if you redistribute the site.
 
+## Pieces and sounds
+The piece drawings (`public/pieces`) are open sets collected by Lichess, unchanged, each under its author's
+licence (GPL, MIT, Apache 2.0, CC0): see `public/pieces/CREDITS.txt` and `public/pieces/LICENSES`.
+The sounds are not recordings: `src/sound/sfx.ts` synthesizes them (struck wooden resonances), so no audio file
+from another site is used.
+
 ## Method and limits
 - Accuracy and labels use the Lichess win-probability and move-accuracy formulas and this app's thresholds
   (see `src/analysis/analyze.ts`). They are **not** Chess.com's. Chess.com accuracy is shown when the API gives it.

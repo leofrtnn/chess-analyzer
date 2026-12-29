@@ -10,6 +10,7 @@ import { fmt, type Analyzed } from '../stats/stats';
 import { THEME_FR, exercises, next, readHistory, trainingStats, writeHistory, type Attempt, type Exercise } from '../stats/training';
 import { date } from './Games';
 import { markPractice } from '../stats/week';
+import { playSound } from '../sound/play';
 
 export function Training({ username, analyzed, onOpen }: { username: string; analyzed: Analyzed[]; onOpen: (id: string, ply?: number) => void }) {
   const all = useMemo(() => exercises(analyzed), [analyzed]);
@@ -74,8 +75,9 @@ function Puzzle({ exercise, onRestart, onStart, onAttempt, onNext, onOpen }: { e
   const play = (m: Move) => {
     onStart();
     const san = lineToSan(move.fenBefore, [toUci(m)], 1)[0] ?? '';
-    if (toUci(m) === move.bestUci || san.endsWith('#')) { record(true); reveal(m); setState('solved'); }
-    else { record(false); setState('wrong'); }
+    // the move itself sounds on the board; then the verdict
+    if (toUci(m) === move.bestUci || san.endsWith('#')) { record(true); reveal(m); setState('solved'); playSound('correct', 0.2); }
+    else { record(false); setState('wrong'); playSound('wrong'); }
   };
   const done = state === 'solved' || state === 'shown';
   const info = useMemo(() => explain({ ...move }, true), [move]);
