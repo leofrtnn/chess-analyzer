@@ -37,7 +37,9 @@ async function build() {
   const list = async (dir) => (await readdir(`dist/${dir}`)).map((f) => `${dir}/${f}`);
   const files = ['./', 'index.html', 'manifest.webmanifest', 'favicon.png', 'icon-192.png', 'icon-512.png', 'fonts/archivo.woff',
     ...['app.js', 'app.css'].map((n) => page.match(new RegExp(`"(${n.replace('.', '\\.')}\\?v=[0-9a-f]+)"`))[1]),
-    ...(await list('chunks')), ...(await list('brand'))];
+    ...(await list('chunks')), ...(await list('brand')),
+    // the default pieces (the other sets are kept the first time they are shown)
+    ...(await list('pieces/cburnett'))];
   const version = createHash('sha256').update(files.join()).digest('hex').slice(0, 10);
   const sw = (await readFile('dist/sw.js', 'utf8')).replace("'__VERSION__'", `'${version}'`).replace('= __FILES__;', `= ${JSON.stringify(files)};`);
   await writeFile('dist/sw.js', sw);

@@ -1,8 +1,10 @@
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { colorOf, inCheck, legalMoves, parseFen, squareIndex, squareName, typeOf, type Move, type PieceType } from '../chess/chess';
 import { NOTE_COLORS, notesFor, saveNotes, toggle, type Note } from './annotations';
 import { PieceShape } from './pieces';
-import { planMotion, type MotionPlan } from './motion';
+import { moveSound, planMotion, type MotionPlan } from './motion';
+import { playSound } from '../sound/play';
+import type { SoundKind } from '../sound/sfx';
 import { BOARD_THEMES, type Prefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
 
@@ -15,7 +17,7 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
 }) {
   const stored = usePrefs(), look = preview ?? stored;
   const pos = parseFen(fen);
-  const motion = useMotion(pos.board, fen, look.animations);
+  const motion = useMotion(pos.board, fen, look.animations, flipped ? 'b' : 'w');
   const checked = inCheck(pos) ? pos.board.indexOf(pos.turn === 'w' ? 'K' : 'k') : -1;
   const [picked, setPicked] = useState<{ fen: string; from: number } | null>(null);
   const selected = picked?.fen === fen ? picked.from : -1;
@@ -90,7 +92,7 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
       setDrag(null);
       let ok = false;
       // a piece put down by hand is already where it goes: it must not slide there again
-      if (square !== p.from) { motion.dropped.current = { fen, square }; ok = play(square); if (!ok) motion.dropped.current = null; }
+      if (square !== p.from) { motion.dropped.current = { fen, square }; ok = play(square); if (!ok) { motion.dropped.current = null; playSound('illegal'); } }
       if (!ok && look.animations) { const [fx, fy] = xy(p.from); setBack({ fen, square: p.from, dx: drag.x - fx * 100 - 50, dy: drag.y - fy * 100 - 58, n: (back?.n ?? 0) + 1 }); }
     }
     else if (p.wasSelected && square === p.from) setPicked(null);
@@ -177,19 +179,23 @@ export function Board({ fen, flipped, arrows = [], last, badge, marks = [], look
   );
 }
 
-/** Remembers the board shown before, and plans how the pieces move to the new one (see planMotion). */
-function useMotion(board: string[], fen: string, on: boolean) {
+/** Remembers the board shown before, plans how the pieces move to the new one (see planMotion), and its sound. */
+function useMotion(board: string[], fen: string, on: boolean, bottom: 'w' | 'b') {
   const before = useRef<string[] | null>(null);
   // the square a piece was put down on by hand, in the position where it was dropped
   const dropped = useRef<{ fen: string; square: number } | null>(null);
-  const plan = useRef<MotionPlan & { fen: string; tick: number }>({ fen, tick: 0, from: new Map(), appeared: new Set(), ghosts: [] });
+  const plan = useRef<MotionPlan & { fen: string; tick: number; sound: SoundKind[] | null }>({ fen, tick: 0, from: new Map(), appeared: new Set(), ghosts: [], sound: null });
   if (plan.current.fen !== fen) {
     const hand = dropped.current?.fen === plan.current.fen ? dropped.current.square : null;
     const next = on && before.current ? planMotion(before.current, board, hand) : { from: new Map(), appeared: new Set<number>(), ghosts: [] };
+    const sound = before.current ? moveSound(plan.current.fen, fen, bottom) : null;
     dropped.current = null;
-    plan.current = { fen, tick: plan.current.tick + 1, ...next };
+    plan.current = { fen, tick: plan.current.tick + 1, ...next, sound };
   }
   useLayoutEffect(() => { before.current = board; });
+  // the sound starts with the movement, once the new position is on screen
+  const { tick, sound } = plan.current;
+  useEffect(() => { if (sound) { playSound(sound[0]); if (sound[1]) playSound(sound[1], 0.28); } }, [tick]);
   return { ...plan.current, dropped };
 }
 

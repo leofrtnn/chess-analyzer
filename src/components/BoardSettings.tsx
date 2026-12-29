@@ -1,5 +1,6 @@
 /** Board appearance, with a live preview. Every change applies everywhere at once and is remembered. */
 import { PIECE_SETS, PieceShape } from './pieces';
+import { playSound } from '../sound/play';
 import { Board } from './Board';
 import { BOARD_THEMES, DEFAULTS, setPrefs, type BoardTheme, type PieceSet, type Prefs } from '../prefs';
 import { usePrefs } from '../usePrefs';
@@ -28,17 +29,28 @@ export function BoardSettings() {
           </div>
         </Card>
         <Card title="Pièces">
-          <div className="grid gap-2">
+          <div className="grid gap-2 sm:grid-cols-2">
             {(Object.keys(PIECE_SETS) as PieceSet[]).map((set) => (
-              <button key={set} aria-pressed={p.pieces === set} onClick={() => setPrefs({ pieces: set })} className={`flex cursor-pointer items-center gap-2 rounded-xl border-2 p-1.5 text-left text-sm ${p.pieces === set ? 'border-violet' : 'border-edge'}`}>
-                <svg viewBox="0 0 600 200" className="w-40 shrink-0 rounded" aria-hidden="true">
-                  <rect width="600" height="200" fill={BOARD_THEMES[p.theme][1]} />
-                  {(['w', 'b'] as const).map((c, row) => (['k', 'q', 'r', 'b', 'n', 'p'] as const).map((t, i) => <g key={c + t} transform={`translate(${i * 100} ${row * 100})`}><PieceShape type={t} color={c} set={set} /></g>))}
+              <button key={set} aria-pressed={p.pieces === set} onClick={() => setPrefs({ pieces: set })} className={`flex cursor-pointer items-center gap-3 rounded-xl border-2 p-1.5 text-left text-sm ${p.pieces === set ? 'border-violet' : 'border-edge'}`}>
+                <svg viewBox="0 0 400 200" className="w-28 shrink-0 rounded-lg" aria-hidden="true">
+                  {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => <rect key={i} x={(i % 4) * 100} y={Math.floor(i / 4) * 100} width="100" height="100" fill={BOARD_THEMES[p.theme][(i + Math.floor(i / 4)) % 2]} />)}
+                  {(['w', 'b'] as const).map((c, row) => (['k', 'q', 'n', 'p'] as const).map((t, i) => <g key={c + t} transform={`translate(${i * 100} ${row * 100})`}><PieceShape type={t} color={c} set={set} /></g>))}
                 </svg>
-                {PIECE_SETS[set]}
+                <span className="min-w-0"><b className="block">{PIECE_SETS[set].name}</b><span className="block truncate text-xs text-zinc-500">{PIECE_SETS[set].by}</span></span>
               </button>
             ))}
           </div>
+          <p className="mt-2 text-xs text-zinc-500">Jeux de pièces libres, réunis par Lichess. Auteurs et licences : <a className="underline underline-offset-2" href="pieces/CREDITS.txt" target="_blank" rel="noreferrer">crédits</a>.</p>
+        </Card>
+        <Card title="Sons">
+          <Toggle label="Sons des coups" value={p.sound} onChange={(sound) => { setPrefs({ sound }); if (sound) playSound('move'); }} />
+          <label className="block py-1 text-sm">Volume : {Math.round(p.volume * 100)} %<input type="range" min="0" max="100" step="5" value={Math.round(p.volume * 100)} disabled={!p.sound} onChange={(e) => setPrefs({ volume: Number(e.target.value) / 100 })} onPointerUp={() => playSound('move')} className="w-full accent-violet" /></label>
+          <div className="mt-1 flex flex-wrap gap-1.5">
+            {([['move', 'Coup'], ['capture', 'Prise'], ['castle', 'Roque'], ['check', 'Échec'], ['promote', 'Promotion'], ['illegal', 'Coup interdit'], ['end', 'Fin de partie']] as const).map(([k, l]) => (
+              <button key={k} className="chip" disabled={!p.sound} onClick={() => playSound(k)}>{l}</button>
+            ))}
+          </div>
+          <p className="mt-2 text-xs text-zinc-500">Des sons de bois, fabriqués pour NeuilleChess.</p>
         </Card>
         <Card title="Affichage">
           {COLORS.map(([k, label]) => <label key={k} className="flex items-center justify-between gap-3 py-1 text-sm">{label}<input type="color" value={p[k]} onChange={(e) => setPrefs({ [k]: e.target.value })} className="h-7 w-12 cursor-pointer rounded bg-transparent" /></label>)}

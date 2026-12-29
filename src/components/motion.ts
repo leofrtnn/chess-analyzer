@@ -1,4 +1,5 @@
-import { colorOf, typeOf } from '../chess/chess';
+import { colorOf, inCheck, legalMoves, makeMove, parseFen, typeOf, type Move, type Position } from '../chess/chess';
+import type { SoundKind } from '../sound/sfx';
 
 /** How the pieces get from one position to the next. Squares are board indexes (0 = a8, 63 = h1). */
 export interface MotionPlan {
@@ -40,4 +41,33 @@ export function planMotion(before: string[], after: string[], dropped?: number |
   for (const c of come) if (!c.placed) appeared.add(c.square);
   for (const g of gone) if (!g.used) ghosts.push({ square: g.square, piece: g.piece });
   return { from, appeared, ghosts };
+}
+
+/**
+ * The sound of a change of position, as on a chess site: a move (yours or the other side's), a capture, castling,
+ * a promotion, check, and the end of the game (mate or stalemate) after it. Only one legal move, played forward or
+ * taken back, makes a sound; a jump of several moves makes none.
+ */
+export function moveSound(beforeFen: string, afterFen: string, bottom: 'w' | 'b'): SoundKind[] | null {
+  let prev: Position, next: Position;
+  try { prev = parseFen(beforeFen); next = parseFen(afterFen); } catch { return null; }
+  const same = (a: string[], b: string[]) => a.every((x, i) => x === b[i]);
+  let move: Move | undefined, forward = true;
+  try {
+    move = legalMoves(prev).find((m) => same(makeMove(prev, m).board, next.board));
+    if (!move) { forward = false; move = legalMoves(next).find((m) => same(makeMove(next, m).board, prev.board)); }
+  } catch { return null; }
+  if (!move) return null;
+  let kind: SoundKind;
+  if (move.flag === 'castle') kind = 'castle';
+  else if (forward && move.captured) kind = 'capture';
+  else if (forward && move.promotion) kind = 'promote';
+  // taking a move back puts the pieces back: a plain move
+  else kind = colorOf(move.piece) === bottom ? 'move' : 'move-opp';
+  // check and the end of the game only mean something in a real game, with both kings on the board
+  if (!next.board.includes('K') || !next.board.includes('k')) return [kind];
+  try {
+    if (inCheck(next)) kind = 'check';
+    return legalMoves(next).length === 0 ? [kind, 'end'] : [kind];
+  } catch { return [kind]; }
 }
